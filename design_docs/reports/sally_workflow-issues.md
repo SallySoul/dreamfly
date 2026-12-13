@@ -359,48 +359,72 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   (`journal` in `@misc`); or an `acmart` build of the templates' entries
   (see issue 4).
 
-### 17. The scope stage assumes the owner answers before the draft
+### 17. Stage 0 hands over at Draft, though its gate is a review
 
-- **Where:** `tex/WORKFLOW.md` stage 0 (steps 3 and 4), `/tex-topic`
-  ("Ask the owner only the scoping questions…; then fill every
-  section"), `design_docs/_writing-template.md` ("Owner constraints",
-  the Status line).
-- **What:** met at roadmap item 3.3 (2026-12-13). Stage 0 asks the
-  owner the scoping questions *before drafting* and records the answers
-  under "Owner constraints". A session started by a coordinator (the
-  parallel sessions of issue 9) cannot ask mid-task, and the roadmap
-  itself left the short-form length "asked at item 3.3", so the draft
-  had to be written with audience, breadth and length unanswered. The
-  template has no form for an unanswered constraint, and stage 0 says
-  the proposal is handed over at status Draft, while
-  `workflow/design_docs.md` calls a doc ready for review Proposed. Also,
-  `tex/WORKFLOW.md` and `/tex-topic` read a proposal's **Kind** line
-  ("none: a design write-up"), but `_writing-template.md` has none.
-- **Meanwhile:** `procedural-landscape-writing.md` is at Proposed; each
-  unanswered constraint points to a numbered Open question with options
-  and a lean, and the draft follows the lean, marked as such. It carries
-  a `Kind: Design write-up` line.
-- **Possible fix:** let stage 0 draft with the questions as Open
-  questions (options and a lean) when the owner cannot be asked first,
-  the gate settling them; say which status the scope PR uses; add the
-  Kind line to `_writing-template.md`.
+- **Where:** `tex/WORKFLOW.md` stage 0, step 4 ("Draft the proposal …,
+  status Draft"); `workflow/design_docs.md`, "Statuses" (`Proposed`:
+  ready for review).
+- **What:** met at roadmap item 3.3 (2026-12-13). The scope stage ends
+  at the owner's gate, a review of the proposal, which the statuses call
+  Proposed, but stage 0 says to write it at Draft, and no stage says
+  when it moves to Proposed. (Separately, dreamfly's coordinator set-up,
+  issue 9, means a step session cannot ask the owner mid-task, so the
+  draft went out with its scoping questions as Open questions with
+  options and leans; that is dreamfly's set-up, not a sally_workflow
+  rule.)
+- **Meanwhile:** `procedural-landscape-writing.md` was handed over at
+  Proposed.
+- **Possible fix:** stage 0 hands over at Proposed (or says which status
+  the scope PR uses).
 
 ### 18. A short form has no figures, but a conference paper does
 
 - **Where:** `tex/AGENTS.md` ("Topic files": a short form has no
-  figures), `tex/WORKFLOW.md` stage 4, `tex/STYLE.md` §7.
+  figures), `tex/WORKFLOW.md` stage 4 ("It stands alone: no figures").
 - **What:** met at roadmap item 3.3 (2026-12-13). In dreamfly the short
   form *is* the report's body (one topic, a SIGGRAPH-style paper), and
   such a paper has a teaser figure and usually more. Nothing says where
   a document's figures live when its shards may not hold them: in the
   document's `main.tex`, in a figures shard, or as an exception in the
   short form.
-- **Meanwhile:** the writing proposal asks the owner (its Open question
-  6) and plans the figures only in the long form.
-- **Possible fix:** say in `tex/AGENTS.md` ("Documents") that a
-  document may place figures between `\input`s of short forms, with
-  labels `<document>:fig:…`, or allow a short form figures that the
-  long form also has.
+- **Owner's position** (2026-12-13, the wanted fix): "This sounds like
+  sally_workflow feedback, short form can have figures, dreamfly
+  shouldn't be an exception."
+- **Meanwhile:** `procedural-landscape-writing.md` (§5) plans the
+  report's figures in the short form, under `:short:` labels, and its
+  step 4 waits for this fix to be synced before adding them.
+- **Fix wanted:** allow figures in a short form (`tex/AGENTS.md`, "Topic
+  files"; `tex/WORKFLOW.md` stage 4), with `<topic>:short:fig:…` labels.
+
+### 19. `bib-add PDF=` is read relative to `tex/`
+
+- **Where:** `tex/Makefile` (`bib-add`, `bib-refresh`: `PDF=` passed
+  through as given), `tex/AGENTS.md` ("Bibliography").
+- **What:** reported by the session building item 3.1 of the roadmap
+  (sally_workflow#6), 2026-12-13; not reproduced here. Make runs in
+  `tex/` (`make -C tex`), so a repository-relative path such as
+  `PDF=build/refs/pdf/x.pdf` is looked up as `tex/build/refs/pdf/x.pdf`
+  and not found. Same cause as the relative `BIB=` of issue 15.
+- **Meanwhile:** that session's guide change says to give an absolute
+  path; the tool is unchanged.
+- **Possible fix:** resolve `PDF=` (and `BIB=`, `NOTES=`) against the
+  directory Make was called from, or refuse a relative path with a
+  message naming the absolute one.
+
+### 20. A scratch `BIB=` copy needs `grandfathered-keys.txt` beside it
+
+- **Where:** `tools/bibtool/` (`check`, and the checks `add` runs),
+  `tex/bib/grandfathered-keys.txt`; issue 15.
+- **What:** reported by the session building item 3.1 (sally_workflow#6),
+  2026-12-13; not reproduced here. `bibtool` reads
+  `grandfathered-keys.txt` from the `.bib`'s own folder, so a scratch
+  copy under `build/` (issue 15's trial set-up) fails or differs from the
+  real check unless the list is copied beside it.
+- **Meanwhile:** copy `grandfathered-keys.txt` (when there is one) next
+  to the scratch `.bib`.
+- **Possible fix:** read the list from the project's `tex/bib/` (or a
+  `workflow.json` setting) whatever `--bib` is, or document the copy
+  with issue 15's trial run.
 
 ## Expected, not yet met
 

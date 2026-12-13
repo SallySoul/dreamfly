@@ -33,6 +33,8 @@
 | 2026-12-13 | Primary sources first: "A priority when building references is that we have a primary source that's available." A web page is cited from a PDF of it that the owner saves, used as the entry's `--pdf` copy. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." | Items 2.1, 4.1 |
 | 2026-12-13 | Talks and slides are cited when they are a primary source; videos are not cited as primary sources. The owner leans towards noting a relevant video in a footnote ("Maybe we can note relevant videos in a footnote?"); how is a question for 2.1. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." The footnote stays a leaning. | Items 2.1, 4.1 |
 | 2026-12-13 | Software is cited by its GitHub or GitLab repository by preference, crates.io only where no repository serves ("a rule of thumb more than an absolute"). | Items 2.1, 4.1 |
+| 2026-12-13 | Short-form length, asked at item 3.3: "Lets aim for 6-7 pages for the MVP report." (owner). The final report stays under 8 pages. Recorded in [procedural-landscape-writing.md](procedural-landscape-writing.md)'s Decisions. | Items 3.3, 6.1 |
+| 2026-12-13 | The report document: "Yes we will need to make the main.tex file." (owner). Item 3.3's proposal builds `tex/docs/report/main.tex`, in its step 4 (item 6.1). | Item 6.1 |
 | 2026-12-13 | Where item 2.1's proposal lives: "Let's handle those proposals here in dreamfly." (owner). Item 2.1's proposal, and by the owner's words proposals of this kind found here, are written in dreamfly's `design_docs/proposals/`; the code is still made in sally_workflow (item 3.1). Confirmed by the owner, 2026-12-13: "Yes, let's handle changes to sally_workflow here where the context lives." | Item 2.1; Open questions |
 
 ## Summary
@@ -151,7 +153,7 @@ their keys, the next code change names them by key too
 
 | # | Item | Kind, file | Settles or builds | Needs | Serves |
 |---|---|---|---|---|---|
-| 6.1 | Short form and report | `tex/shards/procedural-landscape/short.tex` (stage 4); `tex/docs/report/main.tex` | The conference-length text from the approved long form; the `acmtog` document that assembles it | 5.1 | MVP |
+| 6.1 | Short form and report | `tex/shards/procedural-landscape/short.tex` (stage 4); `tex/docs/report/main.tex`, both built by step 4 of item 3.3's proposal, [procedural-landscape-writing.md](procedural-landscape-writing.md) | The conference-length text from the approved long form, aiming at 6–7 pages (owner); the `acmtog` document that assembles it | 5.1 | MVP |
 | 6.2 | Close-out | This roadmap, Outcome | The Target table with results; what was left undone | 6.1, 4.2 | — |
 
 ## Invariants
@@ -234,6 +236,13 @@ under Changes.
   owner, 2026-12-13, which completes step 2 (PR #5). Its home is
   the owner's decision of 2026-12-13 (Decisions). Logged: issue 7
   updated, issue 16.
+- **Item 3.3** (2026-12-13, PR #6): writing proposal
+  [procedural-landscape-writing.md](procedural-landscape-writing.md), at
+  Proposed; the owner answered most of its questions the same day (its
+  Decisions), and its sources-section placement and the report's class
+  options are still open. The item is done when the owner accepts the
+  proposal. Logged: issue 5 (met again), issues 17 and 18. The owner
+  accepted [app-mvp.md](app-mvp.md) the same day, recorded in that PR.
 
 ## Open questions
 
@@ -241,8 +250,9 @@ under Changes.
   `bibtool` and the guides, but has no `design_docs/` of its own) or
   here, with the code change made there. Decided by the owner,
   2026-12-13 (Decisions): here.
-- [ ] **Short-form length** of the MVP report (the final report is under
-  8 pages); asked at item 3.3.
+- [x] **Short-form length** of the MVP report (the final report is under
+  8 pages); asked at item 3.3. Decided by the owner, 2026-12-13
+  (Decisions): 6–7 pages.
 - [ ] **License** of the report and of dreamfly's code.
 
 ## Changes
@@ -258,3 +268,5 @@ under Changes.
   to Decisions.
 - 2026-12-13 (owner): item 2.1's proposal lives here (Decisions); its
   entry points to [citing-web-sources.md](citing-web-sources.md).
+- 2026-12-13 (owner, item 3.3): the short form aims at 6–7 pages; item
+  3.3's proposal builds `tex/docs/report/main.tex` (item 6.1's entry).
