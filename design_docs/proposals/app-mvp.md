@@ -1,9 +1,9 @@
 # The MVP application: a fly-through of a procedural landscape
 
-- **Status:** Draft (2026-12-12)
+- **Status:** Accepted (2026-12-13, owner)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-12
-- **Last updated:** 2026-12-12
+- **Last updated:** 2026-12-13
 - **Related:** [mvp-roadmap.md](mvp-roadmap.md) (item 3.2, then 4.2);
   [architecture.md](../architecture.md); the reference shaders'
   notes, [prompts/example_1/NOTES.md](../../prompts/example_1/NOTES.md)
@@ -22,6 +22,8 @@
 | 2026-12-12 | The camera flies forward; the mouse steers it left or right; we choose its height. | Design, "Camera" |
 | 2026-12-12 | An egui settings panel; in the MVP, one setting: camera speed. | Design, "Settings panel" |
 | 2026-12-12 | Code comments link to the sources the paper cites. | Design, "Sources in the code" |
+| 2026-12-13 | "Yes I accept the app-mvp proposal." (owner, in chat). | Whole proposal |
+| 2026-12-13 | "Yes lets add that feature note to the app-mvp proposal." (owner, in chat): `--bench` can run with features toggled, so frame time by feature can be measured for the report's figure ([procedural-landscape-writing.md](procedural-landscape-writing.md), `procedural-landscape:fig:frametime`). A change after acceptance (Changes). | Validation, "Frame rate"; step 3 |
 
 ## Summary
 
@@ -280,6 +282,10 @@ a non-goal; rebasing the origin is later work.
   scripted path at 1280×720, writes `build/bench/frametimes.csv`, prints
   the 50th and 99th percentiles and passes when the 99th is under
   33.3 ms. It needs the owner's Mac and a display; not part of `ci.py`.
+  **Note** (owner, 2026-12-13; Changes): `--bench` can also run with
+  features toggled, so the report's
+  frame-time-by-feature figure can be measured; how the toggles work is
+  step 3's to choose.
 - **The look:** `cargo run --release -- --screenshot build/shots/<name>.png`
   renders fixed poses; the owner compares them with the reference frames.
 
@@ -298,7 +304,8 @@ One PR each, run by `/implement-proposal` once this is Accepted.
   model, steering and height; the CPU-reference and clearance tests.
   *Check:* `ci.py`. *Owner reads:* screenshots from three poses; flies it.
 - [ ] **3. Forest, lighting and the frame budget.** Trees, soft shadows,
-  outdoor lighting, sky; `--bench`; cut or tune until the frame-rate goal
+  outdoor lighting, sky; `--bench`, able to run with features toggled
+  (Validation, "Frame rate"); cut or tune until the frame-rate goal
   holds, recording cuts in Step notes. *Check:* `ci.py`; `--bench 60` on
   the owner's Mac (owner runs it). *Owner reads:* screenshots against the
   references; the benchmark's percentiles and CSV.
@@ -316,3 +323,10 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 - [ ] **The owner's machine:** which Mac and GPU, and the display's
   refresh rate; the frame-rate goal is measured there.
 - [ ] **License** of dreamfly's own code.
+
+## Changes
+
+<!-- Dated one-line records of changes after acceptance. -->
+
+- 2026-12-13 (owner): `--bench` can run with features toggled, for the
+  report's frame-time figure (Validation, "Frame rate"; step 3).

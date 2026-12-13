@@ -23,7 +23,8 @@ and the rules for keeping this index are in
 | [proposals/mvp-roadmap.md](proposals/mvp-roadmap.md) | Accepted | Roadmap to the MVP of both deliverables: references first, then the application and the `procedural-landscape` topic and report |
 | [proposals/reference-sources-investigation.md](proposals/reference-sources-investigation.md) | Proposed | Which kinds of source `procedural-landscape` will cite, and what fails with each in `bibtool` today (roadmap item 1.1) |
 | [proposals/citing-web-sources.md](proposals/citing-web-sources.md) | Accepted | How `bibtool` cites web pages, Shadertoy shaders and talks from the owner's saved PDFs, pins software to a release tag, and notes videos (roadmap item 2.1) |
-| [proposals/app-mvp.md](proposals/app-mvp.md) | Draft | The MVP application: a mouse-steered fly-through of a ray-marched procedural landscape at 30 fps or more |
+| [proposals/app-mvp.md](proposals/app-mvp.md) | Accepted | The MVP application: a mouse-steered fly-through of a ray-marched procedural landscape at 30 fps or more |
+| [proposals/procedural-landscape-writing.md](proposals/procedural-landscape-writing.md) | Proposed | Writing scope for the topic `procedural-landscape`: audience, reference-list headings, long- and short-form outline, figure plan (roadmap item 3.3) |
 
 ## Reports
 

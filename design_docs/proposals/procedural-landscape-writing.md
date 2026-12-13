@@ -1,0 +1,515 @@
+# Writing up the procedural landscape: how the fly-through was built, and its sources
+
+- **Status:** Proposed (2026-12-13)
+- **Kind:** Design write-up
+- **Author(s):** Russell Bentley (owner); first draft by Claude
+- **Created:** 2026-12-13
+- **Last updated:** 2026-12-13
+- **Related:** item 3.3 of [mvp-roadmap.md](mvp-roadmap.md) (this
+  proposal), then items 4.1, 5.1 and 6.1; the design written up,
+  [app-mvp.md](app-mvp.md); how its sources are cited,
+  [citing-web-sources.md](citing-web-sources.md) and
+  [reference-sources-investigation.md](reference-sources-investigation.md);
+  [tex/WORKFLOW.md](../../tex/WORKFLOW.md),
+  [tex/WORKFLOW-project.md](../../tex/WORKFLOW-project.md),
+  [tex/AGENTS.md](../../tex/AGENTS.md), [tex/STYLE.md](../../tex/STYLE.md),
+  [tex/STYLE-project.md](../../tex/STYLE-project.md),
+  [tex/REFERENCES.md](../../tex/REFERENCES.md); the reference shaders'
+  notes, [prompts/example_1/NOTES.md](../../prompts/example_1/NOTES.md)
+  and [prompts/example_2/NOTES.md](../../prompts/example_2/NOTES.md);
+  original request: [prompts/mvp.md](../../prompts/mvp.md)
+
+## Decisions
+
+The rows dated 2026-12-12 and the first rows of 2026-12-13 are copied
+from the roadmap's and [citing-web-sources.md](citing-web-sources.md)'s
+Decisions tables; the rows marked "this proposal" are the owner's
+answers to its Open questions (2026-12-13), relayed by the coordinator
+session.
+
+| Date | Decision | Where it applies |
+|---|---|---|
+| 2026-12-12 | The writing topic is `procedural-landscape` for now; a rendering-techniques topic may prove more interesting as frame-time work goes on (roadmap). | Whole proposal; §6 |
+| 2026-12-12 | Each topic has a long form (thesis style) written first, then a short form fit for a conference paper; the writing comes after the application works (roadmap). | §4, §5; Implementation steps |
+| 2026-12-12 | Code comments link to the sources the paper cites (roadmap; app-mvp.md, "Sources in the code"). | §3; "The code stage" |
+| 2026-12-12 | The research explores Inigo Quilez's techniques for procedural sculpting (iquilezles.org); reference shaders `tcS3WD` and `4ttSWf`, the look leaning towards the first (roadmap). | §3, §4 |
+| 2026-12-12 | The report is under 8 pages, citations not counted, on how the application was built, with particular attention to, and appreciation of, its sources; set as a SIGGRAPH paper, `acmart` with `acmtog` (`tex/WORKFLOW-project.md`; roadmap). The `acmtog` part is replaced by `sigconf` (2026-12-13, below). | §5 |
+| 2026-12-13 | Primary sources first: "A priority when building references is that we have a primary source that's available." A web page is cited from a PDF of it that the owner saves, used as the entry's `--pdf` copy (roadmap). | §3 |
+| 2026-12-13 | Talks and slides are cited when they are a primary source; videos are not cited as primary sources (roadmap). Q10 of citing-web-sources.md: "A footnote bypassing bibtool is fine, at least for this project." (owner): a relevant video may be noted in a hand-written footnote. | §3, §4 |
+| 2026-12-13 | Software is cited by its GitHub or GitLab repository by preference, crates.io only where no repository serves, "a rule of thumb more than an absolute" (roadmap); pinned to the release tag the build uses (citing-web-sources.md, Q9). | §3 |
+| 2026-12-13 | Q2 of citing-web-sources.md: no `shader` kind; a Shadertoy shader is cited as a web page, or as software from GitHub when its source lives there. Q6: "Shader author, prefer shadertoy author in most examples. Really only iq I think we should tie to his real name." Q7, a shader without a saved PDF: "Yes, we can use a NOTES.md entry from me." (owner). | §3 |
+| 2026-12-13 | Q1 of citing-web-sources.md, the URL check: "I agree, if you can use internet archive that's fine. If not let me know and I can save a pdf for sites that you can't visit. Please don't try to subvert sites that don't want robots or agents visiting." (owner). And: "Yes, let's use my browser for those 404 pages." (owner, 2026-12-13): a page that answers scripts 404 is read in the owner's own browser. | §3; Step 1 |
+| 2026-12-13 | Q5 of citing-web-sources.md, a page with no year: "Year accessed, we should decide by source if its good to pull in as a primary source or not." (owner). Such a page takes the access year; whether it is fit to cite as a primary source is decided per source. | §3 |
+| 2026-12-13 | "You have my permission to download pdfs, or ask for it when you need it." (owner; reference-sources-investigation.md). The project's own rule, not the owner's words: downloaded PDFs go in the gitignored `build/` and are never committed. | Step 1 |
+| 2026-12-13 | Q1, audience (this proposal): "Let's assume the reader has taken an undergraduate graphics course, or has equivalent knowledge, and we can make sure that terms like ray-marching get at least a short definition." (owner). | Context, "Audience"; §2; §4 |
+| 2026-12-13 | Q2, literature breadth (this proposal): "I don't care about the history of terrain generation in general, I think the history of shader art as it pertains to my examples is what I would like to focus on." (owner). No survey of terrain rendering; the history covered is shader art's, as it bears on the two reference shaders and their sources. | Context, "Literature breadth"; §3; §4 |
+| 2026-12-13 | Q3, short-form length (this proposal; the roadmap's open question): "Lets aim for 6-7 pages for the MVP report." (owner). The final report stays under 8 pages (roadmap). | §5 |
+| 2026-12-13 | Q4, figure style and terms, and Q7, a sixth figure (this proposal): "Let's come back to figure questions when the writing is further along? I would like to prioritize getting the background review completed." and "I'm not sure on this one, see my answer for 4." (owner). Both deferred until the writing is further along; the reference list (Step 1) comes first. | §4; Open questions 4, 7 |
+| 2026-12-13 | Q6, figures in the report (this proposal): "This sounds like sally_workflow feedback, short form can have figures, dreamfly shouldn't be an exception." (owner). The short form may carry figures; the fix is made in sally_workflow (`sally_workflow-issues.md`, issue 18), not as a dreamfly exception. | §5 |
+| 2026-12-13 | Q5, where the sources discussion goes (this proposal): "Q5: I want to go with c) for now. Lets mark that down and I can re-visit during writing." (owner). Option (c), for now: no separate sources section; each technique section ends with a short sources paragraph, plus a lineage table. To be revisited during writing. | §4; §5 |
+| 2026-12-13 | The report's format: "Let's lockin `sigconf`." (owner). The report uses `sigconf`, the SIGGRAPH Conference Papers track (`\documentclass[sigconf]{acmart}`), replacing `acmtog` (roadmap, Decisions); whether to add `nonacm` stays open. | §1; §5; Step 4 |
+| 2026-12-13 | The report document: "Yes we will need to make the main.tex file." (owner). This proposal builds `tex/docs/report/main.tex` (roadmap item 6.1). | Goals; Step 4 |
+| 2026-12-13 | Frame time by feature: "Yes lets add that feature note to the app-mvp proposal." (owner). app-mvp.md notes that `--bench` can run with features toggled, for the frame-time figure. | §4, `…:fig:frametime`; "The code stage" |
+
+## Summary
+
+The topic `procedural-landscape` writes up how dreamfly's fly-through
+([app-mvp.md](app-mvp.md)) is built: ray marching a height-field
+terrain and a forest of distance functions, its materials, lighting and
+atmosphere, its camera, and the frame time each part costs, and, with
+the care the owner asked for, where each technique comes from. It is a
+design write-up for graphics readers. It is dreamfly's only topic, so
+its short form is the body of the report (roadmap item 6.1); no other
+topic exists to `\shardref`.
+
+## Context and motivation
+
+Today there is no application code and no topic (`architecture.md`).
+The application is designed in [app-mvp.md](app-mvp.md); its "Scene
+shader" section names the iquilezles.org article behind each technique.
+The roadmap fixes the order: this proposal (item 3.3) now; the reference
+list (4.1) once `bibtool` can cite web pages, Shadertoy pages and talks
+(3.1, designed in [citing-web-sources.md](citing-web-sources.md)); the
+long form (5.1) only after the application's scene and frame budget work
+(4.2); the short form and the report (6.1) last. So this proposal plans
+writing about a design that is not built: every section below that
+depends on what is built says so, and the long form follows the code and
+`app-mvp.md` as they stand at step 3, not this outline (`tex/AGENTS.md`:
+the design doc wins).
+
+**Owner constraints** (2026-12-13; from the roadmap's and
+citing-web-sources.md's Decisions where the owner has answered, and
+from Open questions where not):
+
+- **Topic name.** New topic `procedural-landscape` (owner, 2026-12-12).
+  Not a rename. A rendering-techniques topic may join or replace it
+  later (roadmap, "Keeping it current"); that is a new item's proposal,
+  not this one's.
+- **Audience** (owner, 2026-12-13; Decisions). A reader who has taken
+  an undergraduate graphics course, or has equivalent knowledge. Every
+  term beyond such a course (ray marching, sphere tracing, signed
+  distance function, fbm, …) gets at least a short definition (§2).
+- **Literature breadth** (owner, 2026-12-13; Decisions). Quilez's
+  techniques and the two reference shaders; primary sources only, videos
+  at most in footnotes; software by repository. The history covered is
+  shader art's, as it bears on the two reference shaders and their
+  sources. Excluded: the history of terrain generation in general (no
+  survey of terrain rendering), and any work not read.
+- **Short form** (owner, 2026-12-13; Decisions). Aims at 6–7 pages for
+  the MVP report; the final report stays under 8 pages, citations not
+  counted (roadmap).
+- **Relation to other topics.** None exists; nothing to `\shardref`, and
+  no redundancy pass is planned (§6).
+- **Code.** Yes: the application, built under its own proposal
+  ([app-mvp.md](app-mvp.md), steps 1–3; roadmap items 3.2 and 4.2)
+  between the reference list and the long form. This proposal designs no
+  code ("The code stage", below).
+
+**Audience.** A reader with an undergraduate graphics course or
+equivalent knowledge: the rasterization pipeline, transforms, basic
+shading. Ray marching, sphere tracing, signed distance functions, fbm
+and the shader-art literature are not assumed: each such term in §2
+gets at least a short definition.
+
+**The code stage.** `tex/WORKFLOW.md` stage 2 produces "whatever the
+proposal names" and is reviewed as that code's own review. Here it names
+another proposal, [app-mvp.md](app-mvp.md), which has its own steps,
+gates and Step notes:
+
+- Stage 2 of this topic *is* app-mvp.md's steps 1–3. This proposal's
+  Step 2 is ticked when app-mvp.md's step 3 merges (the frame-rate goal
+  met), with those PR numbers; it is not done under this proposal.
+- What the long form needs from the code, which app-mvp.md plans: the
+  benchmark CSV and percentiles (`--bench`) for the performance section,
+  with features toggled for the frame-time figure (a note added to
+  app-mvp.md at the owner's word, 2026-12-13; Decisions); Step notes
+  recording what step 3 cut to meet the budget, since the long form
+  describes what survived; `--screenshot` poses for the frame figure;
+  and a `Source:` comment naming each technique's source, so the long
+  form's section on a technique and the function that implements it cite
+  the same work.
+- Keys reach the code after step 1 here: "the next code change names
+  them by key too" (roadmap, step 4). Writing never changes code
+  (`tex/WORKFLOW.md` stage 2): if the long form finds code and text
+  disagreeing, or a technique with no `Source:` line, the long form's
+  hand-over reports it and app-mvp.md's next step fixes it.
+- No sally_workflow template says how a writing topic's code stage
+  points at a separate code proposal (`sally_workflow-issues.md`, issue
+  5); this section is dreamfly's way meanwhile.
+
+## Goals
+
+- `tex/shards/procedural-landscape/references.tex`: an annotated
+  reference list, grouped under the long form's headings (§3).
+- `tex/shards/procedural-landscape/long.tex`: the long form, thesis
+  style, with figure placeholders (§4).
+- `tex/shards/procedural-landscape/short.tex`: the short form, the
+  report's body, aiming at 6–7 pages (owner; §5).
+- `tex/docs/report/main.tex`: the `sigconf` document that assembles the
+  short form (roadmap item 6.1; owner, 2026-12-13), with Step 4.
+
+## Non-goals
+
+- Code: the application is app-mvp.md's. An inconsistency between
+  writing and code is reported, not fixed here.
+- A `bibtool` change: that is item 3.1, built in sally_workflow; a
+  source it still cannot add at Step 1 is listed and becomes its own
+  task (`tex/WORKFLOW.md` stage 1).
+- Real figures or figure tooling (placeholders only), and how
+  screenshots are made reproducible (`tex/WORKFLOW-project.md`, Known
+  open items: later).
+- Any frame or code from the reference shaders, in the text or a figure
+  (roadmap, Invariants): their licenses forbid it. The text describes
+  them only as their pages and the owner's notes do.
+- Techniques the application does not use (water, clouds, reprojection
+  unless step 3 adds it): mentioned only where a source or a cut needs
+  it.
+- Performance claims without measurements (`tex/STYLE.md` §6).
+
+## Design
+
+### 1. Topic layout
+
+Directory `tex/shards/procedural-landscape/`; files `references.tex`,
+`long.tex`, `short.tex`, each starting with
+`\shardtopic{procedural-landscape}` and the shard header of
+`tex/WORKFLOW.md` ("Conventions"). Labels
+`procedural-landscape:<kind>:<name>` in the long form and reference
+list, `procedural-landscape:short:<kind>:<name>` in the short form.
+Document `tex/docs/report/` (Step 4), copied from `docs/example-acm`
+with `\documentclass[sigconf]{acmart}` (owner, 2026-12-13; whether to
+add `nonacm` is a known open item of `tex/WORKFLOW-project.md`, not
+decided here: Open question 8). New
+topic: nothing is renamed. The topic is added to `architecture.md`
+("Writing") at Step 1.
+
+### 2. Terms to cover
+
+The terms the design written up uses without defining, read line by line
+from [app-mvp.md](app-mvp.md) ("Scene shader", "Frame", "Camera",
+"Performance") and the roadmap's outline for item 3.3. Provisional: the
+application is not built, and Step 3 re-reads the code and app-mvp.md
+as they then stand and adds what they use. Each term beyond an
+undergraduate graphics course gets at least a short definition (owner,
+Q1).
+
+| Term | Where it is used | Covered in §4 by |
+|---|---|---|
+| Implicit geometry | roadmap 3.3 outline; `AGENTS.md` | 4.1 |
+| Ray marching | app-mvp.md Summary, "Scene shader" | 4.2 |
+| Signed distance function (SDF), distance bound | app-mvp.md "Forest"; roadmap outline | 4.2 |
+| Sphere tracing | roadmap outline | 4.2 |
+| Height field | app-mvp.md "Terrain" | 4.2 |
+| Step proportional to height above the terrain; refinement at the crossing | app-mvp.md "Terrain" | 4.2 |
+| Value noise | app-mvp.md "Terrain" | 4.3 |
+| Fractal Brownian motion (fbm), octave | app-mvp.md "Terrain", "Camera" | 4.3 |
+| Analytic noise derivatives; damping octaves by slope (erosion look) | app-mvp.md "Terrain" | 4.3 |
+| Level of detail (fewer octaves with distance) | app-mvp.md "Terrain", "Performance" | 4.3 |
+| Domain repetition, random offset per cell | app-mvp.md "Forest" | 4.4 |
+| Ellipsoid (and cone) distance functions | app-mvp.md "Forest" | 4.4 |
+| Smooth minimum | app-mvp.md "Forest" | 4.4 |
+| Canopy layer (marching trees only inside it) | app-mvp.md "Forest", "Performance" | 4.4 |
+| Material by slope and altitude; snow line | app-mvp.md "Materials" | 4.5 |
+| Normals from derivatives; normals by finite differences | app-mvp.md "Lighting" | 4.5 |
+| Sun, sky and bounce lighting | app-mvp.md "Lighting" | 4.5 |
+| Soft shadows by a shadow march | app-mvp.md "Lighting" | 4.5 |
+| Fog by distance, colored towards the sun | app-mvp.md "Atmosphere" | 4.6 |
+| Tone mapping, gamma | app-mvp.md "Color" | 4.6 |
+| Flight model: heading, yaw rate, exponential smoothing, roll | app-mvp.md "Camera" | 4.7 |
+| CPU height function sharing the shader's low octaves | app-mvp.md "Camera", Validation | 4.7 |
+| Render scale; full-screen triangle; blit | app-mvp.md "Frame" | 4.8 |
+| Frame budget, frame interval, percentile | app-mvp.md Goals, "Performance" | 4.8 |
+| `f32` precision far from the origin | app-mvp.md "Performance" | 4.8 |
+| Temporal reprojection | app-mvp.md Alternatives; `4ttSWf`'s notes | 4.8 (only if step 3 uses it or names it as a cut lever) |
+| Shadertoy; shader art; size coding (demoscene) | roadmap outline, "sources" | 4.1; the sources paragraphs |
+
+### 3. Reference list
+
+Step 1 (roadmap item 4.1), after item 3.1 makes web pages, Shadertoy
+pages and talks citable. Grouped under the long form's headings; each
+entry says what the work is, from its abstract or what stands in for one
+([citing-web-sources.md](citing-web-sources.md), "Stands in for the
+abstract": a web page's saved PDF, a shader's description, a talk's
+slides), and why this topic cites it (`tex/REFERENCES.md`). Breadth
+is the owner's (Decisions, Q2): the sources of the techniques the
+application uses, and the history of shader art as it bears on the two
+reference shaders and their sources; no survey of terrain rendering. The
+investigation estimated 33–56 sources (videos and crates.io left out);
+that is an estimate, not a target.
+
+Nothing below has been read for this proposal. Every work is a
+candidate named by the investigation, app-mvp.md or the owner's notes,
+and what it covers is to be read at Step 1.
+
+**Reuse these keys** (already in `tex/bib/dreamfly.bib`): none. The one
+entry, `shewchuk1997adaptive`, is the templates' and outside this topic.
+
+**Seed sources** (from the owner; not a limit):
+
+- The reference shaders, as web pages from the owner's notes
+  (citing-web-sources.md, S): `tcS3WD`, "Cloudy Sunrise on Alps Lake",
+  lerrain, 2025, CC-BY-NC-SA-4.0; `4ttSWf`, "Rainforest", iq, 2016,
+  all rights reserved. Per the investigation, which read the owner's
+  local copies of their code (Shadertoy answers 403), `tcS3WD`'s header
+  credits "the examples of @IQ" and "the method of @nimitz for cloud
+  rendering", and `4ttSWf`'s links iq's "fbm" and "morenoise" articles
+  and a making-of video.
+- iquilezles.org articles (owner: explore Quilez's techniques).
+
+**Candidates** (provisional; kept or dropped at Step 1), by heading:
+
+| Heading (§4) | Web pages (iquilezles.org articles, as the investigation names them) | Papers, books, talks (investigation's trial cases; to be read) | Software |
+|---|---|---|---|
+| 4.1 Introduction | the two reference shaders | — | — |
+| 4.2 Rendering by ray marching | raymarching SDFs; raymarching terrains; the 3D SDF index | Hart 1996 (`hart1996sphere` in the trial); Keinert 2014, "Enhanced Sphere Tracing" (Eurographics) | — |
+| 4.3 Terrain | FBM; value noise derivatives ("morenoise"); gradient noise derivatives; domain warping; filtering procedural textures | Perlin 1985; Perlin 2002; Musgrave 1989; Mandelbrot 1968; Musgrave, "Procedural fractal terrains", in *Texturing and Modeling* (2003) | — |
+| 4.4 Forest | domain repetition; smooth minimum; ellipsoid SDF; FBM detail in SDFs | — | — |
+| 4.5 Materials and lighting | outdoors lighting; soft shadows; normals for SDFs; biplanar mapping | *Real-Time Rendering* (its author list is an open question of the investigation) | — |
+| 4.6 Atmosphere | better fog | course notes such as SIGGRAPH's "Advances in Real-Time Rendering" (investigation, inferred; none fetched) | — |
+| 4.7 Camera and interaction | — (no source named in app-mvp.md; Step 1 looks for one or the long form says the model is ours) | — | `winit`, `egui` |
+| 4.8 Performance | — | *Real-Time Rendering* | `wgpu`, `glam`, `bytemuck`, `pollster`, a logger (pinned to the tags in `Cargo.lock`) |
+| 4.1 and the lineage table | all of the above, seen as a lineage | iq, "Rendering Worlds with Two Triangles…", NVSCENE 2008 slides (a talk) | — |
+| Not yet placed | — | GPU Gems 3, ch. 1 (Geiss 2007; an online chapter without a DOI): the investigation tried it only as a kind of source; what it covers, and so its heading, is to be read at Step 1 | — |
+
+- **Footnote only** (owner: videos are not primary sources): iq's
+  making-of of Rainforest, "I painted a Landscape with Mathematics"
+  (YouTube, as the investigation read it; also on Bilibili); `tcS3WD`'s
+  recorded video on Bilibili, if the long form needs it at all.
+- **Probably not cited:** nimitz's cloud method (likely "Protean
+  clouds", `3l23Rh`, inferred and unconfirmed by the investigation);
+  clouds are out of the MVP. Kept as a candidate only if 4.1's
+  introduction credits `tcS3WD`'s sources in full.
+- **The papers behind each article.** The articles cite their own
+  sources (the fbm and morenoise articles link Shadertoy shaders and
+  videos, per the investigation). Step 1 follows each article's links
+  and references back to the paper a technique first appeared in,
+  as far as the history bears on the reference shaders (Decisions, Q2).
+- **What may fail at Step 1** even after item 3.1: GPU Gems (online, no
+  DOI), books and chapters (issue 12), Real-Time Rendering's authors, an
+  article whose page shows no year (owner: the access year, and whether
+  it is fit to cite is decided per source). Each is listed in the
+  hand-over, never worked around.
+
+### 4. Long form
+
+Thesis style, written after the application works (roadmap item 5.1).
+The outline is the roadmap's first draft (2026-12-12), in its order,
+with what each section states and the sources it needs. Each section
+describes what the application does as app-mvp.md and the code then
+describe it; where step 3 cut a technique, the section says so and why,
+with the measurement.
+
+**Sources** (owner, Q5: option (c) for now, to be revisited during
+writing). There is no separate sources section. Each technique section
+(2 to 8) ends with a short **sources paragraph**, written with the care
+the owner asked for: who described the technique, in which kind of work
+(paper, article, shader, talk), how it reached this application, and,
+where it applies, what the shader-art work owes to the paper behind it
+and what it adds (articles that teach, shaders that show running code).
+A **lineage table** (`procedural-landscape:tab:lineage`) gathers them:
+one row per technique, with its paper, its article, shader or talk, and
+the place in our code that names it. Where the table sits (the
+introduction or the end) is chosen while writing. The history of shader
+art as it bears on the two reference shaders (owner, Q2: size-coding
+demos, Shadertoy, the articles) goes in the introduction, where the
+shaders are introduced. Every claim of priority ("first described in")
+rests on a work read at Step 1, or is not made. Videos appear only in
+footnotes.
+
+1. **Introduction** (`procedural-landscape:sec:intro`). The fly-through
+   and its goals (30 fps, the look, steering); the two reference shaders
+   and what was taken from each (techniques, not code: licensing);
+   implicit geometry instead of meshes, and why: a scene evaluated per
+   pixel, endless without storage; the history of shader art as it bears
+   on the two shaders. Sources: the shaders; Quilez's articles as the
+   body of work explored; §3, "4.1 and the lineage table".
+2. **Rendering by ray marching** (`…:sec:marching`). Distance functions
+   and the bound they give; sphere tracing; why a height field is not a
+   distance function and how it is marched instead (steps proportional
+   to height above it, refinement at the crossing); step counts and
+   view distance as the cost. Sources paragraph: §3, 4.2.
+3. **Terrain** (`…:sec:terrain`). Value noise; fbm and its octaves;
+   analytic derivatives and slope-damped octaves; fewer octaves with
+   distance (level of detail); the CPU height function sharing the low
+   octaves. Sources paragraph: §3, 4.3.
+4. **Forest** (`…:sec:forest`). Tree distance functions (ellipsoids or
+   cones with noise); domain repetition with a random offset per cell,
+   and the bound it keeps or breaks; the altitude band; smooth blending
+   into the ground; marching only in the canopy layer. Sources paragraph: §3, 4.4.
+5. **Materials and lighting** (`…:sec:shading`). Rock, grass, forest
+   floor and snow by slope and altitude; normals from derivatives and by
+   finite differences; sun, sky and bounce terms; soft shadows. Sources
+   paragraph: §3, 4.5.
+6. **Atmosphere** (`…:sec:atmosphere`). Sky gradient and sun disc; fog
+   by distance, colored towards the sun, hiding the view-distance
+   cut-off; tone mapping and gamma. Sources paragraph: §3, 4.6.
+7. **Camera and interaction** (`…:sec:camera`). The flight model,
+   steering by the mouse, height from the path ahead and the clearance
+   bound; the settings panel. Sources paragraph: §3, 4.7, or ours,
+   said so.
+8. **Performance** (`…:sec:performance`). Cost per pixel; the frame
+   budget and how it is measured (`--bench`: percentiles of frame
+   intervals on the owner's Mac); render scale; what was cut, from
+   app-mvp.md's Step notes; `f32` precision. Only measured numbers
+   (`tex/STYLE.md` §6). Sources paragraph: §3, 4.8.
+**Figure placeholders** (the roadmap's five; figure questions deferred
+by the owner until the writing is further along, Decisions, Q4), each a `figure` float with
+`\figureplaceholder`, caption and label as the real figure will have:
+
+| Label | Section | Caption (draft) | Needs |
+|---|---|---|---|
+| `procedural-landscape:fig:frame` | 1 | A frame of the fly-through: snow-capped peaks above dark conifer forest in the valleys. | A `--screenshot` pose from the application (reproducibility: `tex/WORKFLOW-project.md`, later) |
+| `procedural-landscape:fig:heightfield-march` | 2 | A ray marching a height field: steps proportional to its height above the terrain, refined where it crosses. | A 2D profile of the terrain, the ray and its sample points; the shared vocabulary (below) |
+| `procedural-landscape:fig:octaves` | 3 | Terrain profiles by octave: the height along one line after 1, 2, 4 and all octaves of fbm, with and without slope damping. | The CPU height function sampled along a line |
+| `procedural-landscape:fig:forest` | 4 | The tree layer: tree distance functions placed by domain repetition with a random offset per cell, inside the canopy band. | A 2D section through cells, trees and the band |
+| `procedural-landscape:fig:frametime` | 8 | Frame time by feature: the 50th and 99th percentile of frame intervals as each feature is added, against the 33.3 ms budget. | `--bench` runs with features toggled (app-mvp.md, step 3, as noted at the owner's word) |
+
+**Figure vocabulary** (dreamfly's first, `tex/WORKFLOW.md`
+"Conventions"; proposed, provisional: Open question 4, deferred): a ray
+is an arrow from the camera, drawn as a small hollow circle; sample points on a ray are filled
+dots; a distance bound is a dashed circle around its sample point; a
+surface (terrain profile, tree outline) is a solid thick line, filled
+below for terrain; a band or cell boundary is a thin dotted line. Stated
+once in the caption of the first figure with geometry
+(`…:fig:heightfield-march`) and in the long form's header comment, then
+written in `tex/WORKFLOW-project.md` when the owner accepts it.
+
+**Terms and spelling** (dreamfly's first, `tex/STYLE-project.md`:
+"the first topic proposes them and the owner decides"; provisional:
+Open question 4, deferred):
+*distance function* (SDF in the short form only, defined once); *ray
+marching* for the general method and *sphere tracing* for marching by a
+distance bound; *fbm* in prose after "fractal Brownian motion" is
+defined; *height field*, two words; the author as *Quilez* in prose and
+*iq* only as a Shadertoy name.
+
+### 5. Short form
+
+Written only from the approved long form (`tex/STYLE.md` §7), as the
+body of the report: a SIGGRAPH paper in `sigconf`. It aims at
+6–7 pages for the MVP report; the final report stays under 8 pages
+without citations (owner; Decisions, Q3). It keeps
+the outline's order, compressed: what the application does and the
+techniques that carry it, each with its sources paragraph, the measured
+frame budget, and the lineage table; the sources, which the owner
+singled out, are the last thing to cut.
+It cuts whole subjects (camera, the precision note) before cutting
+conditions or citations. It stands alone: no `\shardref` to its own long
+form, and labels `procedural-landscape:short:…`. **Figures:** the
+short form carries the report's figures (owner, Q6): the teaser
+(`procedural-landscape:short:fig:frame`) and those of §4's figures the
+page budget keeps, under `:short:` labels. `tex/AGENTS.md` says today
+that a short form has no figures; the owner wants that changed in
+sally_workflow, not a dreamfly exception (issue 18). Until the change is
+synced, the short form's figures are planned here and Step 4 waits for
+the sync before adding them, or asks. Step 4 states its measured length
+in pages of `sigconf`.
+
+### 6. Redundancy pass
+
+None planned: no other topic exists. If a rendering-techniques topic
+joins later (roadmap, "Keeping it current"), its scope proposal decides
+whether §4.8's material moves there and is `\shardref`ed from here.
+
+### Invariants
+
+- Every `tex/bib/dreamfly.bib` entry is fetched by `bibtool`; none is
+  written by hand, and no source is worked around.
+- No sentence describes another work beyond what was read from it.
+- Every result in the long form cites where it is proved.
+- The short form is written only from the approved long form.
+- No code or frame from the reference shaders, or any shader whose
+  license we do not hold, appears in the text, a figure or git.
+- Every technique the long form describes cites the source its code's
+  `Source:` comment names, or the hand-over reports the mismatch.
+- Every shard file passes `check-shard`; `make -C tex check selftest
+  arxiv-smoke` stays green.
+
+## Alternatives considered
+
+| Option | Pros | Cons | Why not chosen |
+|---|---|---|---|
+| A related-work topic (survey of terrain and SDF rendering) | Broader literature; a findings report | The owner asked for a write-up of how the application was built, with its sources | The roadmap's outline is a design write-up |
+| One sources section at the end (Q5, a), as the roadmap's outline had it | A lineage read in one place | Credits far from the techniques | Owner chose (c) for now (Q5); to be revisited during writing |
+| One sources section after the introduction (Q5, b) | The techniques read as a lineage | Credits before the techniques are explained | As above |
+| Code designed in this proposal (the template's stage 2) | One document | Duplicates app-mvp.md, which the roadmap made a separate item | The code stage points at app-mvp.md |
+| Figures drawn from the reference shaders | Shows the target look | Their licenses forbid it | Invariants |
+| A sixth figure, sphere tracing by distance bounds | Shows §2's main idea | Not in the roadmap's figure plan | Deferred by the owner with the other figure questions (Q7) |
+
+## Validation
+
+- Each step: `check-shard` on its files; `make -C tex check selftest
+  arxiv-smoke`; the STYLE.md cutting pass.
+- This step: `python3 tools/workflow/ci.py` (no shard file exists yet,
+  so no `check-shard`).
+- Step 1: every annotation traceable to its abstract or stand-in
+  (citing-web-sources.md); failed fetches and sources `bibtool` cannot
+  add listed under Step notes; `check-shard` on `references.tex`.
+- Step 3: the §2 checklist in the hand-over, re-read against the code;
+  every result cited; every technique's citation matches its `Source:`
+  comment; the independent read.
+- Step 4: measured length; the independent read; `check-doc
+  DOC=report` and `arxiv-smoke/report`.
+
+## Implementation steps
+
+Each step is one PR and ends at an owner gate (`tex/WORKFLOW.md`,
+"Gates"): the owner reads the rendered PDF, and the approval is recorded
+under Decisions. The step's own PR ticks it and adds its PR number.
+Numbers follow the workflow's stages; a design write-up has no stage 6.
+
+- [ ] **Step 1: Reference list** (roadmap 4.1; needs 3.1 synced). §3;
+  add the topic to `architecture.md` ("Writing"). **Owner review.**
+- [ ] **Step 2: Code** (roadmap 3.2 and 4.2): app-mvp.md's steps 1–3,
+  under that proposal and its reviews ("The code stage"). Ticked here
+  with their PR numbers when app-mvp.md's step 3 merges.
+- [ ] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2). §4,
+  citing only approved keys; independent read before hand-over. **Owner
+  review.**
+- [ ] **Step 4: Short form and report** (roadmap 6.1). §5, from the
+  approved long form; `tex/docs/report/main.tex`; independent read.
+  **Owner review.**
+- [ ] **Step 7: Hand-over.** Status Implemented; update the index.
+
+## Step notes
+
+- **Step 0 / scope** (2026-12-13, roadmap item 3.3): written from the
+  roadmap's outline and figure plan, app-mvp.md and the investigation;
+  no source was read for it, and every source named in §3 is a candidate
+  to be read at Step 1. The terms table (§2) is read from app-mvp.md,
+  not from code, which does not exist yet. Logged:
+  `sally_workflow-issues.md` issue 5 (met again), issues 17 and 18.
+  Revised the same day with the owner's answers to Q1–Q4, Q6 and Q7
+  (Decisions), then Q5 (option (c), for now) and the report's class
+  (`sigconf`).
+
+## Open questions
+
+For the owner. Each lists options; where a lean is given it is a
+suggestion, not a decision.
+
+- [x] **1. Audience.** Decided by the owner, 2026-12-13 (Decisions,
+  Q1): a reader with an undergraduate graphics course or equivalent;
+  terms beyond it get at least a short definition.
+- [x] **2. Literature breadth.** Decided by the owner, 2026-12-13
+  (Decisions, Q2): the history of shader art as it bears on the two
+  reference shaders; no history of terrain generation in general.
+- [x] **3. Short-form length.** Decided by the owner, 2026-12-13
+  (Decisions, Q3): 6–7 pages for the MVP report.
+- [ ] **4. Figure vocabulary and terms** (§4): accept the vocabulary
+  and the terms proposed, or change them. *Deferred by the owner,
+  2026-12-13 (Decisions, Q4), until the writing is further along; the
+  reference list comes first.*
+- [x] **5. Where the sources discussion goes.** Decided by the owner,
+  2026-12-13, for now (Decisions, Q5): (c), a sources paragraph closing
+  each technique section, plus a lineage table; to be revisited during
+  writing.
+- [x] **6. Figures in the report.** Decided by the owner, 2026-12-13
+  (Decisions, Q6): the short form may carry figures; the change is made
+  in sally_workflow (issue 18), not as a dreamfly exception.
+- [ ] **7. A sixth figure** for sphere tracing by distance bounds
+  (Alternatives), or the height-field figure with an inset. *Deferred
+  by the owner with question 4 (Decisions).*
+- [x] **8. The report's class.** Decided by the owner, 2026-12-13
+  (Decisions): `sigconf`. Whether to add `nonacm` stays open
+  (`tex/WORKFLOW-project.md`, Known open items).

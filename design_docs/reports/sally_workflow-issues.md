@@ -71,6 +71,9 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Meanwhile:** recorded in `tex/WORKFLOW-project.md`; not fixed.
 - **Possible fix:** have `overfull.awk` give the page for a vertical
   box; consider an `acmtog` build of the templates in `make check`.
+- **2026-12-13:** dreamfly's report now uses `sigconf` (owner;
+  `mvp-roadmap.md`, Decisions), which the templates already build, so
+  this no longer blocks dreamfly. Kept open for sally_workflow.
 
 ### 5. A roadmap is hard to find, and code and writing do not mix in one proposal
 
@@ -94,6 +97,15 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   renamed and described as "a plan or roadmap"); say in
   `_writing-template.md` how a code stage points at a separate code
   proposal.
+- **Met again** (2026-12-13, roadmap item 3.3,
+  `proposals/procedural-landscape-writing.md`): the writing template's
+  "Step 2: Code" is a checkbox the writing proposal cannot tick by its
+  own work, and `tex/WORKFLOW.md` stage 2 ("whatever the proposal
+  names", "that code's own review") does not say that the code may be
+  another proposal's steps, whose PRs tick it, nor what the long form
+  needs from that code (benchmarks, screenshots, `Source:` comments).
+  Meanwhile the writing proposal has a "The code stage" paragraph under
+  Context saying so, and ticks its Step 2 when app-mvp.md's step 3 merges.
 
 ### 6. The core sources cannot be cited, and Shadertoy cannot be read
 
@@ -349,6 +361,73 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   prints under both styles; `check` refusing fields that neither prints
   (`journal` in `@misc`); or an `acmart` build of the templates' entries
   (see issue 4).
+
+### 17. Stage 0 hands over at Draft, though its gate is a review
+
+- **Where:** `tex/WORKFLOW.md` stage 0, step 4 ("Draft the proposal …,
+  status Draft"); `workflow/design_docs.md`, "Statuses" (`Proposed`:
+  ready for review).
+- **What:** met at roadmap item 3.3 (2026-12-13). The scope stage ends
+  at the owner's gate, a review of the proposal, which the statuses call
+  Proposed, but stage 0 says to write it at Draft, and no stage says
+  when it moves to Proposed. (Separately, dreamfly's coordinator set-up,
+  issue 9, means a step session cannot ask the owner mid-task, so the
+  draft went out with its scoping questions as Open questions with
+  options and leans; that is dreamfly's set-up, not a sally_workflow
+  rule.)
+- **Meanwhile:** `procedural-landscape-writing.md` was handed over at
+  Proposed.
+- **Possible fix:** stage 0 hands over at Proposed (or says which status
+  the scope PR uses).
+
+### 18. A short form has no figures, but a conference paper does
+
+- **Where:** `tex/AGENTS.md` ("Topic files": a short form has no
+  figures), `tex/WORKFLOW.md` stage 4 ("It stands alone: no figures").
+- **What:** met at roadmap item 3.3 (2026-12-13). In dreamfly the short
+  form *is* the report's body (one topic, a SIGGRAPH-style paper), and
+  such a paper has a teaser figure and usually more. Nothing says where
+  a document's figures live when its shards may not hold them: in the
+  document's `main.tex`, in a figures shard, or as an exception in the
+  short form.
+- **Owner's position** (2026-12-13, the wanted fix): "This sounds like
+  sally_workflow feedback, short form can have figures, dreamfly
+  shouldn't be an exception."
+- **Meanwhile:** `procedural-landscape-writing.md` (§5) plans the
+  report's figures in the short form, under `:short:` labels, and its
+  step 4 waits for this fix to be synced before adding them.
+- **Fix wanted:** allow figures in a short form (`tex/AGENTS.md`, "Topic
+  files"; `tex/WORKFLOW.md` stage 4), with `<topic>:short:fig:…` labels.
+
+### 19. `bib-add PDF=` is read relative to `tex/`
+
+- **Where:** `tex/Makefile` (`bib-add`, `bib-refresh`: `PDF=` passed
+  through as given), `tex/AGENTS.md` ("Bibliography").
+- **What:** reported by the session building item 3.1 of the roadmap
+  (sally_workflow#6), 2026-12-13; not reproduced here. Make runs in
+  `tex/` (`make -C tex`), so a repository-relative path such as
+  `PDF=build/refs/pdf/x.pdf` is looked up as `tex/build/refs/pdf/x.pdf`
+  and not found. Same cause as the relative `BIB=` of issue 15.
+- **Meanwhile:** that session's guide change says to give an absolute
+  path; the tool is unchanged.
+- **Possible fix:** resolve `PDF=` (and `BIB=`, `NOTES=`) against the
+  directory Make was called from, or refuse a relative path with a
+  message naming the absolute one.
+
+### 20. A scratch `BIB=` copy needs `grandfathered-keys.txt` beside it
+
+- **Where:** `tools/bibtool/` (`check`, and the checks `add` runs),
+  `tex/bib/grandfathered-keys.txt`; issue 15.
+- **What:** reported by the session building item 3.1 (sally_workflow#6),
+  2026-12-13; not reproduced here. `bibtool` reads
+  `grandfathered-keys.txt` from the `.bib`'s own folder, so a scratch
+  copy under `build/` (issue 15's trial set-up) fails or differs from the
+  real check unless the list is copied beside it.
+- **Meanwhile:** copy `grandfathered-keys.txt` (when there is one) next
+  to the scratch `.bib`.
+- **Possible fix:** read the list from the project's `tex/bib/` (or a
+  `workflow.json` setting) whatever `--bib` is, or document the copy
+  with issue 15's trial run.
 
 ## Expected, not yet met
 
