@@ -526,6 +526,29 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** drop `keywords` from DataCite records (as `abstract`
   is dropped from PMLR's), or keep them only when they parse cleanly.
 
+### 26. A step session may start sessions of its own, unseen by the coordinator
+
+- **Where:** `.claude/skills/implement-proposal/SKILL.md` (it says
+  nothing on a step session starting other sessions); related to
+  issue 9 (parallel sessions).
+- **What:** met at app-mvp step 3a (2026-12-13, #10). The owner, talking
+  to the step session directly after its hand-over, asked it to start
+  sessions to investigate the remaining optimisations, and it started
+  three (PRs #11, #12, #13), each cut from the step's unmerged branch.
+  The coordinator running `/implement-proposal` could not see or brief
+  them, their PRs are stacked on the step's PR, and the owner ended up
+  talking to one of them directly. The skill's model (one coordinator,
+  one step session at a time, reports flowing to the coordinator) has
+  no place for sessions a step session starts.
+- **Meanwhile:** the coordinator took the three PRs into its plan
+  afterwards (their order, which to park) and asked that they be rebased
+  once the step's PR merges.
+- **Possible fix:** say in the skill whether a step session may start
+  sessions; if it may, that it reports them to the coordinator (names,
+  branches, what each is for) and that their PRs wait on the step's.
+  Otherwise a step session asked for one should hand the request back to
+  the coordinator.
+
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1

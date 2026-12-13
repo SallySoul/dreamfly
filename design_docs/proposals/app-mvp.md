@@ -31,6 +31,8 @@
 | 2026-12-13 | "This laptop has an M1 Max." (owner, at step 2's review): the target machine. Its display's refresh rate is still unknown (Open questions). | Context, "Constraints"; Goals, "Frame rate" |
 | 2026-12-13 | "And yes cargo test can assume we have a GPU." (owner, asked whether `cargo test` may keep needing a GPU, with the recommendation to keep it failing loudly): the CPU-reference test runs on the GPU (Metal on the owner's Mac) and fails when there is none. | Validation; Open questions |
 | 2026-12-13 | "Yes let's split it." (owner, asked to split step 3): step 3 becomes **3a** (`--bench`, then the march optimisations until the terrain alone is well under budget on the M1 Max) and **3b** (forest, soft shadows, sky, then tune back to the 30 fps goal), so the forest is added against a measured baseline with headroom. A change after acceptance (Changes). | Implementation steps; Performance; Validation, "Frame rate" |
+| 2026-12-13 | "I'm okay breaking the no mesh rule at this point, I think we can have a course CPU mesh and stay in the spirit of using shadertoy style rendering." (owner, at step 3a's review): the no-mesh invariant is relaxed to allow a coarse CPU-generated mesh; rendering stays Shadertoy-style. A change after acceptance (Changes). | Design, "Invariants"; Non-goals |
+| 2026-12-13 | "Otherwise your suggestions make sense to me!" (owner, at step 3a's review, asked: lattice then cone pre-pass, park reprojection; a 256² table and new poses; the cone resting on the march's slope assumption; a headroom target of p99 ≤ 14 ms; a windowed pass rule allowing two refreshes): the terrain alone at scene-pass p99 ≤ 14 ms in `--bench 60 --headless` on the M1 Max is 3a's "well under the budget"; the windowed `--bench 60` passes when at least 99% of present intervals take at most two refresh periods at 60 Hz (four at 120 Hz), and records the display's refresh rate; the levers are the cheaper lattice (PR #13), then the cone pre-pass (PR #12), with reprojection (PR #11) parked for 3b if needed; those proposals record their own decisions (table size, poses, the cone's slope assumption) when rebased. A change after acceptance (Changes). | Goals, "Frame rate"; Validation, "Frame rate"; step 3a; Step notes, step 3a |
 
 ## Summary
 
@@ -78,8 +80,10 @@ origin, and the camera flies forever (Performance). Dependencies: `wgpu`,
 
 - **Frame rate:** over a scripted 60 s flight rendered at 1280×720
   shaded pixels (the window's physical size reduced by `render_scale`;
-  owner, 2026-12-13), at least 99% of frame intervals are under 33.3 ms on the owner's Mac,
-  measured by `dreamfly --bench 60` (Validation).
+  owner, 2026-12-13), at least 99% of frame intervals take at most
+  33.3 ms of display refreshes (two at 60 Hz, four at 120 Hz; owner,
+  2026-12-13) on the owner's Mac, measured by `dreamfly --bench 60`
+  (Validation).
 - **The scene:** a camera flying forward over procedural mountains with
   snow on high peaks and the slopes that can hold it, dark conifer forest
   in the valleys, distance fog and a sky with a sun; the owner judges it
@@ -97,7 +101,9 @@ origin, and the camera flies forever (Performance). Dependencies: `wgpu`,
 
 - Water (rivers, lakes, sea), clouds, weather, a day–night cycle, audio
   (later proposals; water is an open question).
-- Meshes, except the full-screen triangle each pass draws.
+- Meshes, except the full-screen triangle each pass draws and a coarse
+  CPU-generated mesh that serves the ray march (owner, 2026-12-13;
+  Invariants).
 - A web build; backends other than Metal.
 - Settings beyond camera speed; free flight or keyboard control.
 - Image-difference tests against stored images (GPUs differ; the owner
@@ -237,8 +243,11 @@ the same keys. `tools/check_sources.py` (step 1) fails when a key on a
 
 The crate's `AGENTS.md` repeats these.
 
-- No mesh geometry: the scene is drawn by fragment shaders over
-  full-screen triangles.
+- Shadertoy-style rendering: the scene is drawn by fragment shaders that
+  ray-march implicit surfaces over full-screen triangles. A coarse
+  CPU-generated mesh is allowed (owner, 2026-12-13), in the spirit of
+  that rendering, e.g. to bound or start the march; it does not replace
+  the implicit surfaces as what is drawn.
 - No code is copied from the reference shaders or from any shader whose
   license we do not hold; techniques come from their articles and papers.
 - Every function that implements a published technique names its source.
@@ -300,8 +309,14 @@ a non-goal; rebasing the origin is later work.
 - **Frame rate** (steps 3a and 3b): `cargo run --release -- --bench 60` flies a
   scripted path with the scene rendered at 1280×720 pixels
   (`render_scale` × the window's physical size; owner, 2026-12-13), writes `build/bench/frametimes.csv`, prints
-  the 50th and 99th percentiles and passes when the 99th is under
-  33.3 ms. It needs the owner's Mac and a display; not part of `ci.py`.
+  percentiles of the present intervals and of the GPU time, records the
+  display's refresh rate, and passes when at least 99% of the intervals
+  take at most two refresh periods at 60 Hz (four at 120 Hz: the
+  refreshes that fit in 33.3 ms; owner, 2026-12-13; Changes). It needs
+  the owner's Mac and a display; not part of `ci.py`. With `--headless`
+  it prints a cost per frame (encode, submit, wait; no pipelining) and
+  no pass or fail; the terrain's headroom target is on its scene-pass
+  GPU time: p99 ≤ 14 ms on the M1 Max (owner, 2026-12-13).
   **Note** (owner, 2026-12-13; Changes): `--bench` can also run with
   features toggled, so the report's
   frame-time-by-feature figure can be measured; how the toggles work is
@@ -326,12 +341,16 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 Step 3 is split in two (owner, 2026-12-13; Decisions), so the forest is
 added against a measured baseline with headroom.
 
-- [x] **3a. Benchmark and the march's budget.** (PR #10) `--bench`, as
+- [ ] **3a. Benchmark and the march's budget.** (PR #10: `--bench`, the
+  march test, over-relaxation and the hit threshold, p99 26.7 ms; open
+  until the cheaper lattice and the cone pre-pass land and the terrain
+  is measured at p99 ≤ 14 ms, the owner's target) `--bench`, as
   Validation, "Frame rate" describes, able to run with features toggled;
   then the march optimisations (fewer octaves while marching, with a bound
   and refinement near the hit; cheaper hashing; and the other levers of
   Performance and step 2's Step notes) until the terrain alone is well
-  under the budget on the owner's M1 Max, each recorded in Step notes
+  under the budget on the owner's M1 Max (scene-pass p99 ≤ 14 ms in
+  `--bench 60 --headless`; owner, 2026-12-13), each recorded in Step notes
   with frame times before and after. *Check:* `ci.py`; `--bench 60` on
   the owner's Mac (owner runs it). *Owner reads:* the benchmark's
   percentiles and CSV, before and after.
@@ -638,19 +657,27 @@ added against a measured baseline with headroom.
       first failure; resuming did better here (1.4–1.6 all within 3% of
       each other; from 1.8 the checks fail so often that it is slower).
     - **The hit threshold** (kept): a third of a pixel cost about 10% of
-      the frame for nothing visible. At first the looser threshold
-      changed far detail visibly (a grazing ray stops up to `0.001 t`
-      above the surface, and so `0.001 t / tan α` short of it along the
-      ground, many pixel footprints at a shallow angle: shading sampled
-      the wrong ground). The hit is now extrapolated linearly to the
-      surface from the last two samples (at most one more step; ours),
-      which needs no evaluation.
+      the frame. At first the looser threshold changed the shading
+      measurably (a ray stops up to `0.001 t` above the surface, and
+      shading samples the ground at the stopping point's `xz`, short of
+      the true hit). The hit is now extrapolated linearly to the surface
+      from the last two samples (at most one more step; ours), which
+      needs no evaluation; what error is left is under a pixel's
+      footprint. **Silhouettes grow** by about 0.4 px on average
+      (rays that pass within the doubled threshold of a crest now hit
+      it), measured at the independent review by comparing the topmost
+      silhouette per column with step 2's renders.
     - **`FAR`** is not a lever: terrain hides nearly everything beyond
       8 km at the poses and on the flight. It stays 24 km, so **fog still
       does not hide the cut-off from high poses** (step 2's note); that
       is now a matter of the look, for step 3b's sky and fog.
     - Not tried, as not allowed without the owner: `render_scale`
       below 1280×720 shaded, reprojection.
+    - **Not tried, for later** (from the independent review): a minimum
+      step that grows with `t` where fog hides the error, as Quilez's
+      terrain-marching article does; `shader-f16` (half precision) for
+      the coarse octaves; max-height mipmaps (a quadtree of the
+      terrain's maxima to skip empty space).
   - **Where the time goes now:** after the two kept changes, about 31–44
     steps per ray (mean; p99 118–134), 330–475 octave evaluations, and
     about half the steps are more than 12 pixels' height above the
@@ -658,9 +685,11 @@ added against a measured baseline with headroom.
     marched alone; only sharing work between neighbouring pixels or
     between frames would remove much more of it.
   - **60 s, headless, M1 Max, simulated time, all features** (scene pass
-    GPU time; frame interval GPU finish to finish):
+    GPU time; cost per frame on the CPU clock: encode, submit, wait for
+    the GPU, with no pipelining, a cost proxy and not a frame interval;
+    these runs predate the relabelling and printed it as an interval):
 
-    | Build | Scene pass mean / p50 / p99 / max (ms) | Interval p50 / p99 (ms) | Under 33.3 ms |
+    | Build | Scene pass mean / p50 / p99 / max (ms) | Cost per frame p50 / p99 (ms) | Under 33.3 ms |
     |---|---|---|---|
     | Step 2's march (baseline) | 28.9 / 29.8 / 42.0 / 51.4 | 30.6 / 44.0 | 69.5% |
     | + over-relaxation | 21.5 / 21.5 / 31.6 / 39.0 | 22.7 / 33.2 | 99.1% |
@@ -673,13 +702,14 @@ added against a measured baseline with headroom.
     session's display at 60 Hz, the machine loaded as above): baseline
     intervals p50 33.2, p99 50.4 ms (63.7% under 33.3 ms, scene pass p99
     39.7 ms); step 3a p50 16.7, p99 39.0 ms (89.6% under, scene pass p99
-    26.5 ms), FAIL. **The window's FAIL is mostly a threshold on the
-    vsync grid:** 81.5% of step 3a's intervals are one refresh (16.7 ms),
+    26.5 ms), FAIL under the old rule. **That FAIL was mostly a threshold
+    on the vsync grid:** 81.5% of step 3a's intervals are one refresh (16.7 ms),
     9.3% are two refreshes (33.3–34.5 ms: a 30 fps frame plus timing
     jitter, which "under 33.3 ms" counts as a miss) and 1.7% three or
-    more. Whether a two-refresh frame meets the goal is the owner's
-    question (Open questions); with it counted, 98.3% met, the rest
-    plausibly the load of the shared machine. With `--no-vsync` the
+    more. The owner has since counted a two-refresh frame as meeting the
+    goal (Decisions): under that rule this run meets 98.3%, still a
+    FAIL, the rest plausibly the load of the shared machine; the owner's
+    run on a quiet machine decides. With `--no-vsync` the
     intervals were worse (p99 44.6 ms) though the GPU time was not: the
     window server still paces presentation, and frames queue.
 
@@ -691,14 +721,17 @@ added against a measured baseline with headroom.
     (0.019% at worst); the test now fails above 0.03%. **Screenshots**
     before and after (`build/shots/before/`, `build/shots/after/`, the
     three poses) look the same; pixel differences are a mean of 1.4,
-    2.4 and 4.0 levels of 255, all in fine far detail. That is the
-    shading's own sub-pixel aliasing, not a change: against a
+    2.4 and 4.0 levels of 255, scattered over the whole terrain (most
+    where the detail is finest). That is the shading's own sub-pixel
+    sparkle (the normals use octaves finer than a pixel, so a hit point
+    that moves within a pixel changes its colour), not a change: against a
     near-exact render (hit at `0.00005 t`, 3,000 steps) step 2's image
     differs by 2.3, 3.7 and 6.6 levels and step 3a's by 2.6, 4.0 and
     6.1.
-  - **Headroom: a proposed target, not decided** (Open questions): the
-    terrain alone at **p99 ≤ 16.7 ms of scene-pass GPU time** (half the
-    budget) in `--bench 60 --headless` on the M1 Max. Reasoning: step 3b
+  - **Headroom: decided at p99 ≤ 14 ms** of scene-pass GPU time for the
+    terrain alone in `--bench 60 --headless` on the M1 Max (owner,
+    2026-12-13; Decisions), tighter than the 16.7 ms (half the budget)
+    proposed here. The reasoning for the proposal: step 3b
     adds trees, marched only in the canopy band but with a distance
     function per cell and its neighbours at every step there, and a soft
     shadow march per pixel that hits (16–32 steps; on fewer octaves, but
@@ -708,7 +741,8 @@ added against a measured baseline with headroom.
     double the terrain's cost, and 2 × 16.7 ms fits 33.3 ms, with the
     vsync quantization and the p99 frame taken up by the margin between
     16.7 ms and the measured mean. **Today the terrain is at p99
-    26.7 ms**, under the 33.3 ms budget but not under this target.
+    26.7 ms**, under the 33.3 ms budget but not under the target, so
+    step 3a stays open (Implementation steps).
   - **The levers left, each needing the owner** (step 3a stops here, as
     its brief says, rather than change the design): (1) **a coarse
     pre-pass**, marching cones at a quarter of the resolution to give
@@ -722,11 +756,22 @@ added against a measured baseline with headroom.
     a little look or safety: cells 3 pixels wide (−2.6%, far detail
     softer), `MAX_STEPS` 200 (−3%, slightly more tunnelling); (5)
     `render_scale` below 1280×720.
+  - **The plan for the levers** (owner, 2026-12-13; Decisions): first
+    the cheaper lattice (PR #13: lattice values from a 256² texture, one
+    gather per cell; it changes every mountain and needs new poses),
+    then the cone pre-pass (PR #12); reprojection (PR #11) is parked for
+    step 3b if it is needed. Each of those proposals records its own
+    decisions when it is rebased onto this step. **The mesh:** the
+    owner asked whether, with the no-mesh rule relaxed and its 31 ms
+    rebuild moved to a worker thread, the bounding mesh of PR #12 is
+    worth adopting. The coordinator answered the cone, which still
+    removes more (0.66× today's scene pass against the mesh's 0.72×, in
+    PR #12's interleaved runs). The owner may revisit it.
   - **Sources:** over-relaxation, Keinert et al., "Enhanced Sphere
     Tracing" (STAG 2014), `https://doi.org/10.2312/stag.20141233`: the
-    DOI resolves to a STAG 2014 handle (pages 1–8) in the Eurographics
-    library, whose page refused the fetch, so title and authors are not
-    confirmed there; to check in the reference list. The
+    DOI is Keinert et al.'s (bibtool fetched its DataCite record at trial
+    G5, #9; `sally_workflow-issues.md` issue 25); it gets a
+    `dreamfly.bib` key with the reference list. The
     hit extrapolation and the benchmark's script are ours.
   - Beyond the Layout: nothing new (`src/bench.rs` is listed); the march
     test lives in `src/scene.rs`.
@@ -743,19 +788,17 @@ added against a measured baseline with headroom.
   one. Answered: `cargo test` may assume a GPU (owner, 2026-12-13;
   Decisions).
 - [ ] **License** of dreamfly's own code.
-- [ ] **Headroom for step 3b** (step 3a): "well under the budget" is not
-  quantified. Proposed: the terrain alone at p99 ≤ 16.7 ms of scene-pass
-  GPU time in `--bench 60 --headless` on the M1 Max, half the budget
-  (Step notes, step 3a). Today it is 26.7 ms; reaching the target needs
-  one of the levers the Step notes list, each the owner's call (a coarse
-  pre-pass, a cheaper lattice that changes the terrain, reprojection).
-- [ ] **A frame of exactly two refreshes** (step 3a): with vsync at
-  60 Hz a 30 fps frame's interval is 33.3 ms plus jitter, which the
-  goal's "under 33.3 ms" counts as a miss half the time. Count frames of
-  at most two refresh periods instead (a tolerance, say 34.5 ms)? The
-  display's refresh rate matters here: this session's window was on a
-  60 Hz display (whether that is the owner's built-in display is not
-  known).
+- [x] **Headroom for step 3b** (step 3a): "well under the budget" was
+  not quantified. Answered: the terrain alone at scene-pass p99 ≤ 14 ms
+  in `--bench 60 --headless` on the M1 Max (owner, 2026-12-13;
+  Decisions).
+- [x] **A frame of exactly two refreshes** (step 3a): with vsync at
+  60 Hz a 30 fps frame's interval is 33.3 ms plus jitter, which "under
+  33.3 ms" counted as a miss half the time. Answered: a frame meets the
+  goal when it takes at most two refresh periods at 60 Hz (four at
+  120 Hz), and the run records the display's refresh rate (owner,
+  2026-12-13; Decisions). This session's window was on a 60 Hz display;
+  whether that is the owner's built-in display is still not known.
 
 ## Changes
 
@@ -805,3 +848,21 @@ added against a measured baseline with headroom.
   `--no-vsync`, `--disable` (the feature toggles, `override` constants)
   and `--csv`; it reports GPU timestamps alongside frame intervals and
   exits 0 whether it passes or not.
+- 2026-12-13 (step 3a, PR #10): the march keeps over-relaxing after a
+  failed overlap check, where Keinert et al. stop relaxing for the rest
+  of the ray (Design, "Terrain"; Step notes).
+- 2026-12-13 (step 3a, PR #10): the march test's tunnelling bound
+  (0.03% of rays per pose, repeated in the crate's `AGENTS.md`) was set
+  after seeing the results: step 2's march tunnels 3 / 11 / 5 rays,
+  step 3a's 3 / 5 / 10, of 57,600.
+- 2026-12-13 (owner, step 3a's review): the no-mesh invariant is
+  relaxed to allow a coarse CPU-generated mesh; rendering stays
+  Shadertoy-style (Design, "Invariants"; Non-goals).
+- 2026-12-13 (owner, step 3a's review): the frame-rate goal counts a
+  frame of at most two refresh periods at 60 Hz (four at 120 Hz) as met,
+  and `--bench` records the display's refresh rate; headless runs report
+  a cost proxy without pass or fail (Goals, Validation, "Frame rate").
+- 2026-12-13 (owner, step 3a's review): step 3a's "well under the
+  budget" is the terrain alone at scene-pass p99 ≤ 14 ms headless; the
+  levers are the cheaper lattice, then the cone pre-pass, with
+  reprojection parked (Implementation steps; Step notes).

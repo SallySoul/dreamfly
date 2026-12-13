@@ -82,14 +82,19 @@ the given path). The panel is not drawn.
 
 **`--bench SECONDS`** flies the camera from the start pose along a
 scripted path (80 m/s, a slow weave; `bench.rs`) for `SECONDS` after a
-1 s warm-up, and records every frame: the **frame interval** on the CPU
-clock (in the window, present to present, vsync on unless `--no-vsync`;
-with `--headless`, offscreen with no window, GPU finish to finish) and,
+1 s warm-up, and records every frame: on the CPU clock, the **frame
+interval** in the window (present to present, vsync on unless
+`--no-vsync`) or, with `--headless` (offscreen, no window), a **cost per
+frame** (encode, submit, wait for the GPU; no pipelining, a cost proxy)
+and,
 where the adapter has `TIMESTAMP_QUERY`, the **GPU time** of the scene
 pass and from its start to the blit pass's end (render-pass timestamp
 writes, read back through a ring of buffers without stalling). It prints
-percentiles, PASS when the 99th percentile of the intervals is under
-33.3 ms, and writes `build/bench/frametimes.csv`. In the window the
+percentiles and writes `build/bench/frametimes.csv`. In the window it
+also records the display's refresh rate and prints PASS when at least
+99% of the intervals take at most the refreshes that fit in 33.3 ms (two
+at 60 Hz, four at 120 Hz; owner, 2026-12-13); headless prints no pass or
+fail. In the window the
 flight runs in real time and the window is fixed at 1280×720 logical;
 headless it runs in simulated time, 1/30 s a frame, so two builds render
 the same frames (the mode for comparing them). `--disable` compiles

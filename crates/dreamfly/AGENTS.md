@@ -12,8 +12,11 @@ and WGSL (proposal first: `workflow/AGENTS.md`, rule 2).
 From app-mvp.md, Design, "Invariants". If a change needs to break one,
 stop and ask.
 
-- **No mesh geometry:** the scene is drawn by fragment shaders over
-  full-screen triangles.
+- **Shadertoy-style rendering:** the scene is drawn by fragment shaders
+  that ray-march implicit surfaces over full-screen triangles. A coarse
+  CPU-generated mesh is allowed (owner, 2026-12-13), e.g. to bound or
+  start the march; it does not replace the implicit surfaces as what is
+  drawn.
 - **No copied shader code:** no code is copied from the reference shaders
   (`prompts/example_*`) or from any shader whose license we do not hold;
   techniques come from their articles and papers, in our own code.
@@ -31,7 +34,7 @@ stop and ask.
 - **The march does not tunnel more:** at the three screenshot poses it
   passes through terrain on fewer than 0.03% of rays
   (`the_march_matches_a_fine_reference_march`; step 2's march: 0.019% at
-  worst). Its step factor rests on the terrain's slope
+  worst; the bound was set after seeing step 3a's results). Its step factor rests on the terrain's slope
   (`slopes_are_as_documented`).
 - **Output:** benchmark CSVs and screenshots go to the repo-root
   `build/`; Cargo's output stays in `target/`.
@@ -71,7 +74,7 @@ stop and ask.
 cargo run --release                                        # the window
 cargo run --release -- --screenshot build/shots/<name>.png # a still, no window
 cargo run --release -- --screenshot build/shots/<name>.png --pose X,Z,HEADING
-cargo run --release -- --bench 60                          # the frame-rate check, in a window
-cargo run --release -- --bench 60 --headless               # offscreen, the same frames every run
+cargo run --release -- --bench 60                          # the frame-rate check, in a window (PASS/FAIL)
+cargo run --release -- --bench 60 --headless               # offscreen cost, the same frames every run
 cargo run --release -- --bench 60 --disable shading,fog    # a feature's cost
 ```
