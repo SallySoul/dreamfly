@@ -33,7 +33,7 @@ request ──> proposal ──> owner accepts ──> steps, one PR each ──
 
 | Kind | Use it for | Template | Ends in | Run with |
 |---|---|---|---|---|
-| Design | Something to build: a component, an algorithm, a tool | `_template.md` | Code and tests | `/implement-proposal` |
+| Design | Something to build: a render pass, a terrain model, a tool | `_template.md` | Code and tests | `/implement-proposal` |
 | Investigation | A question to answer before a design can be written | `_investigation-template.md` | A finding, a recommendation, your decision (often an ADR) | One session |
 | Plan | Ordering work over things that exist: a refactoring, editing or migration pass, a roadmap | `_plan-template.md` | A measured target met | `/implement-proposal` |
 | Design write-up | LaTeX text about our own design | `_writing-template.md` | Long and short forms | `/tex-topic` |
@@ -66,7 +66,7 @@ A gate is you reading a step's result. At each one the session gives you,
 in its final message:
 
 - what to read (the rendered artifact:
-  a PDF and its build command, a results table, the public API;
+  a PDF and its build command, a screenshot or video of the app, a frame-time table;
   and how to build it) and what it wants you to decide;
 - what the deciding check and an independent fresh-context read found;
 - what was checked only by machine, and what could not run on this

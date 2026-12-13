@@ -8,6 +8,7 @@ add one, add its row here in the same change
 
 | Doc | Summary |
 |-----|---------|
+| [sally_workflow-issues.md](sally_workflow-issues.md) | Living log of where sally_workflow's managed files, bibtool or stages got in the way here |
 
 ## Related work
 

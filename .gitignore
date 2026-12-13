@@ -1,5 +1,7 @@
 # Generated output (ci.py's logs, the tex build) goes to the root build/.
 build/
 __pycache__/
+# Cargo's output (AGENTS.md, "Conventions").
+/target/
 # Claude Code worktrees
 /.claude/worktrees/

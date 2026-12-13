@@ -37,14 +37,14 @@ Two or three sentences: what this is and why it matters.
 ## Context and motivation
 
 What problem are we solving? What constraints apply
-(hardware, problem sizes, interfaces, dependencies)?
+(target GPUs and backends (Metal, Vulkan), frame budget, WGSL limits, precision far from the origin, dependencies)?
 What exists today?
 
 ## Goals
 
 <!-- At least one goal is an outcome someone can measure or run when the
 work is done
-("the new path matches the reference to 1e-12", "the tool builds on Linux and macOS"),
+("a 1080p frame renders in under 16 ms on the owner's laptop", "the camera flies 100 km without visible jitter"),
 not a description of the work. -->
 
 - ...
@@ -73,12 +73,12 @@ out. -->
 
 ## Performance and scaling considerations
 
-Memory use, parallelism and scaling: what changes with problem size and core count.
+Frame time and its parts (GPU time per pass, march steps per pixel, CPU time per frame), memory and bandwidth; what changes with resolution, view distance and scene detail.
 
 ## Validation
 
 How will we know it works?
-Tests, a comparison with a reference implementation, benchmarks.
+Tests, reference renders compared by image, frame-time measurements, a CPU reference of a shader function.
 Give the commands and the tolerances: `/implement-proposal` runs them at
 each step's gate.
 

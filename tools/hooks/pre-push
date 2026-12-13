@@ -1,0 +1,16 @@
+#!/bin/sh
+# pre-push: run this project's CI on this machine before a push, and stop
+# the push if it fails. dreamfly tests locally only, with no hosted CI
+# (owner, 2026-12-12; AGENTS.md, "Build, test and lint").
+# Installed by tools/install-hooks.sh. Skip once with `git push --no-verify`.
+#
+# ci.py runs the jobs that changed since the merge base with origin/main;
+# it also counts uncommitted and untracked files, so commit or stash
+# unrelated work first, or the result describes more than the push.
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+if ! python3 tools/workflow/ci.py; then
+    echo "pre-push: local CI failed (logs in build/ci/); push stopped." >&2
+    echo "pre-push: fix it, or skip this check once with git push --no-verify." >&2
+    exit 1
+fi

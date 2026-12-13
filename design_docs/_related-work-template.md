@@ -38,7 +38,7 @@ or a gate is passed; never add a row the owner did not decide. -->
 
 Two or three sentences: the topic `<topic>`, the subject searched, and
 which parts of dreamfly
-(a component, an algorithm, later work)
+(a render pass, a technique, later work)
 it may inform.
 
 ## Context and motivation
@@ -148,7 +148,7 @@ with:
 - the technique, its key results and the works that state them;
 - the software that implements it;
 - what it might mean for dreamfly: which part
-  (a component, an algorithm, later work),
+  (a render pass, a technique, later work),
   in terms the design docs use, and nothing they do not say we do or
   plan.
 

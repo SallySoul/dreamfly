@@ -3,14 +3,42 @@
   "owner": "Russell Bentley",
   "bib": "tex/bib/dreamfly.bib",
   "check_command": "python3 tools/workflow/ci.py",
-  "components": ["process", "bibtool", "tex"],
-  "examples": {},
+  "components": [
+    "process",
+    "bibtool",
+    "tex"
+  ],
+  "examples": {
+    "architectural": "Crates, the render pipeline and its passes, how a scene is described to the shaders, the boundary between Rust and WGSL, public APIs",
+    "constraints": "target GPUs and backends (Metal, Vulkan), frame budget, WGSL limits, precision far from the origin, dependencies",
+    "goals": "\"a 1080p frame renders in under 16 ms on the owner's laptop\", \"the camera flies 100 km without visible jitter\"",
+    "performance": "Frame time and its parts (GPU time per pass, march steps per pixel, CPU time per frame), memory and bandwidth; what changes with resolution, view distance and scene detail.",
+    "validation": "Tests, reference renders compared by image, frame-time measurements, a CPU reference of a shader function",
+    "design_kinds": "a render pass, a terrain model, a tool",
+    "parts": "a render pass, a technique, later work",
+    "deciding_check": "a reference render within a stated image difference, a frame-time budget, a build, a lint",
+    "owner_reads": "a PDF and its build command, a screenshot or video of the app, a frame-time table",
+    "other_machine": "another GPU, another operating system",
+    "figure_marks": "a ray, a sample point, a distance bound or a surface"
+  },
   "bibtool": {
     "user_agent": "dreamfly-bibtool/1 (Python urllib)",
     "corrections": "tex/bib/corrections.json",
     "bst": true
   },
   "ci": {
-    "jobs": []
+    "jobs": [
+      {
+        "name": "hooks",
+        "paths": [
+          "^tools/hooks/",
+          "^tools/install-hooks\\.sh$"
+        ],
+        "run": [
+          "sh -n tools/hooks/pre-push",
+          "sh -n tools/install-hooks.sh"
+        ]
+      }
+    ]
   }
 }
