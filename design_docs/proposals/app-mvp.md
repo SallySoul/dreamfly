@@ -306,7 +306,7 @@ One PR each, run by `/implement-proposal` once this is Accepted.
   `--screenshot`, `tools/check_sources.py`, the crate's `AGENTS.md`, the
   `rust` CI job, `architecture.md` updated. *Check:* `ci.py`; `cargo run
   --release` opens the window. *Owner reads:* a screenshot; runs it once.
-- [ ] **2. Terrain and flight.** Height-field terrain with fbm and
+- [x] **2. Terrain and flight.** (PR #8) Height-field terrain with fbm and
   derivatives, materials with snow, sun lighting and fog; the flight
   model, steering and height; the CPU-reference and clearance tests.
   *Check:* `ci.py`. *Owner reads:* screenshots from three poses; flies it.
@@ -388,7 +388,7 @@ One PR each, run by `/implement-proposal` once this is Accepted.
     Proposed); recorded the owner's acceptance of
     [procedural-landscape-writing.md](procedural-landscape-writing.md).
 
-- **Step 2 / terrain and flight** (2026-12-13, PR #NN).
+- **Step 2 / terrain and flight** (2026-12-13, PR #8).
   - **Terrain** (`shaders/terrain.wgsl`, ported in `src/terrain.rs`):
     `h = 700 m + 1500 m · Σ 0.5^k n_k(p_k) / (1 + |d_k|²)`, with
     `p_k = 2^k R^k (x, z)/4000 m + (0.43, 0.29)`, `R` a 36.87° rotation
@@ -523,6 +523,6 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 - 2026-12-13 (step 1, PR #7): beyond the Layout and Context, the code adds
   `src/screenshot.rs` (`--screenshot`) and the `png` crate; frame time is
   measured between presents, as Performance says (Step notes).
-- 2026-12-13 (step 2, PR #NN): beyond the Layout, `shaders/terrain.wgsl`,
+- 2026-12-13 (step 2, PR #8): beyond the Layout, `shaders/terrain.wgsl`,
   the height field shared by the scene shader and the CPU-reference test
   (Step notes).
