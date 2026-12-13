@@ -6,17 +6,15 @@
 //! kinds of number are recorded per frame, and the summary says which is
 //! which:
 //!
-//! - **Frame interval** (CPU clock): in the window, the time between
-//!   presents, what the user sees (with vsync, a multiple of the display's
-//!   refresh period); headless, the time between the GPU finishing one
-//!   frame and the next (no display, no vsync: the frame's cost alone).
-//!   The goal is on this one: 99% of intervals under 33.3 ms.
-//!
-//! In the window the flight runs in real time (the camera's step is the
-//! frame interval, as in the app). Headless, it runs in simulated time,
-//! a fixed `HEADLESS_DT` a frame, so every run renders the same frames
-//! from the same poses whatever their cost: the mode for comparing two
-//! builds frame by frame.
+//! - **Frame interval** (CPU clock, in the window): the time between
+//!   presents, what the user sees; with vsync, a multiple of the display's
+//!   refresh period, which the run records. The goal is on this one
+//!   (owner, 2026-12-13): at least 99% of intervals take at most the
+//!   refreshes that fit in 33.3 ms, two at 60 Hz, four at 120 Hz
+//!   (`refreshes_allowed`). PASS or FAIL is printed for this run only.
+//! - **Cost per frame** (CPU clock, headless): encode, submit and wait for
+//!   the GPU, one frame at a time with no pipelining and no display. A cost
+//!   proxy, not a frame interval: no PASS or FAIL.
 //! - **GPU time** (GPU timestamps, where the adapter has
 //!   `TIMESTAMP_QUERY`): the scene pass, from its start to its end (the ray
 //!   march and shading: what the march optimisations move), and the
@@ -24,6 +22,12 @@
 //!   The blit pass alone is not reported: on Apple's tile-based GPUs its
 //!   start timestamp is taken when its vertex stage starts, which overlaps
 //!   the scene pass, so its own start-to-end span includes the scene.
+//!
+//! In the window the flight runs in real time (the camera's step is the
+//! frame interval, as in the app). Headless, it runs in simulated time,
+//! a fixed `HEADLESS_DT` a frame, so every run renders the same frames
+//! from the same poses whatever their cost: the mode for comparing two
+//! builds frame by frame.
 //!
 //! Every recorded frame goes to a CSV (`build/bench/frametimes.csv` by
 //! default); the percentiles are printed.
@@ -129,6 +133,8 @@ pub struct Recorder {
     /// The size the scene was shaded at.
     pub render_size: (u32, u32),
     pub timestamps: bool,
+    /// The display's refresh rate in Hz, when the window knows it.
+    pub refresh_hz: Option<f64>,
 }
 
 impl Recorder {
@@ -145,6 +151,7 @@ impl Recorder {
             sim_time: 0.0,
             render_size,
             timestamps,
+            refresh_hz: None,
         }
     }
 
@@ -233,27 +240,46 @@ impl Recorder {
             );
         }
         let intervals: Vec<f64> = self.frames.iter().map(|f| f.interval_ms).collect();
-        let label = if o.headless {
-            "frame interval (CPU clock, GPU finish to finish)"
+        if o.headless {
+            out += &stats_line(
+                "cost per frame (CPU clock: encode, submit, wait for the GPU; \
+                 no pipelining, not a frame interval)",
+                &intervals,
+            );
         } else {
-            "frame interval (CPU clock, present to present)"
-        };
-        out += &stats_line(label, &intervals);
-        let under = intervals.iter().filter(|&&ms| ms < BUDGET_MS).count();
-        let share = if intervals.is_empty() {
-            0.0
-        } else {
-            100.0 * under as f64 / intervals.len() as f64
-        };
-        let pass = !intervals.is_empty() && percentile(&intervals, 0.99) < BUDGET_MS;
-        out += &format!(
-            "  {share:.1}% of intervals under {BUDGET_MS:.1} ms: {}\n",
-            if pass {
-                "PASS (99th percentile under budget)"
+            out += &stats_line("frame interval (CPU clock, present to present)", &intervals);
+            let (hz, known) = match self.refresh_hz {
+                Some(hz) if hz > 0.0 => (hz, true),
+                _ => (60.0, false),
+            };
+            let period = 1000.0 / hz;
+            let allowed = refreshes_allowed(period);
+            let ok = intervals
+                .iter()
+                .filter(|&&ms| refreshes(ms, period) <= allowed)
+                .count();
+            let share = if intervals.is_empty() {
+                0.0
             } else {
-                "FAIL (99th percentile over budget)"
-            }
-        );
+                100.0 * ok as f64 / intervals.len() as f64
+            };
+            let pass = !intervals.is_empty() && share >= 99.0;
+            out += &format!(
+                "  display refresh {hz:.0} Hz{}: {share:.1}% of intervals take at most {allowed} \
+                 refreshes ({:.1} ms): {}\n",
+                if known {
+                    ""
+                } else {
+                    " (unknown: 60 Hz assumed)"
+                },
+                allowed as f64 * period,
+                if pass {
+                    "PASS (at least 99%)"
+                } else {
+                    "FAIL (under 99%)"
+                }
+            );
+        }
         if self.timestamps {
             let scene: Vec<f64> = self.frames.iter().filter_map(|f| f.gpu_scene_ms).collect();
             let frame: Vec<f64> = self.frames.iter().filter_map(|f| f.gpu_frame_ms).collect();
@@ -264,6 +290,21 @@ impl Recorder {
         }
         out.trim_end().to_string()
     }
+}
+
+/// How many refresh periods of `period_ms` an interval of `interval_ms`
+/// spans: the nearest whole number, so a vsynced frame's jitter (an
+/// interval of 33.4 ms at 60 Hz is two refreshes) does not count it as
+/// one more.
+pub fn refreshes(interval_ms: f64, period_ms: f64) -> u32 {
+    (interval_ms / period_ms).round().max(0.0) as u32
+}
+
+/// The refreshes a frame may take and still meet the 30 fps goal: those
+/// that fit in `BUDGET_MS`, two at 60 Hz, four at 120 Hz (owner,
+/// 2026-12-13; app-mvp.md, Validation, "Frame rate").
+pub fn refreshes_allowed(period_ms: f64) -> u32 {
+    ((BUDGET_MS / period_ms) + 1e-6).floor().max(1.0) as u32
 }
 
 /// `label: n, mean, p50, p90, p99, max`, in milliseconds.
@@ -520,6 +561,18 @@ mod tests {
         assert_eq!(percentile(&v, 1.0), 100.0);
         assert_eq!(percentile(&v, 0.0), 1.0);
         assert_eq!(percentile(&[7.0], 0.99), 7.0);
+    }
+
+    #[test]
+    fn two_refreshes_at_60_hz_meet_the_goal() {
+        let p60 = 1000.0 / 60.0;
+        let p120 = 1000.0 / 120.0;
+        assert_eq!(refreshes_allowed(p60), 2);
+        assert_eq!(refreshes_allowed(p120), 4);
+        assert_eq!(refreshes(16.9, p60), 1);
+        assert_eq!(refreshes(33.4, p60), 2); // jitter past 33.3 ms
+        assert_eq!(refreshes(49.0, p60), 3);
+        assert_eq!(refreshes(34.0, p120), 4);
     }
 
     #[test]

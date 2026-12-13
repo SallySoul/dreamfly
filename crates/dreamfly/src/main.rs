@@ -28,10 +28,13 @@ usage: dreamfly [--screenshot [PATH] [--pose X,Z,HEADING]]
   --bench SECONDS       fly a scripted path for SECONDS (after a 1 s
                         warm-up) with the scene shaded at 1280x720 in a
                         1280x720 window, print frame-interval and GPU-time
-                        percentiles and write every frame to a CSV
+                        percentiles, PASS when 99% of intervals take at
+                        most 33.3 ms of refreshes (two at 60 Hz), and
+                        write every frame to a CSV
                         (default build/bench/frametimes.csv)
     --headless          render offscreen instead, no window or display:
-                        frame intervals are then GPU finish to finish, and
+                        it then prints a cost per frame (encode, submit,
+                        wait; no pass or fail), and
                         the flight runs in simulated time (1/30 s a
                         frame), so every run renders the same frames
     --no-vsync          present without vsync (windowed)

@@ -242,10 +242,13 @@ impl Running {
         );
         let bench = bench.map(|options| {
             let timer = GpuTimer::new(&gpu);
-            WindowBench {
-                recorder: Recorder::new(options, passes.render_size(), timer.is_some()),
-                timer,
-            }
+            let mut recorder = Recorder::new(options, passes.render_size(), timer.is_some());
+            // The display's refresh rate, for the pass rule (bench.rs).
+            recorder.refresh_hz = window
+                .current_monitor()
+                .and_then(|m| m.refresh_rate_millihertz())
+                .map(|mhz| f64::from(mhz) / 1000.0);
+            WindowBench { recorder, timer }
         });
 
         let egui_ctx = egui::Context::default();
