@@ -186,7 +186,7 @@ worktree (Decisions, 2026-12-13).
 - [x] **2. A design for those references** (2.1; PR #5). *Done:* the proposal
   accepted. *Owner reads:* the proposal,
   [citing-web-sources.md](citing-web-sources.md).
-- [ ] **3. Tools and start** (3.1; 3.2, PR #TBD ✓; 3.3, PR #6 ✓). *Done:* `bibtool` synced
+- [ ] **3. Tools and start** (3.1; 3.2, PR #7 ✓; 3.3, PR #6 ✓). *Done:* `bibtool` synced
   with web sources; the application's skeleton merged; the writing
   proposal accepted. *Check:* `ci.py`; `sync.py --check`. *Owner reads:*
   each item's own gate.
@@ -247,7 +247,7 @@ under Changes.
   accepted [app-mvp.md](app-mvp.md) the same day, recorded in that PR. The
   owner accepted the writing proposal after PR #6 merged it at Proposed
   (2026-12-13), which completes item 3.3; recorded in item 3.2's PR.
-- **Item 3.2** (2026-12-13, PR #TBD): [app-mvp.md](app-mvp.md) step 1,
+- **Item 3.2** (2026-12-13, PR #7): [app-mvp.md](app-mvp.md) step 1,
   the application's skeleton: workspace and crate, window, the three
   passes with a placeholder sky, the egui panel, `--screenshot`,
   `tools/check_sources.py` and the `rust` CI job (that proposal's Step

@@ -293,7 +293,7 @@ a non-goal; rebasing the origin is later work.
 
 One PR each, run by `/implement-proposal` once this is Accepted.
 
-- [x] **1. Skeleton.** (PR #TBD) Workspace and crate, winit window, wgpu device and
+- [x] **1. Skeleton.** (PR #7) Workspace and crate, winit window, wgpu device and
   surface, the three passes with a placeholder scene shader (a sky
   gradient), the egui panel with the speed slider and frame-time line,
   `--screenshot`, `tools/check_sources.py`, the crate's `AGENTS.md`, the
@@ -316,7 +316,7 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 
 ## Step notes
 
-- **Step 1 / skeleton** (2026-12-13, PR #TBD).
+- **Step 1 / skeleton** (2026-12-13, PR #7).
   - **Versions** (pinned `=x.y.z`, `Cargo.lock` committed; Rust 1.100.1,
     edition 2024): `wgpu` 30.0.2, `winit` 0.30.13, `egui`, `egui-wgpu`,
     `egui-winit` 0.38.0, `bytemuck` 1.25.2, `pollster` 1.0.3, `log`
