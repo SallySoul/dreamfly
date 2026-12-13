@@ -131,6 +131,55 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   its own process component), or state that a project drafts the
   proposal and links it from the sally_workflow PR.
 
+### 8. `/implement-proposal` assumes one PR per step
+
+- **Where:** `.claude/skills/implement-proposal/SKILL.md`, §1–§2
+  ("it can be one PR"; one session, one PR, one gate per step).
+- **What:** `mvp-roadmap.md` is a roadmap: a step holds several items,
+  some with proposals of their own (item 4.2 is `app-mvp.md` steps 2
+  and 3), and one (3.1) is code in another repository. Its steps cannot
+  each be one PR, so the coordinator had to re-cut them into items
+  before it could plan (2026-12-13).
+- **Meanwhile:** the owner decided that a step ends in at least one PR
+  and may end in more (`mvp-roadmap.md`, Decisions, 2026-12-13); the
+  coordinator runs one session per item or per sub-proposal step.
+- **Possible fix:** say a step ends in one or more PRs, each with its own
+  check and gate, and that the step is done when all are merged; for a
+  roadmap, run each item (or each step of an item's own proposal) as the
+  unit.
+
+### 9. `/implement-proposal` forbids parallel step sessions
+
+- **Where:** `.claude/skills/implement-proposal/SKILL.md`, "Rules"
+  ("Never start two step sessions at once") and §4.
+- **What:** a roadmap's items within one step are independent and the
+  plan template allows them to run in parallel, but the skill runs one
+  session at a time and waits for each merge, so independent items (an
+  app skeleton and a writing scope) wait on each other's gates.
+- **Meanwhile:** the owner overrode the rule for `mvp-roadmap.md`
+  (Decisions, 2026-12-13): items the roadmap marks as parallel run in
+  parallel sessions, each in its own worktree.
+- **Possible fix (wanted by the owner):** allow parallel step sessions
+  when the proposal says its steps or items are independent, each in its
+  own worktree and PR; keep one session at a time otherwise. The checks
+  of §3 then run per PR.
+
+### 10. A step session may need to work in sally_workflow
+
+- **Where:** `.claude/skills/implement-proposal/SKILL.md`, §2 ("its own
+  worktree branched from an up-to-date `main`") and §3.
+- **What:** a step that changes a managed file (the roadmap's item 3.1,
+  `bibtool`) is code in sally_workflow, but the skill only starts step
+  sessions in the project's own repository and checks the project's
+  `ci.py`.
+- **Meanwhile:** the owner decided that the coordinator starts that
+  session in its own worktree of sally_workflow, it opens its PR there,
+  and a dreamfly PR syncs it afterwards (`mvp-roadmap.md`, Decisions,
+  2026-12-13).
+- **Possible fix:** let §2 name the repository a step runs in, with
+  that repository's own check in §3, and a follow-up sync PR in the
+  project as part of the step.
+
 ## Expected, not yet met
 
 - **Talks and books without a DOI** (slides, videos, book chapters):
