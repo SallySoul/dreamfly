@@ -11,7 +11,7 @@ conventions and build); read both. Where they disagree, stop and ask.
    `design_docs/README.md`, then the relevant ADRs and the component's
    `AGENTS.md` and `DESIGN.md`.
 2. **Design before code for anything architectural.**
-   Data structures, algorithms, the boundaries between components, public APIs:
+   Crates, the render pipeline and its passes, how a scene is described to the shaders, the boundary between Rust and WGSL, public APIs:
    write or update a proposal from `design_docs/_template.md` (other
    kinds of proposal have their own templates; `workflow/design_docs.md`)
    and get agreement before implementing. Once accepted, `/implement-proposal

@@ -22,11 +22,11 @@ List the implementation steps back to the owner. For each step, say:
 - what "done" means (behaviour, tests, docs), and that it can be one PR;
 - **the check that decides it**: a command that passes or fails
   (`python3 tools/workflow/ci.py`, a named test,
-  a result against a stated tolerance, a build, a lint, a benchmark)
+  a reference render within a stated image difference, a frame-time budget, a build, a lint)
   wherever one exists. A step with no such check is decided by the
   owner's reading; say so;
 - **what the owner reads** at its gate: the rendered artifact
-  (a PDF and its build command, a results table, the public API),
+  (a PDF and its build command, a screenshot or video of the app, a frame-time table),
   not only the diff.
 
 Suggest splitting or merging steps where that would make better PRs. In
@@ -128,6 +128,6 @@ they don't, say so.
   (an editing step that cannot shorten, a new path that cannot match the reference),
   stop and tell the owner before running further steps.
 - A step whose check needs a machine this one is not
-  (a cluster, a GPU)
+  (another GPU, another operating system)
   is handed to the owner with the command to run; it is not reported as
   passed.

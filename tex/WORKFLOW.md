@@ -213,7 +213,7 @@ Thesis style: full definitions, statements and reasoning.
 - **Related work:** a survey by technique, not paper by paper: each
   technique with its key results and the works that state them, the
   software that implements it, and what it might mean for dreamfly
-  (a component, an algorithm, later work)
+  (a render pass, a technique, later work)
   in the terms the design docs use (`architecture.md`, and any that
   `tex/WORKFLOW-project.md` names), claiming nothing they do not plan.
   There is no terms table.
@@ -322,7 +322,7 @@ design docs.`
 
 **Figure vocabulary.** The figures of one topic share one visual
 vocabulary (what
-a point, an edge, a region or a boundary
+a ray, a sample point, a distance bound or a surface
 looks like), so readers learn it once. The scope proposal fixes it
 (template §4); the first topic with figures sets it for later topics,
 which reuse it until a figures proposal replaces it. Once set, it is

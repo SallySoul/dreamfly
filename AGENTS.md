@@ -9,8 +9,36 @@ This file holds what is dreamfly's own.
 
 ## Project
 
-Replace this section with what `dreamfly` is, who owns it and what it
-values. See `design_docs/architecture.md`.
+`dreamfly` is a research project on the state of the art in **shader art
+and procedural generation**. It has two deliverables:
+
+1. **The application**: a real-time, interactive program in **Rust +
+   wgpu**, native (desktop, not web) for now (owner, 2026-12-12), in
+   which the user flies through procedural landscapes. It relies on **implicit geometry** (signed distance fields, height
+   fields, ray marching and sphere tracing) and other fragment-shader
+   techniques rather than triangle meshes.
+2. **The report**: a short paper (under 8 pages, citations not counted)
+   on how the application was built, with particular attention to, and
+   appreciation of, the sources it draws on, set as a SIGGRAPH paper
+   (`tex/WORKFLOW-project.md`).
+
+**dreamfly is also a test bed for sally_workflow**, and that is the
+priority (owner, 2026-12-12): the deliverables exercise bibtool and the
+research workflow in new ways (shader art's sources are often blogs,
+Shadertoy pages, talks and code rather than DOIs). **When a managed file,
+bibtool or a workflow stage gets in the way, is wrong, or misses a case,
+record it** in `design_docs/reports/sally_workflow-issues.md` and name it
+in the hand-over. Never work around it silently, and never edit the
+managed file here (`workflow/AGENTS.md`, rule 7): the fix is made in
+sally_workflow and arrives by sync.
+
+The owner is Russell Bentley, a CS PhD student; this is research code.
+Prefer clarity and correctness that can be checked over cleverness. When
+a choice is not obvious, explain the geometric, numerical or GPU reasoning
+behind it (step bounds of a distance field, precision far from the
+origin, cost per pixel), and **name the source of every technique**: the
+report credits each one, so a technique without a source is a gap to
+fill, not a detail. See `design_docs/architecture.md`.
 
 ## Layout
 
@@ -39,7 +67,8 @@ values. See `design_docs/architecture.md`.
 ## Conventions
 
 - Generated output goes to the repo-root `build/` (gitignored), never into
-  source directories.
+  source directories. The exception is Cargo's, which stays in its default
+  `target/` (gitignored; owner, 2026-12-12).
 
 ## Build, test and lint
 
@@ -47,6 +76,10 @@ values. See `design_docs/architecture.md`.
 python3 tools/workflow/ci.py          # the jobs this branch's changes need
 python3 tools/workflow/ci.py --all    # every job
 ```
+
+**Testing is local only** (owner, 2026-12-12): `ci.py` above is the test
+script. Run it by hand before opening a PR; no git hooks, and no GitHub
+Actions or other hosted CI. Do not add any.
 
 **It passes before a PR is opened, and the PR ends with its summary
 line.** The project's own jobs go in `workflow.json` under
