@@ -28,10 +28,16 @@ stop and ask.
 - **`terrain::h` and the shader's terrain agree** on the octaves the camera
   height uses (`terrain_matches_the_shader`, in a compute pass on the GPU).
   `src/terrain.rs` and `shaders/terrain.wgsl` change together, in the same
-  order of operations.
+  order of operations. **The lattice texture holds `terrain::lattice`'s
+  own values** (`lattice_texels`, `R32Float`, exact), and `LATTICE_SIZE`
+  is the same power of two on both sides (`wgsl_constants_match`): the
+  lattice agrees bit for bit, so only the blending's rounding differs
+  ([cheaper-lattice.md](../../design_docs/proposals/cheaper-lattice.md)).
 - **The camera never goes below the terrain**
   (`ten_minutes_at_top_speed_stay_above_the_terrain`).
-- **The march does not tunnel more:** at the three screenshot poses it
+- **The march does not tunnel more:** at the three screenshot poses
+  (start `0,0,0`, ridge `0,-2000,136`, peaks `3500,-5750,131`, chosen
+  for the texture lattice's landscape) it
   passes through terrain on fewer than 0.03% of rays
   (`the_march_matches_a_fine_reference_march`; step 2's march: 0.019% at
   worst; the bound was set after seeing step 3a's results). Its step factor rests on the terrain's slope
@@ -45,6 +51,10 @@ stop and ask.
   looks along `+z` at heading 0, so its right is `-x`.
 - `SceneUniforms` (`src/scene.rs`) and `SceneUniforms` in
   `shaders/scene.wgsl` change together; a test checks the Rust layout.
+- Bind group 1 is the lattice texture and its sampler
+  (`terrain::lattice_layout`); every pipeline whose shader includes
+  `terrain.wgsl` binds it, compute pipelines in tests too
+  (`terrain::terrain_compute_pipeline`).
 - Dependencies are pinned exactly (`=x.y.z`) and `Cargo.lock` is
   committed. egui decides the wgpu and winit versions (egui-wgpu and
   egui-winit depend on them); upgrade the three together.

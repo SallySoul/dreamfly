@@ -14,8 +14,10 @@ over a ray-marched height-field terrain (rock, grass, dark valley floors,
 snow), steered by the mouse, with sun lighting, fog and the settings
 panel, and `--bench`, which times a scripted flight (step 3a). The forest,
 soft shadows and the sky are step 3b's. The terrain alone meets the
-frame budget headless on the owner's M1 Max (p99 26.7 ms) but without the headroom step 3b
-needs (app-mvp.md, Step notes, step 3a).
+frame budget headless on the owner's M1 Max (scene pass p99 15.4 ms
+with the texture lattice of [cheaper-lattice.md](proposals/cheaper-lattice.md))
+but not yet the 14 ms headroom target step 3b needs (app-mvp.md, Step
+notes, step 3a; the cone pre-pass is next).
 
 ### The application (`crates/dreamfly`)
 
@@ -34,10 +36,10 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 | `src/scene.rs` | `SceneUniforms`, the scene pass into an offscreen target, the blit pass, their GPU timestamps; the render scale; the feature toggles (`Features`); the march test |
 | `src/bench.rs` | `--bench`: the scripted flight, frame intervals and GPU times per frame, percentiles, the CSV; the headless loop and the timestamp readback |
 | `src/camera.rs` | The flight model: forward at the slider's speed, yaw rate eased towards the mouse's, roll into the turn, a fixed pitch down; height from `terrain::h` along the next 2 s of the path plus a clearance |
-| `src/terrain.rs` | The CPU port of `terrain.wgsl`: the height `h` from the first 9 octaves (the camera's), the bound on the octaves it leaves out, the full fbm with its gradient (tests) |
+| `src/terrain.rs` | The CPU port of `terrain.wgsl`: the height `h` from the first 9 octaves (the camera's), the bound on the octaves it leaves out, the full fbm with its gradient (tests); the lattice (a PCG hash of the cell wrapped to 256), the lattice texture made from it and its bind group |
 | `src/ui.rs` | The egui panel: "Camera speed" slider (0–80 m/s, default 40), frame-time line |
 | `src/screenshot.rs` | `--screenshot`: renders a pose offscreen at 1280×720, writes a PNG |
-| `shaders/terrain.wgsl` | The height field: value noise (PCG hash, quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
+| `shaders/terrain.wgsl` | The height field: value noise (lattice values from the lattice texture, a cell's four in one gather; quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
 | `shaders/scene.wgsl` | One ray per pixel: the march (over-relaxed steps proportional to the height above the terrain, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting, height fog, ACES tone map; a placeholder sky; the `FEATURE_*` toggles |
 | `shaders/blit.wgsl` | Bilinear upscale of the offscreen target to the output |
 
@@ -58,16 +60,28 @@ target encodes it; the blit samples it back as linear and writes through
 an sRGB view of the surface. The surface itself is configured with the
 plain (non-sRGB) format, which egui draws in, as egui-wgpu asks.
 
-**The boundary between Rust and WGSL** is one uniform buffer,
-`SceneUniforms`, written once a frame; its Rust layout (96 bytes, each
-`vec3` padded to 16) is checked by a test against the WGSL struct, and
-both shaders are parsed and validated by naga in `cargo test`. The scene
+**The boundary between Rust and WGSL** is two bind groups. Group 0 is
+one uniform buffer, `SceneUniforms`, written once a frame; its Rust
+layout (96 bytes, each `vec3` padded to 16) is checked by a test against
+the WGSL struct. Group 1 is **the lattice texture**: 256×256 `R32Float`
+random values in `[-1, 1)`, made once on the CPU by `terrain::lattice`
+and uploaded when the passes are made (`ScenePasses::new` takes the
+queue), with a repeat, nearest sampler (non-filtering: `R32Float` is not
+filterable without a device feature); `terrain_height` and
+`terrain_fbm` read it, so every pipeline that evaluates the terrain
+binds it, the GPU tests' compute pipelines included
+(`terrain::lattice_layout`, `lattice_bind_group`). Both shaders are
+parsed and validated by naga in `cargo test`. The scene
 shader is `terrain.wgsl` followed by `scene.wgsl` (`SCENE_WGSL` in
 `scene.rs`; WGSL has no includes).
 
 **The terrain on both sides.** The height field lives twice:
 `terrain.wgsl` for the shader and `terrain.rs`, its operation-for-operation
-port, for the camera's height. A test runs the WGSL in a compute pass at
+port, for the camera's height. Both read the same lattice: the CPU
+hashes a cell wrapped to 256 (`pcg(pcg(y & 255) + (x & 255))`) and the
+shader gathers the texture filled with those values, so the lattice
+values agree bit for bit and the lattice repeats every 256 cells in each
+octave (rotated and offset between octaves, so the sum does not). A test runs the WGSL in a compute pass at
 1,000 points out to 50 km and compares (tolerance `1e-3 m + 2e-6·r`, from
 Metal's fast math and `f32` coordinates far out); another checks that
 their shared constants agree. The camera uses 9 of the shader's 11
@@ -114,7 +128,8 @@ their form and that every key is in the bibliography.
 GPU, Metal on the owner's Mac (owner, 2026-12-13; app-mvp.md, Decisions):
 the CPU-reference test runs a compute pass and fails without one. So
 does the march test (`the_march_matches_a_fine_reference_march`), which
-marches every fourth pixel's ray at the three screenshot poses in a
+marches every fourth pixel's ray at the three screenshot poses (start
+`0,0,0`, ridge `0,-2000,136`, peaks `3500,-5750,131`) in a
 compute pass, with the scene shader's `march` and with a reference march
 of tiny steps, and pins how often the march tunnels through thin ridges;
 it also prints the march's steps and octave evaluations per ray. Opening the window needs the owner's Mac

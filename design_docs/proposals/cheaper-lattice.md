@@ -1,6 +1,6 @@
 # A cheaper lattice for the terrain's value noise
 
-- **Status:** Proposed (2026-12-13)
+- **Status:** Accepted (2026-12-13, owner)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
 - **Last updated:** 2026-12-13
@@ -14,6 +14,9 @@
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-13 | "I don't care about how the look changes at this point, so no worries on that front." (owner): the texture lattice's landscape is accepted as it is; no other seed or table contents to choose. | Non-goals; Open questions |
+| 2026-12-13 | "Otherwise your suggestions make sense to me!" (owner, at app-mvp step 3a's review, asked: lattice then cone, reprojection parked; the 256² table and new poses; …; app-mvp.md, Decisions): the proposal is adopted as step 3a's first lever, with a **256²** table, and **new screenshot poses** that show a ridge and peaks in the new landscape (chosen in step 1: ridge `0,-2000,136`, peaks `3500,-5750,131`). | Design; Validation; step 1 |
+| 2026-12-13 | The headroom target is decided in app-mvp.md (owner): the terrain alone at scene-pass p99 ≤ 14 ms in `--bench 60 --headless` on the M1 Max, expected with the cone pre-pass too; this proposal's goal of 16.7 ms is replaced by it, and the lattice alone is reported against it. | Goals |
 
 ## Summary
 
@@ -50,9 +53,11 @@ on (`slopes_are_as_documented`) and the tunnelling bound
 
 ## Goals
 
-- The terrain alone at **scene-pass p99 ≤ 16.7 ms** in
-  `--bench 60 --headless` on the M1 Max (the proposed headroom target).
-  Measured with the prototype: 16.15 ms.
+- The terrain alone at **scene-pass p99 ≤ 14 ms** in
+  `--bench 60 --headless` on the M1 Max (app-mvp's headroom target,
+  owner, 2026-12-13; Decisions), with the cone pre-pass after this. The
+  lattice alone: 15.42 ms (step 1; 16.7 ms was this proposal's first,
+  undecided goal).
 - `cargo test` passes unchanged in its tolerances: the CPU reference, the
   slope test, the fine bound, the clearance test, the march test.
 - The CPU evaluates exactly the shader's lattice: the texture's texels are
@@ -64,7 +69,6 @@ on (`slopes_are_as_documented`) and the tunnelling bound
   values moves every mountain (the cheaper hashes too).
 - Changing the noise itself (value noise, quintic blend, slope-damped
   fbm), the octave count or the march.
-- Choosing new screenshot poses (an open question below).
 
 ## Design
 
@@ -236,24 +240,39 @@ savings and this one multiply.
 - `cargo run --release -- --bench 60 --headless`: scene-pass p99 ≤
   16.7 ms on the M1 Max (16.15 ms measured); an A/B against today's build
   as `crates/dreamfly/AGENTS.md`, "Measuring performance", describes.
-- Screenshots at the three poses (`--screenshot --pose 0,0,0`,
-  `0,5000,0`, `-5000,11000,0`), for the owner to judge the look: today's in
-  `build/shots/before/`, the prototype's in `build/shots/after/`; the
-  other candidates' in `build/shots/<name>/` (local, gitignored).
+- Screenshots at the three poses: start `--pose 0,0,0`, ridge
+  `--pose " 0,-2000,136"`, peaks `--pose 3500,-5750,131` (a leading space
+  keeps a negative number from reading as a flag), in
+  `build/shots/after/`; the old lattice in `build/shots/before/`
+  (`start`, `ridge`, `peaks` at the old poses, `ridge-newpose`,
+  `peaks-newpose` at the new); the other candidates in
+  `build/shots/<name>/` at the old poses (local, gitignored).
 
 ## Implementation steps
 
-- [ ] **1. The lattice texture.** The prototype's last commit is this
-  step, once the owner accepts it and picks the size: the texture, bind
+- [x] **1. The lattice texture** (PR #13). the texture, bind
   group 1, the CPU's wrapped lattice, the tests' layouts;
-  `architecture.md` (the new binding, the periodic lattice) and app-mvp's
-  Step notes ("the levers left") updated. *Done:* `ci.py` passes and the
-  60 s headless p99 is at most 16.7 ms. *Check:*
+  new screenshot poses (the march test's too); `architecture.md` (the new
+  binding, the periodic lattice), the crate's `AGENTS.md` and app-mvp's
+  step 3a Step notes updated. *Done:* `ci.py` passes; the 60 s headless
+  p99 is reported against the 14 ms target. *Check:*
   `python3 tools/workflow/ci.py`; `cargo run --release -- --bench 60
   --headless`. *Owner reads:* the screenshots before and after, and the
   60 s table.
 
 ## Outcome
+
+- **p99 ≤ 14 ms (app-mvp's target):** not by the lattice alone. 60 s
+  headless on the M1 Max, scene pass: **mean 10.39 ms, p99 15.42 ms**
+  (load average 18.2 at the start, 15.0 at the end), against the old
+  lattice's mean 19.11 ms, p99 26.67 ms in the same session (load average
+  15.0, then 10.3). The cone pre-pass (app-mvp, step 3a) is next.
+- **`cargo test` unchanged in its tolerances:** met (CPU vs GPU height at
+  most 17% of the tolerance; slopes p99 2.24, max 6.46; tunnelling at
+  most 0.019% at the new poses).
+- **The CPU's lattice is the shader's, bit for bit:** met by
+  construction (the texture holds `terrain::lattice`'s values) and checked
+  by the CPU reference.
 
 ## Step notes
 
@@ -293,16 +312,35 @@ savings and this one multiply.
     Shadertoy shader is its original, whose licence we do not hold: a
     question only if it were chosen. iquilezles.org was not fetched.
 
+- **Step 1 / the lattice texture** (2026-12-13, PR #13). The
+  prototype's second commit, rebased onto app-mvp step 3a's merge
+  (`fa72c2c`), is the step; the first commit keeps every candidate.
+  - **New poses** (owner, 2026-12-13; Decisions), from a scan of `h` every
+    250 m over ±15 km for summits: the highest group is a range from
+    about (2250, −5250) to (6500, −9000), summits 2,280–2,450 m.
+    **Ridge `0,-2000,136`**: the camera at 482 m on a grassy flank, a ridge
+    rising to the right towards a snow-capped summit. **Peaks
+    `3500,-5750,131`**: at 2,346 m on a 2,312 m summit, looking along the
+    snow-covered range. Start stays `0,0,0`. The march test uses the same
+    three poses with their headings (`Camera::at` takes radians).
+    Screenshots: `build/shots/after/{start,ridge,peaks}.png`.
+  - **March test at the new poses** (octaves per ray; tunnelled rays of
+    57,600): start 413, 2 (0.003%); ridge 388, 11 (0.019%); peaks 360, 9
+    (0.016%). Under the 0.03% bound; the worst equals step 2's worst
+    (0.019%) and is a little above step 3a's 0.017% at the old poses,
+    which are other terrain.
+  - The baseline binary for the 60 s comparison was built from step 3a's
+    branch before its merge; the merge changed only `--bench`'s report
+    and the windowed pass rule, not the shaders or the headless frames.
+  - Not done here: the windowed `--bench 60` (it needs the owner's
+    display).
+
 ## Open questions
 
-- [ ] **Accept the landscape change?** Every mountain moves (the start
-  pose's big massif survives). The table's values could come from any
-  hash or seed at no runtime cost, so the owner could pick among a few
-  landscapes rather than take this one.
-- [ ] **Table size:** 256² (recommended, 256 KB, finest octave repeats
-  every 1 km) or 1024² (4 MB, 4 km); same cost.
-- [ ] **Screenshot poses:** the `ridge` and `peaks` poses no longer show a
-  ridge or peaks. Keep them (the march test's poses are fixed points,
-  whatever is there), or choose new ones for the new landscape?
-- [ ] **The headroom target** (app-mvp's open question) is still
-  undecided; this meets the proposed 16.7 ms by 0.5 ms alone.
+- [x] **Accept the landscape change?** Answered: yes, the look may change
+  (owner, 2026-12-13; Decisions).
+- [x] **Table size:** answered, 256² (owner, 2026-12-13; Decisions).
+- [x] **Screenshot poses:** answered, new ones for the new landscape
+  (owner, 2026-12-13); chosen in step 1 (Step notes).
+- [x] **The headroom target:** decided in app-mvp.md, p99 ≤ 14 ms
+  (owner, 2026-12-13); the lattice alone reaches 15.42 ms.

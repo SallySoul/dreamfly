@@ -647,8 +647,9 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
         bytemuck::cast_slice(&mapped).to_vec()
     }
 
-    /// The march against the reference march at the owner's three poses
-    /// (app-mvp.md, Step notes, step 2): how often it **tunnels** (the
+    /// The march against the reference march at the three screenshot poses
+    /// (cheaper-lattice.md, Decisions: chosen for the texture lattice's
+    /// landscape; `--pose X,Z,HEADING` with the heading in degrees): how often it **tunnels** (the
     /// reference hits the terrain and the march misses it or stops more
     /// than 1% + 1 m beyond; the thin-ridge pinholes of step 2's notes),
     /// how often it stops **short** (more than 1% + 1 m before the
@@ -661,12 +662,12 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
         let gpu = pollster::block_on(crate::gpu::Gpu::new(crate::gpu::Gpu::instance(), None))
             .expect("this test needs a GPU (the owner's Mac has one)");
         let poses = [
-            ("start", 0.0, 0.0),
-            ("ridge", 0.0, 5000.0),
-            ("peaks", -5000.0, 11000.0),
+            ("start", 0.0, 0.0, 0.0f32),
+            ("ridge", 0.0, -2000.0, 136.0),
+            ("peaks", 3500.0, -5750.0, 131.0),
         ];
-        for (name, x, z) in poses {
-            let rays = march_rays(&gpu, &Camera::at(x, z, 0.0));
+        for (name, x, z, heading) in poses {
+            let rays = march_rays(&gpu, &Camera::at(x, z, heading.to_radians()));
             let n = rays.len() as f64;
             let tol = |r: f32| 1.0 + 0.01 * r;
             let (mut tunnel, mut short, mut undecided) = (0usize, 0usize, 0usize);
@@ -701,8 +702,10 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
                 undecided,
             );
             // Step 2's march tunnelled 3, 11 and 5 of these 57,600 rays
-            // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10. More than
-            // 0.03% would be noticeably worse.
+            // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10 (the old
+            // lattice and poses); with the texture lattice at the new
+            // poses, 2, 11 and 9. More than 0.03% would be noticeably
+            // worse.
             assert!(
                 pct(tunnel) < 0.03,
                 "{name}: {:.3}% of rays tunnelled",
