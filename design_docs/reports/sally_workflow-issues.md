@@ -562,6 +562,14 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   has Method and Findings but no Design or Invariants.
 - **Meanwhile:** `_template.md`, with the measurements under Alternatives
   and Performance and a "Prototype (before acceptance)" Step notes entry.
+- **Met again** at `proposals/march-start-bounds.md` (2026-12-13), which
+  answers the owner's question ("could a CPU-generated coarse mesh
+  help?") by building and measuring two candidates before acceptance:
+  half investigation (a question, candidates, measured evidence, a
+  recommendation), half design (a pass to build, invariants, a step).
+  `_template.md`'s header comment sends an investigation to the other
+  template. Same coping: `_template.md`, with a "Prototype" Step notes
+  entry.
 - **Possible fix:** let `_template.md` carry an optional "Prototype and
   measurements" section, or say in `workflow/design_docs.md` which to use
   when an investigation ends in a design.
