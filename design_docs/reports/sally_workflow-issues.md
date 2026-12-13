@@ -71,6 +71,9 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Meanwhile:** recorded in `tex/WORKFLOW-project.md`; not fixed.
 - **Possible fix:** have `overfull.awk` give the page for a vertical
   box; consider an `acmtog` build of the templates in `make check`.
+- **2026-12-13:** dreamfly's report now uses `sigconf` (owner;
+  `mvp-roadmap.md`, Decisions), which the templates already build, so
+  this no longer blocks dreamfly. Kept open for sally_workflow.
 
 ### 5. A roadmap is hard to find, and code and writing do not mix in one proposal
 

@@ -34,6 +34,7 @@
 | 2026-12-13 | Talks and slides are cited when they are a primary source; videos are not cited as primary sources. The owner leans towards noting a relevant video in a footnote ("Maybe we can note relevant videos in a footnote?"); how is a question for 2.1. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." The footnote stays a leaning. | Items 2.1, 4.1 |
 | 2026-12-13 | Software is cited by its GitHub or GitLab repository by preference, crates.io only where no repository serves ("a rule of thumb more than an absolute"). | Items 2.1, 4.1 |
 | 2026-12-13 | Short-form length, asked at item 3.3: "Lets aim for 6-7 pages for the MVP report." (owner). The final report stays under 8 pages. Recorded in [procedural-landscape-writing.md](procedural-landscape-writing.md)'s Decisions. | Items 3.3, 6.1 |
+| 2026-12-13 | The report's format: "Let's lockin `sigconf`." (owner). The report uses `sigconf`, the SIGGRAPH Conference Papers track (`\documentclass[sigconf]{acmart}`); this supersedes the `acmtog` part of the 2026-12-12 row. Whether to add `nonacm` stays open (`tex/WORKFLOW-project.md`). | Items 3.3, 6.1 |
 | 2026-12-13 | The report document: "Yes we will need to make the main.tex file." (owner). Item 3.3's proposal builds `tex/docs/report/main.tex`, in its step 4 (item 6.1). | Item 6.1 |
 | 2026-12-13 | Where item 2.1's proposal lives: "Let's handle those proposals here in dreamfly." (owner). Item 2.1's proposal, and by the owner's words proposals of this kind found here, are written in dreamfly's `design_docs/proposals/`; the code is still made in sally_workflow (item 3.1). Confirmed by the owner, 2026-12-13: "Yes, let's handle changes to sally_workflow here where the context lives." | Item 2.1; Open questions |
 
@@ -55,7 +56,7 @@ and finding that out early is what dreamfly is for (`AGENTS.md`,
 | The application's goals ([app-mvp.md](app-mvp.md), Goals: 30 fps, scene, steering, settings, sources) | No code | All met | That proposal's Validation; its Outcome section |
 | `procedural-landscape`'s reference list, long form and short form | None | Each approved by the owner | A Decisions row per gate (`tex/WORKFLOW.md`, "Gates") |
 | Sources the topic needs that `bibtool` cannot add | Unknown (web articles and Shadertoy shaders, at least) | None, or each listed with the owner's decision on it | Item 1.1's findings, then item 4.1's hand-over |
-| The report document `tex/docs/report/` | None | Builds as `acmtog`; `make -C tex check arxiv-smoke` passes | `ci.py` |
+| The report document `tex/docs/report/` | None | Builds as `sigconf`; `make -C tex check arxiv-smoke` passes | `ci.py` |
 | sally_workflow problems met on the way | 7 logged | Each logged in `sally_workflow-issues.md` when met | The log |
 
 ## Context
@@ -153,7 +154,7 @@ their keys, the next code change names them by key too
 
 | # | Item | Kind, file | Settles or builds | Needs | Serves |
 |---|---|---|---|---|---|
-| 6.1 | Short form and report | `tex/shards/procedural-landscape/short.tex` (stage 4); `tex/docs/report/main.tex`, both built by step 4 of item 3.3's proposal, [procedural-landscape-writing.md](procedural-landscape-writing.md) | The conference-length text from the approved long form, aiming at 6–7 pages (owner); the `acmtog` document that assembles it | 5.1 | MVP |
+| 6.1 | Short form and report | `tex/shards/procedural-landscape/short.tex` (stage 4); `tex/docs/report/main.tex`, both built by step 4 of item 3.3's proposal, [procedural-landscape-writing.md](procedural-landscape-writing.md) | The conference-length text from the approved long form, aiming at 6–7 pages (owner); the `sigconf` document that assembles it | 5.1 | MVP |
 | 6.2 | Close-out | This roadmap, Outcome | The Target table with results; what was left undone | 6.1, 4.2 | — |
 
 ## Invariants
@@ -240,7 +241,8 @@ under Changes.
   [procedural-landscape-writing.md](procedural-landscape-writing.md), at
   Proposed; the owner answered most of its questions the same day (its
   Decisions), and its sources-section placement and the report's class
-  options are still open. The item is done when the owner accepts the
+  options were answered later the same day (sources paragraphs per
+  section, for now; `sigconf`). The item is done when the owner accepts the
   proposal. Logged: issue 5 (met again), issues 17 and 18. The owner
   accepted [app-mvp.md](app-mvp.md) the same day, recorded in that PR.
 
@@ -270,3 +272,5 @@ under Changes.
   entry points to [citing-web-sources.md](citing-web-sources.md).
 - 2026-12-13 (owner, item 3.3): the short form aims at 6–7 pages; item
   3.3's proposal builds `tex/docs/report/main.tex` (item 6.1's entry).
+- 2026-12-13 (owner, item 3.3): the report uses `sigconf`, superseding
+  `acmtog` (Decisions); Target table and item 6.1 updated.

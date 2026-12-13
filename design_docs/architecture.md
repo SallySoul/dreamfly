@@ -20,5 +20,5 @@ describes it once it is built.
   geometry per pixel rather than by rasterizing meshes.
 - **The report** (`tex/`): under 8 pages, citations not counted, on how
   the application was built and on its sources, set as a SIGGRAPH paper
-  (`acmart`, `acmtog`). Its shards live in
+  (`acmart`, `sigconf`). Its shards live in
   `tex/shards/` and the document in `tex/docs/`.
