@@ -1,0 +1,217 @@
+# Plan: the road to an MVP of both deliverables
+
+- **Status:** Accepted (2026-12-12, owner)
+- **Kind:** Plan (roadmap)
+- **Author(s):** Russell Bentley (owner); first draft by Claude
+- **Created:** 2026-12-12
+- **Last updated:** 2026-12-12
+- **Related:** [app-mvp.md](app-mvp.md) (the application, item 3.2);
+  [architecture.md](../architecture.md);
+  [sally_workflow-issues.md](../reports/sally_workflow-issues.md);
+  [tex/WORKFLOW.md](../../tex/WORKFLOW.md),
+  [tex/WORKFLOW-project.md](../../tex/WORKFLOW-project.md);
+  the reference shaders' notes, `prompts/example_1/NOTES.md` and
+  `prompts/example_2/NOTES.md`; original request:
+  [prompts/mvp.md](../../prompts/mvp.md) and the owner's reply of
+  2026-12-12 (below)
+
+## Decisions
+
+| Date | Decision | Where it applies |
+|---|---|---|
+| 2026-12-12 | The roadmap is accepted (owner). | Whole plan |
+| 2026-12-12 | This is a roadmap for the MVP of both deliverables; sub-proposals are written along the way where needed. | Whole plan |
+| 2026-12-12 | References come first: identify the reference problems found so far (step 1), then a proposal for dealing with them, such as how `bibtool` handles Shadertoy and other references (step 2). | Steps 1–2 |
+| 2026-12-12 | The writing topic is `procedural-landscape` for now; a rendering-techniques topic may prove more interesting as frame-time work goes on. | Items 3.3, 4.1; "Keeping it current" |
+| 2026-12-12 | Each topic has a long form (thesis style) written first, then a short form fit for a conference paper; the writing comes after the application works. | Steps 5–6 |
+| 2026-12-12 | Code comments link to the sources the paper cites. | [app-mvp.md](app-mvp.md) |
+| 2026-12-12 | The research explores Inigo Quilez's techniques for procedural sculpting (iquilezles.org); reference shaders `tcS3WD` and `4ttSWf`, the look leaning towards the first. | Items 1.1, 3.2, 3.3 |
+| 2026-12-12 | The report is set as a SIGGRAPH paper (`acmart`, `acmtog`). | Item 6.1 |
+
+## Summary
+
+The ordered work from today (no code, no topic) to an MVP of both
+deliverables: the fly-through application of [app-mvp.md](app-mvp.md),
+and a report whose one topic, `procedural-landscape`, has an approved
+reference list, long form and short form, assembled as a SIGGRAPH-style
+paper. References come first because dreamfly's main sources (web
+articles, Shadertoy shaders, talks) are ones `bibtool` cannot cite today,
+and finding that out early is what dreamfly is for (`AGENTS.md`,
+"Project").
+
+## Target
+
+| Measure | Today | Target | How it is measured |
+|---|---|---|---|
+| The application's goals ([app-mvp.md](app-mvp.md), Goals: 30 fps, scene, steering, settings, sources) | No code | All met | That proposal's Validation; its Outcome section |
+| `procedural-landscape`'s reference list, long form and short form | None | Each approved by the owner | A Decisions row per gate (`tex/WORKFLOW.md`, "Gates") |
+| Sources the topic needs that `bibtool` cannot add | Unknown (web articles and Shadertoy shaders, at least) | None, or each listed with the owner's decision on it | Item 1.1's findings, then item 4.1's hand-over |
+| The report document `tex/docs/report/` | None | Builds as `acmtog`; `make -C tex check arxiv-smoke` passes | `ci.py` |
+| sally_workflow problems met on the way | 7 logged | Each logged in `sally_workflow-issues.md` when met | The log |
+
+## Context
+
+Today: the workflow, the design docs and the `tex/` templates; no code
+and no topic (`architecture.md`). The owner read the two reference
+shaders and saved their notes (`prompts/example_*/NOTES.md`; their code
+and frames are kept locally, not committed, for license reasons). The
+alternative to this plan is one proposal holding the application and the
+topic; it was drafted and set aside for this roadmap, because the
+reference problem needs its own design before the topic can reach its
+reference list.
+
+## Scope and non-goals
+
+**Covers:** the reference problems and their fix, the application MVP,
+one writing topic through its short form, and the report document.
+
+**Leaves alone:** everything [app-mvp.md](app-mvp.md) lists as a
+non-goal (water, clouds, web build, settings beyond speed); the full
+report (under 8 pages); any second topic, which this roadmap may add
+("Keeping it current").
+
+## Inventory
+
+Each step's items can run in parallel; a step starts when what it needs
+is done. "File" is where the item's document goes.
+
+### Step 1: what goes wrong with our references
+
+| # | Item | Kind, file | Settles or builds | Needs | Serves |
+|---|---|---|---|---|---|
+| 1.1 | Reference sources | Investigation, `proposals/reference-sources-investigation.md` | Which kinds of source `procedural-landscape` will cite and what goes wrong with each today (below) | — | 2.1 |
+
+**1.1 in more detail.** From the seeds (the two shaders and what they
+credit: iquilezles.org's "fbm" and "morenoise" articles, nimitz's cloud
+method, the Rainforest making-of video on YouTube and Bilibili;
+iquilezles.org's article index; the crates the application uses), list
+candidate sources by kind: papers with a DOI, books and chapters,
+web articles, Shadertoy shaders, videos and talks, software on GitHub,
+software elsewhere (crates.io). For each kind: how many the topic is
+likely to need, whether `bibtool` adds it today (tried with `bib-add` on
+a few examples, in a scratch copy of the `.bib` that is not committed),
+whether its text can be read by script or browser for an annotation
+(`tex/REFERENCES.md` §1), and what fails. Findings go in the
+investigation; each problem also goes in `sally_workflow-issues.md`. The
+recommendation names what item 2.1 must design.
+
+### Step 2: a design for those references
+
+| # | Item | Kind, file | Settles or builds | Needs | Serves |
+|---|---|---|---|---|---|
+| 2.1 | Citing web sources | Proposal; where it lives is open (sally_workflow, since `bibtool` and `tex/REFERENCES.md` are managed, or here) | How `bibtool` adds the kinds 1.1 found it cannot (likely a web page or article, a Shadertoy shader, a video), what fields each entry has and how they are checked; how an annotation is written when a site refuses scripts (an owner-supplied copy, such as the notes in `prompts/example_*/`); the matching changes to `tex/REFERENCES.md` and `tex/AGENTS.md` | 1.1 | 3.1, 4.1 |
+
+### Step 3: build the tools and start the work
+
+| # | Item | Kind, file | Settles or builds | Needs | Serves |
+|---|---|---|---|---|---|
+| 3.1 | `bibtool` for web sources | Code in sally_workflow, then a sync here | 2.1, implemented and synced (`tools/workflow/sync.py --from …`) | 2.1 | 4.1 |
+| 3.2 | The application, skeleton | [app-mvp.md](app-mvp.md) accepted; its step 1 | The Rust workspace, window, wgpu passes, egui panel with the speed slider, `check_sources.py`, the `rust` CI job | — (its proposal accepted) | 4.2 |
+| 3.3 | Writing scope | Writing proposal, `proposals/procedural-landscape-writing.md` (`tex/WORKFLOW.md` stage 0, `/tex-topic procedural-landscape scope`) | The topic's audience, short-form length, outline and figure plan, from the notes below | — | 4.1 |
+
+**3.3 starts from** the first draft's outline (2026-12-12), a design
+write-up (`tex/WORKFLOW.md`, "Kinds of topic") about how the application
+was built and the sources it rests on: introduction (the fly-through, the
+reference shaders, implicit geometry); rendering by ray marching
+(distance functions, sphere tracing, height fields); terrain (noise, fbm,
+derivatives, level of detail); forest (tree distance functions, domain
+repetition, smooth blending); materials and lighting; atmosphere; camera
+and interaction; performance (measured, `tex/STYLE.md` §6); and
+**sources**: how each technique traces back to its authors, and what
+shader art (Shadertoy, articles, size-coding demos) owes to the papers,
+written with the care the owner asked for. Figure placeholders: a frame
+of the fly-through, a ray marching a height field, terrain profiles by
+octave, the tree layer, frame time by feature.
+
+### Step 4: references in, application working
+
+| # | Item | Kind, file | Settles or builds | Needs | Serves |
+|---|---|---|---|---|---|
+| 4.1 | References | `tex/shards/procedural-landscape/references.tex` (stage 1, `/tex-topic … refs`) | The annotated reference list: papers, software and the web sources 3.1 made citable | 3.1, 3.3 | 4.2, 5.1 |
+| 4.2 | The application, scene and budget | [app-mvp.md](app-mvp.md) steps 2–3 | Terrain, flight, forest, lighting; the 30 fps benchmark | 3.2 | 5.1 |
+
+Code written before 4.1 names its sources by link alone; once 4.1 adds
+their keys, the next code change names them by key too
+([app-mvp.md](app-mvp.md), "Sources in the code").
+
+### Step 5: the long form
+
+| # | Item | Kind, file | Settles or builds | Needs | Serves |
+|---|---|---|---|---|---|
+| 5.1 | Long form | `tex/shards/procedural-landscape/long.tex` (stage 3) | The thesis-style write-up, with the benchmark's measurements and figure placeholders | 4.1, 4.2 | 6.1 |
+
+### Step 6: the short form and the report
+
+| # | Item | Kind, file | Settles or builds | Needs | Serves |
+|---|---|---|---|---|---|
+| 6.1 | Short form and report | `tex/shards/procedural-landscape/short.tex` (stage 4); `tex/docs/report/main.tex` | The conference-length text from the approved long form; the `acmtog` document that assembles it | 5.1 | MVP |
+| 6.2 | Close-out | This roadmap, Outcome | The Target table with results; what was left undone | 6.1, 4.2 | — |
+
+## Invariants
+
+- Every `dreamfly.bib` entry is fetched by `bibtool`; none is written by
+  hand, and no source is worked around (`tex/REFERENCES.md`).
+- No code from the reference shaders, or from any shader whose license we
+  do not hold, enters the repository; their code and frames stay out of
+  git (`.gitignore`).
+- Managed files change only in sally_workflow; dreamfly gets them by
+  sync.
+- Every problem with sally_workflow met on the way is logged in
+  `sally_workflow-issues.md` and named in that step's hand-over.
+- The writing comes after the application works: stage 3 (5.1) waits
+  for 4.2.
+
+## Steps
+
+One PR per item unless the item's own proposal splits it; each ends at
+the owner's gate. Items of one step may run in parallel.
+
+- [ ] **1. What goes wrong with our references** (1.1). *Done:* the
+  investigation's findings and recommendation, and the log updated.
+  *Check:* `ci.py`. *Owner reads:* the findings table and recommendation.
+- [ ] **2. A design for those references** (2.1). *Done:* the proposal
+  accepted. *Owner reads:* the proposal.
+- [ ] **3. Tools and start** (3.1, 3.2, 3.3). *Done:* `bibtool` synced
+  with web sources; the application's skeleton merged; the writing
+  proposal accepted. *Check:* `ci.py`; `sync.py --check`. *Owner reads:*
+  each item's own gate.
+- [ ] **4. References in, application working** (4.1, 4.2). *Done:* the
+  reference list approved; app-mvp.md's steps 2–3 merged and its
+  frame-rate goal met. *Owner reads:* the reference list PDF; screenshots
+  and the benchmark.
+- [ ] **5. Long form** (5.1). *Done:* approved. *Owner reads:* its PDF.
+- [ ] **6. Short form, report and close-out** (6.1, 6.2). *Done:* the
+  short form approved; the report builds; Outcome filled in. *Owner
+  reads:* the report PDF.
+
+## Keeping it current
+
+The session that finishes an item ticks it (with its PR number) and, if
+the item changed what a later item needs, rewrites that item's entry in
+the same PR. When a step is done, the next step's entries are reviewed
+against what it learned. The owner expects the work, especially the
+frame-budget work of 4.2, to raise rendering techniques for real-time
+frame times (reprojection, level of detail, render scale) that may make a
+better topic than `procedural-landscape`; when that is clear, a new item
+proposes the topic, and the owner decides whether it joins or replaces
+`procedural-landscape` in the MVP. Changes after acceptance are recorded
+under Changes.
+
+## Outcome
+
+<!-- Filled in by item 6.2: the Target table with a "Result" column. -->
+
+## Step notes
+
+## Open questions
+
+- [ ] **Where item 2.1's proposal lives:** in sally_workflow (which owns
+  `bibtool` and the guides, but has no `design_docs/` of its own) or
+  here, with the code change made there.
+- [ ] **Short-form length** of the MVP report (the final report is under
+  8 pages); asked at item 3.3.
+- [ ] **License** of the report and of dreamfly's code.
+
+## Changes
+
+<!-- Dated one-line records of changes after acceptance. -->

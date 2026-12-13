@@ -72,16 +72,69 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** have `overfull.awk` give the page for a vertical
   box; consider an `acmtog` build of the templates in `make check`.
 
+### 5. A roadmap is hard to find, and code and writing do not mix in one proposal
+
+- **Where:** `design_docs/_template.md`, `_writing-template.md`,
+  `_plan-template.md`; `workflow/design_docs.md`, "Which template";
+  `tex/WORKFLOW.md`, "Where a topic is"; `/tex-topic`.
+- **What:** the owner first asked for one proposal covering the
+  application and its writing topic. No template holds both:
+  `_template.md` has no writing stages, `_writing-template.md` has a code
+  stage but no room for a code design, and `/tex-topic` finds a topic's
+  state only in `proposals/<topic>-writing.md`. The owner then asked for
+  a roadmap like SALTAR's and thought sally_workflow had none: it does,
+  as the "roadmap" use of `_plan-template.md` (Kind "Plan (roadmap)"),
+  but its name and the one-line description in "Which template" do not
+  make that easy to find.
+- **Meanwhile:** `proposals/mvp-roadmap.md` (plan template, roadmap)
+  sequences `proposals/app-mvp.md` (code) and a later
+  `proposals/procedural-landscape-writing.md` (writing), with the code
+  stage of the topic pointing at the application's proposal.
+- **Possible fix:** a `_roadmap-template.md` (or the plan template
+  renamed and described as "a plan or roadmap"); say in
+  `_writing-template.md` how a code stage points at a separate code
+  proposal.
+
+### 6. The core sources cannot be cited, and Shadertoy cannot be read
+
+- **Where:** `tools/bibtool/`, `tex/REFERENCES.md`, `tex/AGENTS.md`
+  ("Bibliography").
+- **What:** dreamfly's main sources are web articles (iquilezles.org)
+  and Shadertoy shaders. `bibtool` adds DOI, arXiv, GitHub/GitLab and
+  PMLR entries, and manual entries only for papers and theses with a PDF,
+  so none of them can be added; REFERENCES.md treats such sources as rare
+  exceptions to list and move past. Shadertoy also answers scripts, its
+  API and the browser pane with HTTP 403 behind a Cloudflare check
+  (2026-12-12), so a shader's title, author and description cannot be
+  read to annotate it.
+- **Meanwhile:** `mvp-roadmap.md` makes this its first two steps (an
+  investigation, then a proposal). The owner read both reference shaders
+  in a browser and saved notes, code and frames under `prompts/example_*/`.
+  The code and frames stay out of git: one shader is "All Rights
+  Reserved" and forbids redistribution, the other is CC BY-NC-SA, and the
+  repository is public. So an owner-supplied copy can be read but not
+  always committed, and an annotation must say what it was read from.
+- **Possible fix:** a `bibtool` source for web pages (`@misc` with
+  `url`, `urldate` and what the page itself shows, checked by fetching),
+  and a way to record what was read from an owner-supplied copy
+  (screenshot, saved page) when the site refuses scripts.
+
+### 7. sally_workflow has nowhere to put its own proposals
+
+- **Where:** the sally_workflow repository (no `design_docs/`).
+- **What:** a change to `bibtool` or the guides is made in sally_workflow,
+  but sally_workflow has no design docs of its own, so a proposal for
+  such a change (the roadmap's item 2.1) has no obvious home: here, where
+  the need was found, or there, where the code changes.
+- **Meanwhile:** an open question in `mvp-roadmap.md`.
+- **Possible fix:** give sally_workflow a `design_docs/` (it could use
+  its own process component), or state that a project drafts the
+  proposal and links it from the sally_workflow PR.
+
 ## Expected, not yet met
 
-- **Sources without DOIs.** Shader art's sources are often articles on
-  personal sites, Shadertoy shaders, conference talks (slides, video),
-  books and book chapters without a DOI. `bibtool` fetches DOI, arXiv,
-  GitHub, GitLab and PMLR, and its manual entries cover only
-  `@inproceedings`, `@phdthesis` and `@mastersthesis` with a local PDF.
-  The first related-work topic will meet this; each case goes here as it
-  is met (`tex/WORKFLOW.md`, "Known open items", already lists books
-  without a DOI).
+- **Talks and books without a DOI** (slides, videos, book chapters):
+  beyond issue 6's web pages; item 1.1 of `mvp-roadmap.md` will tell.
 
 ## Fixed
 
