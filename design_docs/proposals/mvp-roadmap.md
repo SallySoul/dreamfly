@@ -33,7 +33,7 @@
 | 2026-12-13 | Primary sources first: "A priority when building references is that we have a primary source that's available." A web page is cited from a PDF of it that the owner saves, used as the entry's `--pdf` copy. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." | Items 2.1, 4.1 |
 | 2026-12-13 | Talks and slides are cited when they are a primary source; videos are not cited as primary sources. The owner leans towards noting a relevant video in a footnote ("Maybe we can note relevant videos in a footnote?"); how is a question for 2.1. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." The footnote stays a leaning. | Items 2.1, 4.1 |
 | 2026-12-13 | Software is cited by its GitHub or GitLab repository by preference, crates.io only where no repository serves ("a rule of thumb more than an absolute"). | Items 2.1, 4.1 |
-| 2026-12-13 | Where item 2.1's proposal lives: "Let's handle those proposals here in dreamfly." (owner). Item 2.1's proposal, and by the owner's words proposals of this kind found here, are written in dreamfly's `design_docs/proposals/`; the code is still made in sally_workflow (item 3.1). | Item 2.1; Open questions |
+| 2026-12-13 | Where item 2.1's proposal lives: "Let's handle those proposals here in dreamfly." (owner). Item 2.1's proposal, and by the owner's words proposals of this kind found here, are written in dreamfly's `design_docs/proposals/`; the code is still made in sally_workflow (item 3.1). Confirmed by the owner, 2026-12-13: "Yes, let's handle changes to sally_workflow here where the context lives." | Item 2.1; Open questions |
 
 ## Summary
 

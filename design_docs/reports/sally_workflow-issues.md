@@ -157,7 +157,9 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   such a change (the roadmap's item 2.1) has no obvious home: here, where
   the need was found, or there, where the code changes.
 - **Meanwhile:** the owner decided (2026-12-13, `mvp-roadmap.md`,
-  Decisions): "Let's handle those proposals here in dreamfly." Item 2.1's
+  Decisions): "Let's handle those proposals here in dreamfly.", and
+  confirmed: "Yes, let's handle changes to sally_workflow here where the
+  context lives." Item 2.1's
   proposal, and by those words proposals of this kind found here, live
   in dreamfly's `design_docs/proposals/`
   (`proposals/citing-web-sources.md`); the code change is made in
@@ -341,7 +343,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   must use to print in both, so an entry can look right in a shard's PDF
   and lose a field in the report (or the reverse). Issue 13's lost venue
   is one case.
-- **Meanwhile:** the proposal keeps to fields both styles print
+- **Meanwhile:** the proposal for item 2.1 keeps to fields both styles print
   (`howpublished`, `url`, `note`); nothing cited yet.
 - **Possible fix:** a table in `tex/AGENTS.md` of the fields each type
   prints under both styles; `check` refusing fields that neither prints
