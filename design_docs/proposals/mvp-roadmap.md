@@ -114,7 +114,7 @@ recommendation names what item 2.1 must design.
 |---|---|---|---|---|---|
 | 3.1 | `bibtool` for web sources | Code in sally_workflow (a PR there, from a session started here in a sally_workflow worktree), then a sync PR here | 2.1, implemented and synced (`tools/workflow/sync.py --from …`) | 2.1 | 4.1 |
 | 3.2 | The application, skeleton | [app-mvp.md](app-mvp.md) accepted; its step 1 | The Rust workspace, window, wgpu passes, egui panel with the speed slider, `check_sources.py`, the `rust` CI job | — (its proposal accepted) | 4.2 |
-| 3.3 | Writing scope | Writing proposal, `proposals/procedural-landscape-writing.md` (`tex/WORKFLOW.md` stage 0, `/tex-topic procedural-landscape scope`) | The topic's audience, short-form length, outline and figure plan, from the notes below | — | 4.1 |
+| 3.3 | Writing scope | Writing proposal, [procedural-landscape-writing.md](procedural-landscape-writing.md) (`tex/WORKFLOW.md` stage 0, `/tex-topic procedural-landscape scope`) | The topic's audience, short-form length, outline and figure plan, from the notes below | — | 4.1 |
 
 **3.3 starts from** the first draft's outline (2026-12-12), a design
 write-up (`tex/WORKFLOW.md`, "Kinds of topic") about how the application

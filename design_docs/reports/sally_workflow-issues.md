@@ -94,6 +94,15 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   renamed and described as "a plan or roadmap"); say in
   `_writing-template.md` how a code stage points at a separate code
   proposal.
+- **Met again** (2026-12-13, roadmap item 3.3,
+  `proposals/procedural-landscape-writing.md`): the writing template's
+  "Step 2: Code" is a checkbox the writing proposal cannot tick by its
+  own work, and `tex/WORKFLOW.md` stage 2 ("whatever the proposal
+  names", "that code's own review") does not say that the code may be
+  another proposal's steps, whose PRs tick it, nor what the long form
+  needs from that code (benchmarks, screenshots, `Source:` comments).
+  Meanwhile the writing proposal has a "The code stage" paragraph under
+  Context saying so, and ticks its Step 2 when app-mvp.md's step 3 merges.
 
 ### 6. The core sources cannot be cited, and Shadertoy cannot be read
 
@@ -349,6 +358,49 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   prints under both styles; `check` refusing fields that neither prints
   (`journal` in `@misc`); or an `acmart` build of the templates' entries
   (see issue 4).
+
+### 17. The scope stage assumes the owner answers before the draft
+
+- **Where:** `tex/WORKFLOW.md` stage 0 (steps 3 and 4), `/tex-topic`
+  ("Ask the owner only the scoping questions…; then fill every
+  section"), `design_docs/_writing-template.md` ("Owner constraints",
+  the Status line).
+- **What:** met at roadmap item 3.3 (2026-12-13). Stage 0 asks the
+  owner the scoping questions *before drafting* and records the answers
+  under "Owner constraints". A session started by a coordinator (the
+  parallel sessions of issue 9) cannot ask mid-task, and the roadmap
+  itself left the short-form length "asked at item 3.3", so the draft
+  had to be written with audience, breadth and length unanswered. The
+  template has no form for an unanswered constraint, and stage 0 says
+  the proposal is handed over at status Draft, while
+  `workflow/design_docs.md` calls a doc ready for review Proposed. Also,
+  `tex/WORKFLOW.md` and `/tex-topic` read a proposal's **Kind** line
+  ("none: a design write-up"), but `_writing-template.md` has none.
+- **Meanwhile:** `procedural-landscape-writing.md` is at Proposed; each
+  unanswered constraint points to a numbered Open question with options
+  and a lean, and the draft follows the lean, marked as such. It carries
+  a `Kind: Design write-up` line.
+- **Possible fix:** let stage 0 draft with the questions as Open
+  questions (options and a lean) when the owner cannot be asked first,
+  the gate settling them; say which status the scope PR uses; add the
+  Kind line to `_writing-template.md`.
+
+### 18. A short form has no figures, but a conference paper does
+
+- **Where:** `tex/AGENTS.md` ("Topic files": a short form has no
+  figures), `tex/WORKFLOW.md` stage 4, `tex/STYLE.md` §7.
+- **What:** met at roadmap item 3.3 (2026-12-13). In dreamfly the short
+  form *is* the report's body (one topic, a SIGGRAPH-style paper), and
+  such a paper has a teaser figure and usually more. Nothing says where
+  a document's figures live when its shards may not hold them: in the
+  document's `main.tex`, in a figures shard, or as an exception in the
+  short form.
+- **Meanwhile:** the writing proposal asks the owner (its Open question
+  6) and plans the figures only in the long form.
+- **Possible fix:** say in `tex/AGENTS.md` ("Documents") that a
+  document may place figures between `\input`s of short forms, with
+  labels `<document>:fig:…`, or allow a short form figures that the
+  long form also has.
 
 ## Expected, not yet met
 
