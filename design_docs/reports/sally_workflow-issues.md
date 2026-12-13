@@ -549,6 +549,41 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   Otherwise a step session asked for one should hand the request back to
   the coordinator.
 
+### 27. No template fits a design proposal whose case rests on prototypes measured before acceptance
+
+- **Where:** `design_docs/_template.md` and
+  `design_docs/_investigation-template.md`; `workflow/design_docs.md`
+  (the choice of template).
+- **What:** met at `proposals/cheaper-lattice.md` (2026-12-13). The task
+  was both an investigation (which lattice, measured) and a design (a new
+  binding between Rust and WGSL). `_template.md` has Design and
+  Invariants but its only place for results is the Step notes, which are
+  per implementation step, after acceptance; the investigation template
+  has Method and Findings but no Design or Invariants.
+- **Meanwhile:** `_template.md`, with the measurements under Alternatives
+  and Performance and a "Prototype (before acceptance)" Step notes entry.
+- **Possible fix:** let `_template.md` carry an optional "Prototype and
+  measurements" section, or say in `workflow/design_docs.md` which to use
+  when an investigation ends in a design.
+
+### 28. Parallel sessions share one GPU, and nothing says how to benchmark
+
+- **Where:** the workflow's side sessions (several sessions started from
+  one, in parallel), with a project whose checks include timing on the
+  owner's machine (dreamfly's `--bench`); related to issues 9 and 26
+  (parallel sessions).
+- **What:** met on 2026-12-13 by cheaper-lattice, march-start-bounds and
+  reprojection: three sessions ran `--bench --headless` at once, the
+  timestamps measured each other's work (a build read 23 ms in one round,
+  61 ms in the next) and a full A/B was lost. The sessions agreed a lock
+  file in their shared notes folder (`lockf -k`/`flock`) only after the
+  fact.
+- **Meanwhile:** that ad hoc lock; only rounds run under it are quoted.
+- **Possible fix:** a convention in the workflow for shared resources
+  between parallel sessions (a lock file in the shared notes folder,
+  named in the brief), or a project setting that marks benchmarks as
+  exclusive.
+
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1

@@ -18,107 +18,37 @@ const TERRAIN_ROT: vec2<f32> = vec2<f32>(0.8, 0.6);      // (cos, sin) between o
 const TERRAIN_SHIFT: vec2<f32> = vec2<f32>(0.43, 0.29);
 const TERRAIN_OCTAVE_CELLS: vec2<i32> = vec2<i32>(1619, 31337);
 
-// The PCG hash; two dimensions by nesting, pcg(x + pcg(y)).
-// Source: https://jcgt.org/published/0009/03/02/
-// (Jarzynski and Olano, "Hash Functions for GPU Rendering", JCGT 2020.)
-fn pcg(v: u32) -> u32 {
-    let state = v * 747796405u + 2891336453u;
-    let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
-    return (word >> 22u) ^ word;
-}
-
-// PROTOTYPE: candidate lattice hashes (cheaper-lattice proposal).
-fn hash_pcg_nested(c: vec2<u32>) -> u32 {
-    return pcg(pcg(c.y) + c.x);
-}
-fn hash_pcg1(c: vec2<u32>) -> u32 {
-    return pcg(c.x + c.y * 2654435769u);
-}
-fn hash_pcg2d(c: vec2<u32>) -> u32 {
-    var v = c * 1664525u + 1013904223u;
-    v.x += v.y * 1664525u;
-    v.y += v.x * 1664525u;
-    v = v ^ (v >> vec2<u32>(16u));
-    v.x += v.y * 1664525u;
-    v.y += v.x * 1664525u;
-    return v.y ^ (v.y >> 16u);
-}
-fn hash_xxhash32(c: vec2<u32>) -> u32 {
-    var h = c.y + 374761393u + c.x * 3266489917u;
-    h = 668265263u * ((h << 17u) | (h >> 15u));
-    h = 2246822519u * (h ^ (h >> 15u));
-    h = 3266489917u * (h ^ (h >> 13u));
-    return h ^ (h >> 16u);
-}
-fn hash_iqint3(c: vec2<u32>) -> u32 {
-    let q = 1103515245u * ((c >> vec2<u32>(1u)) ^ c.yx);
-    return 1103515245u * (q.x ^ (q.y >> 3u));
-}
-
-// The random value at a lattice point, in [-1, 1): 24 bits of the hash,
-// exact in f32 on CPU and GPU alike.
-fn lattice(c: vec2<i32>) -> f32 {
-    let h = hash_pcg_nested(bitcast<vec2<u32>>(c));
-    return f32(h >> 8u) * (1.0 / 8388608.0) - 1.0;
-}
-
-// PROTOTYPE: a cell's four lattice values (a, b, c, e) at i, i + (1, 0),
-// i + (0, 1) and i + (1, 1), by the hash or from the lattice texture.
-fn lattice_corners(i: vec2<i32>) -> vec4<f32> {
-    return corners_gather(i);
-}
-
-fn corners_hash(i: vec2<i32>) -> vec4<f32> {
-    return vec4<f32>(
-        lattice(i),
-        lattice(i + vec2<i32>(1, 0)),
-        lattice(i + vec2<i32>(0, 1)),
-        lattice(i + vec2<i32>(1, 1)),
-    );
-}
-
-// The texture's lattice by the hash: the same values, for measuring.
-fn corners_wrapped(i: vec2<i32>) -> vec4<f32> {
-    let mask = vec2<u32>(LATTICE_SIZE - 1u);
-    let m0 = bitcast<vec2<u32>>(i) & mask;
-    let m1 = (m0 + vec2<u32>(1u)) & mask;
-    return vec4<f32>(
-        lattice(bitcast<vec2<i32>>(m0)),
-        lattice(bitcast<vec2<i32>>(vec2<u32>(m1.x, m0.y))),
-        lattice(bitcast<vec2<i32>>(vec2<u32>(m0.x, m1.y))),
-        lattice(bitcast<vec2<i32>>(m1)),
-    );
-}
-
-// The lattice texture: LATTICE_SIZE^2 values, texel (x, y) holding the
-// lattice value at (x, y); the lattice repeats every LATTICE_SIZE cells.
-// The CPU fills it (terrain.rs, lattice_texture) with `lattice` itself.
+// The lattice texture: LATTICE_SIZE x LATTICE_SIZE random values in
+// [-1, 1), R32Float, so exact; texel (x, y) holds the lattice value at
+// (x, y). The CPU makes it with an integer hash (terrain.rs, `lattice`,
+// `lattice_texels`) and evaluates the same lattice itself, so the two
+// agree exactly. The lattice repeats
+// every LATTICE_SIZE cells, so octave k repeats every
+// LATTICE_SIZE * 4 km / 2^k (1024 km for the first, 1 km for the
+// eleventh); octaves are rotated against each other and read their own
+// cells, so their sum does not repeat (cheaper-lattice.md, Design).
 const LATTICE_SIZE: u32 = 256u;
 @group(1) @binding(0) var lattice_texture: texture_2d<f32>;
-@group(1) @binding(1) var lattice_sampler: sampler;
+@group(1) @binding(1) var lattice_sampler: sampler; // repeat; the gather does not filter
 
-// One gather: the 2x2 texels bilinear filtering would read at the corner
-// between texels m and m + 1, (m + 1) / LATTICE_SIZE, exact in f32. The
-// gather's components are (min x, max y), (max, max), (max, min),
-// (min, min); the sampler repeats.
+// A cell's four lattice values (a, b, c, e) at i, i + (1, 0), i + (0, 1)
+// and i + (1, 1), in one gather: the 2x2 texels bilinear filtering would
+// read around the corner between texels m and m + 1, at
+// (m + 1) / LATTICE_SIZE, which is exact in f32 (m < LATTICE_SIZE, a power
+// of two), so the gather's texel choice has no rounding to get wrong. Its
+// components are (min x, max y), (max, max), (max, min), (min, min). Four
+// textureLoads give the same values and measured 11% slower
+// (cheaper-lattice.md, Performance).
+// Source: https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-26-implementing-improved-perlin-noise
+// (Green, "Implementing Improved Perlin Noise", GPU Gems 2, 2005: noise's
+// tables in wrap-addressed textures, a 256x256 2D table read by one
+// lookup. Gathering a cell's four lattice values at once is ours.)
 // Source: https://www.w3.org/TR/WGSL/#texturegather
-fn corners_gather(i: vec2<i32>) -> vec4<f32> {
+// (WGSL, textureGather: the footprint and the order of its components.)
+fn lattice_corners(i: vec2<i32>) -> vec4<f32> {
     let m = vec2<f32>(bitcast<vec2<u32>>(i) & vec2<u32>(LATTICE_SIZE - 1u));
     let g = textureGather(0, lattice_texture, lattice_sampler, (m + 1.0) * (1.0 / f32(LATTICE_SIZE)));
     return vec4<f32>(g.w, g.z, g.x, g.y);
-}
-
-// Four loads, wrapped by integer masks.
-fn corners_load(i: vec2<i32>) -> vec4<f32> {
-    let mask = vec2<u32>(LATTICE_SIZE - 1u);
-    let m0 = bitcast<vec2<u32>>(i) & mask;
-    let m1 = (m0 + vec2<u32>(1u)) & mask;
-    return vec4<f32>(
-        textureLoad(lattice_texture, m0, 0).x,
-        textureLoad(lattice_texture, vec2<u32>(m1.x, m0.y), 0).x,
-        textureLoad(lattice_texture, vec2<u32>(m0.x, m1.y), 0).x,
-        textureLoad(lattice_texture, m1, 0).x,
-    );
 }
 
 // Value noise and its analytic derivatives: (n, dn/dx, dn/dy), n in

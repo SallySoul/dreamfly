@@ -240,50 +240,13 @@ fn quintic(t: f32) -> (f32, f32, f32) {
     (u, du, ddu)
 }
 
-// PROTOTYPE: candidate lattice hashes (cheaper-lattice proposal).
-#[allow(dead_code)]
-fn hash_pcg_nested(x: u32, y: u32) -> u32 {
-    pcg(pcg(y).wrapping_add(x))
-}
-#[allow(dead_code)]
-fn hash_pcg1(x: u32, y: u32) -> u32 {
-    pcg(x.wrapping_add(y.wrapping_mul(2_654_435_769)))
-}
-#[allow(dead_code)]
-fn hash_pcg2d(x: u32, y: u32) -> u32 {
-    const M: u32 = 1_664_525;
-    let mut vx = x.wrapping_mul(M).wrapping_add(1_013_904_223);
-    let mut vy = y.wrapping_mul(M).wrapping_add(1_013_904_223);
-    vx = vx.wrapping_add(vy.wrapping_mul(M));
-    vy = vy.wrapping_add(vx.wrapping_mul(M));
-    vx ^= vx >> 16;
-    vy ^= vy >> 16;
-    vx = vx.wrapping_add(vy.wrapping_mul(M));
-    vy = vy.wrapping_add(vx.wrapping_mul(M));
-    vy ^ (vy >> 16)
-}
-#[allow(dead_code)]
-fn hash_xxhash32(x: u32, y: u32) -> u32 {
-    let mut h = y.wrapping_add(374_761_393).wrapping_add(x.wrapping_mul(3_266_489_917));
-    h = h.rotate_left(17).wrapping_mul(668_265_263);
-    h = (h ^ (h >> 15)).wrapping_mul(2_246_822_519);
-    h = (h ^ (h >> 13)).wrapping_mul(3_266_489_917);
-    h ^ (h >> 16)
-}
-#[allow(dead_code)]
-fn hash_iqint3(x: u32, y: u32) -> u32 {
-    let qx = ((x >> 1) ^ y).wrapping_mul(1_103_515_245);
-    let qy = ((y >> 1) ^ x).wrapping_mul(1_103_515_245);
-    (qx ^ (qy >> 3)).wrapping_mul(1_103_515_245)
-}
-
-/// PROTOTYPE: whether the shader reads the lattice from the texture
-/// (`lattice_corners` in terrain.wgsl), which repeats every
-/// `LATTICE_SIZE` cells.
-pub const LATTICE_TEXTURE: bool = true;
-
-/// The lattice texture's width and height in texels (cells), a power of
-/// two; `LATTICE_SIZE` in terrain.wgsl.
+/// The lattice repeats every `LATTICE_SIZE` cells: the shader reads it from
+/// a texture this wide and high (`lattice_corners` in terrain.wgsl, one
+/// gather per cell; `LATTICE_SIZE` there). A power of two, so wrapping is a
+/// mask and the gather's coordinates are exact. Octave `k` repeats every
+/// `LATTICE_SIZE × 4 km / 2^k` (1 km for the finest); the octaves are
+/// rotated and offset against each other, so their sum does not
+/// (cheaper-lattice.md, Design).
 pub const LATTICE_SIZE: u32 = 256;
 
 /// The lattice texture's values, row by row: texel `(x, y)` is the
@@ -384,7 +347,11 @@ pub(crate) fn terrain_compute_pipeline(
     module: &wgpu::ShaderModule,
     entry_point: &str,
     buffers: &[wgpu::BufferBindingType],
-) -> (wgpu::ComputePipeline, wgpu::BindGroupLayout, wgpu::BindGroup) {
+) -> (
+    wgpu::ComputePipeline,
+    wgpu::BindGroupLayout,
+    wgpu::BindGroup,
+) {
     let device = &gpu.device;
     let entries: Vec<_> = buffers
         .iter()
@@ -423,15 +390,12 @@ pub(crate) fn terrain_compute_pipeline(
 }
 
 /// The random value at a lattice point, in `[-1, 1)`: the top 24 bits of
-/// an integer hash, exact in `f32` on CPU and GPU alike (a `sin`-based
-/// hash would not be).
+/// an integer hash of the point wrapped to `LATTICE_SIZE`, exact in `f32`
+/// (a `sin`-based hash would not be). The shader reads the same values
+/// from the lattice texture, which `lattice_texels` fills with this.
 fn lattice(ix: i32, iy: i32) -> f32 {
-    let (x, y) = if LATTICE_TEXTURE {
-        (ix as u32 & (LATTICE_SIZE - 1), iy as u32 & (LATTICE_SIZE - 1))
-    } else {
-        (ix as u32, iy as u32)
-    };
-    let h = hash_pcg_nested(x, y);
+    let mask = LATTICE_SIZE - 1;
+    let h = pcg(pcg(iy as u32 & mask).wrapping_add(ix as u32 & mask));
     (h >> 8) as f32 * (1.0 / 8_388_608.0) - 1.0
 }
 
@@ -754,27 +718,17 @@ mod tests {
         assert_eq!(value("TERRAIN_BASE"), BASE);
         assert_eq!(value("TERRAIN_MAX_OCTAVES"), MAX_OCTAVES as f32);
         assert_eq!(value("TERRAIN_LACUNARITY"), LACUNARITY);
-    }
-}
-
-// PROTOTYPE (temporary): a hillshade of the full-detail terrain over
-// 6 km x 6 km at 3 m spacing, to look for the texture's repetition.
-#[cfg(test)]
-#[test]
-#[ignore]
-fn write_hillshade() {
-    let n = 2000usize;
-    let mut out = format!("P5 {n} {n} 255\n").into_bytes();
-    for j in 0..n {
-        for i in 0..n {
-            let (x, z) = (i as f32 * 3.0 + 1000.0, j as f32 * 3.0 + 1000.0);
-            let (_, gx, gz) = fbm(x, z, MAX_OCTAVES);
-            let (lx, ly, lz) = (0.5f32, 0.6f32, 0.62f32);
-            let len = (gx * gx + 1.0 + gz * gz).sqrt();
-            let d = ((-gx * lx + ly - gz * lz) / len).max(0.0);
-            out.push((d * 255.0) as u8);
+        let (_, c) = module
+            .constants
+            .iter()
+            .find(|(_, c)| c.name.as_deref() == Some("LATTICE_SIZE"))
+            .expect("terrain.wgsl has const LATTICE_SIZE");
+        match module.global_expressions[c.init] {
+            wgpu::naga::Expression::Literal(wgpu::naga::Literal::U32(v)) => {
+                assert_eq!(v, LATTICE_SIZE)
+            }
+            ref e => panic!("LATTICE_SIZE is not a u32 literal: {e:?}"),
         }
+        assert!(LATTICE_SIZE.is_power_of_two());
     }
-    let path = std::env::var("HILLSHADE").unwrap_or("hillshade.pgm".into());
-    std::fs::write(path, out).unwrap();
 }
