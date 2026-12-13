@@ -4,12 +4,13 @@
 use std::ops::RangeInclusive;
 
 /// Camera speed range in m/s. 0 holds the camera still (useful to judge a
-/// view); 400 m/s crosses a 2 km valley in five seconds.
-pub const SPEED_RANGE: RangeInclusive<f32> = 0.0..=400.0;
+/// view). The top speed is capped so that 10 min at top speed, the
+/// clearance test's flight (app-mvp.md, Validation), is 48 km, inside the
+/// 50 km precision bound (Performance; owner, 2026-12-13).
+pub const SPEED_RANGE: RangeInclusive<f32> = 0.0..=80.0;
 
-/// Default camera speed in m/s: brisk over mountains a few hundred meters
-/// below, slow enough to read the terrain.
-pub const DEFAULT_SPEED: f32 = 100.0;
+/// Default camera speed in m/s (owner, 2026-12-13).
+pub const DEFAULT_SPEED: f32 = 40.0;
 
 /// The user's settings, changed by the panel and read every frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,6 +62,16 @@ mod tests {
     #[test]
     fn default_speed_is_in_range() {
         assert!(SPEED_RANGE.contains(&Settings::default().camera_speed));
+    }
+
+    #[test]
+    fn ten_minutes_at_top_speed_stay_inside_the_precision_bound() {
+        // The farthest flight from the origin the MVP supports, in meters
+        // (app-mvp.md, Performance, "Precision").
+        const PRECISION_BOUND_M: f32 = 50_000.0;
+        assert_eq!(*SPEED_RANGE.end(), 80.0);
+        assert_eq!(DEFAULT_SPEED, 40.0);
+        assert!(SPEED_RANGE.end() * 600.0 <= PRECISION_BOUND_M);
     }
 
     #[test]

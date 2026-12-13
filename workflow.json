@@ -35,7 +35,8 @@
           "^Cargo\\.lock$",
           "^crates/",
           "^tools/check_sources\\.py$",
-          "^tools/test_check_sources\\.py$"
+          "^tools/test_check_sources\\.py$",
+          "^tex/bib/dreamfly\\.bib$"
         ],
         "run": [
           "cargo fmt --all --check",

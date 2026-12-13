@@ -20,6 +20,19 @@ use winit::window::{Window, WindowId};
 /// (app-mvp.md, Goals).
 const WINDOW_SIZE: (u32, u32) = (1280, 720);
 
+/// The longest step the camera takes in one frame. A stall (a window
+/// drag, App Nap) would otherwise move it one huge step; after one, the
+/// flight resumes as if the stall were this long.
+const MAX_DT: Duration = Duration::from_millis(100);
+
+/// The simulation step for a frame that started at `now`, the previous one
+/// having started at `last`: their interval, at most `MAX_DT`.
+fn step_dt(last: Option<Instant>, now: Instant) -> Duration {
+    last.map_or(Duration::ZERO, |last| {
+        now.saturating_duration_since(last).min(MAX_DT)
+    })
+}
+
 /// Frame intervals over a trailing window of time, for the panel's mean.
 #[derive(Default)]
 pub struct FrameStats {
@@ -85,8 +98,14 @@ struct Running {
     settings: Settings,
     camera: Camera,
     start: Instant,
+    /// When the previous frame started (the camera's step).
     last_frame: Option<Instant>,
+    /// When the previous frame was presented (the panel's frame time).
+    last_present: Option<Instant>,
     stats: FrameStats,
+    /// The surface reported Suboptimal: reconfigure it before acquiring
+    /// the next texture (not while one is held, which wgpu refuses).
+    needs_reconfigure: bool,
 }
 
 impl ApplicationHandler for App {
@@ -173,23 +192,26 @@ impl Running {
             camera: Camera::default(),
             start: Instant::now(),
             last_frame: None,
+            last_present: None,
             stats: FrameStats::default(),
+            needs_reconfigure: false,
         })
     }
 
     fn frame(&mut self) {
         let now = Instant::now();
-        let dt = self.last_frame.map_or(Duration::ZERO, |last| now - last);
-        if self.last_frame.is_some() {
-            self.stats.push(now, dt);
-        }
+        let dt = step_dt(self.last_frame, now);
         self.last_frame = Some(now);
+
+        if std::mem::take(&mut self.needs_reconfigure) {
+            self.surface.reconfigure(&self.gpu.device);
+        }
 
         let surface_texture = match self.surface.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) => t,
             wgpu::CurrentSurfaceTexture::Suboptimal(t) => {
-                // Present this one; reconfigure for the next.
-                self.surface.reconfigure(&self.gpu.device);
+                // Present this one; reconfigure before the next.
+                self.needs_reconfigure = true;
                 t
             }
             wgpu::CurrentSurfaceTexture::Outdated => {
@@ -285,6 +307,13 @@ impl Running {
         queue.submit(callback_buffers.into_iter().chain([encoder.finish()]));
         self.window.pre_present_notify();
         queue.present(surface_texture);
+        // Frame time is the interval between presents (app-mvp.md,
+        // Performance); with `Fifo` it is a multiple of the vsync period.
+        let presented = Instant::now();
+        if let Some(last) = self.last_present {
+            self.stats.push(presented, presented - last);
+        }
+        self.last_present = Some(presented);
 
         for id in &output.textures_delta.free {
             self.egui_renderer.free_texture(id);
@@ -295,6 +324,17 @@ impl Running {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn step_dt_is_clamped() {
+        let t0 = Instant::now();
+        assert_eq!(step_dt(None, t0), Duration::ZERO);
+        assert_eq!(
+            step_dt(Some(t0), t0 + Duration::from_millis(16)),
+            Duration::from_millis(16)
+        );
+        assert_eq!(step_dt(Some(t0), t0 + Duration::from_secs(5)), MAX_DT);
+    }
 
     #[test]
     fn frame_stats_average_the_last_second() {

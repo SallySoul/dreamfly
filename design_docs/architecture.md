@@ -25,11 +25,11 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 | File | Role |
 |---|---|
 | `src/main.rs` | Arguments: none (open the window), `--screenshot [PATH]` |
-| `src/app.rs` | winit event loop; one frame per redraw; frame-interval mean over the last second |
+| `src/app.rs` | winit event loop; one frame per redraw; frame time as the mean interval between presents over the last second; the camera step clamped to 0.1 s |
 | `src/gpu.rs` | Instance, adapter, device; the window surface (`Fifo`), its resize |
 | `src/scene.rs` | `SceneUniforms`, the scene pass into an offscreen target, the blit pass |
 | `src/camera.rs` | Camera position, heading and basis; flies straight ahead at the slider's speed |
-| `src/ui.rs` | The egui panel: "Camera speed" slider (0–400 m/s, default 100), frame-time line |
+| `src/ui.rs` | The egui panel: "Camera speed" slider (0–80 m/s, default 40), frame-time line |
 | `src/screenshot.rs` | `--screenshot`: renders the start pose offscreen at 1280×720, writes a PNG |
 | `shaders/scene.wgsl` | One ray per pixel from the camera; a placeholder sky gradient |
 | `shaders/blit.wgsl` | Bilinear upscale of the offscreen target to the output |
