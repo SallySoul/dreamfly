@@ -49,7 +49,8 @@ const ROT: (f32, f32) = (0.8, 0.6);
 /// Small on purpose: added to `2^k R^k p` it keeps the octave's
 /// coordinates as small as the point's own, so their `f32` precision is
 /// the point's (a shift fed back each octave, `p ← 2Rp + shift`, grows as
-/// `2^k · shift`, as if every point were 100 km out).
+/// `2^k · shift`: 27,500 lattice units at octave 10 for a shift of
+/// (17.13, -31.71), as if every point were 107 km out).
 const SHIFT: (f32, f32) = (0.43, 0.29);
 
 /// Octave `k` reads the lattice at cell `+ k · OCTAVE_CELLS`: different
@@ -372,8 +373,10 @@ mod tests {
             at(0.999),
             at(1.0)
         );
-        // STEP_FACTOR = 0.35 is safe up to |∇h| = √(1/0.35² - 1) = 2.68.
-        assert!(at(0.99) < 2.68, "p99 slope {}", at(0.99));
+        // STEP_FACTOR (0.35) is safe up to |∇h| = √(1/0.35² - 1) = 2.68.
+        let safe = (1.0 / (STEP_FACTOR * STEP_FACTOR) - 1.0).sqrt();
+        assert!((safe - 2.68).abs() < 5e-3, "update the comments: {safe}");
+        assert!(at(0.99) < safe, "p99 slope {}", at(0.99));
         assert!(at(1.0) < 7.0, "max slope {}", at(1.0));
     }
 
@@ -470,7 +473,8 @@ mod tests {
     /// `h` and `fbm` against the WGSL functions, same octaves, at 1,000
     /// points over the 50 km flight disc, near and far from the origin.
     ///
-    /// Tolerance: Validation's 1e-3 m does not hold everywhere (app-mvp.md,
+    /// Tolerance: Validation's `1e-3 m + 2e-6 · r` (owner, 2026-12-13; a
+    /// flat 1e-3 m does not hold everywhere: app-mvp.md,
     /// Step notes, step 2). Metal compiles shaders with fast math (wgpu
     /// does not turn it off), whose division and fused multiply-adds round
     /// differently from IEEE `f32` on the CPU; and the octaves' lattice
@@ -517,6 +521,27 @@ mod tests {
              ({:.0}% of the tolerance at worst), max |Δ∇h| {worst_g:.2e}",
             100.0 * worst_ratio
         );
+    }
+
+    /// The march's step factor, read from scene.wgsl so the slope test
+    /// above checks the shader's own value.
+    const STEP_FACTOR: f32 = 0.35;
+
+    #[test]
+    fn step_factor_matches_the_shader() {
+        let module = wgpu::naga::front::wgsl::parse_str(crate::scene::SCENE_WGSL)
+            .expect("the scene shader parses");
+        let (_, c) = module
+            .constants
+            .iter()
+            .find(|(_, c)| c.name.as_deref() == Some("STEP_FACTOR"))
+            .expect("scene.wgsl has const STEP_FACTOR");
+        match module.global_expressions[c.init] {
+            wgpu::naga::Expression::Literal(wgpu::naga::Literal::F32(v)) => {
+                assert_eq!(v, STEP_FACTOR)
+            }
+            ref e => panic!("STEP_FACTOR is not an f32 literal: {e:?}"),
+        }
     }
 
     /// The constants the WGSL terrain and this port share.

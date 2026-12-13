@@ -165,7 +165,11 @@ const BOUNCE_COLOR: vec3<f32> = vec3<f32>(0.35, 0.28, 0.2);
 fn lighting(n: vec3<f32>) -> vec3<f32> {
     let sun = max(dot(n, u.sun_dir), 0.0);
     let sky = clamp(0.5 + 0.5 * n.y, 0.0, 1.0);
-    let back = normalize(vec3<f32>(-u.sun_dir.x, 0.0, -u.sun_dir.z));
+    // The ground opposite the sun, horizontal; with the sun straight up
+    // there is no "opposite" (0/0), and the bounce term is dropped.
+    let away = vec3<f32>(-u.sun_dir.x, 0.0, -u.sun_dir.z);
+    let len = length(away);
+    let back = select(vec3<f32>(0.0), away / len, len > 1e-4);
     let bounce = clamp(dot(n, back), 0.0, 1.0) * clamp(1.0 - n.y, 0.0, 1.0);
     return sun * SUN_COLOR + sky * SKY_COLOR * 0.35 + bounce * BOUNCE_COLOR;
 }
