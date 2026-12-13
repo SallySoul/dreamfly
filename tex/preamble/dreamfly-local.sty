@@ -1,0 +1,10 @@
+% dreamfly-local.sty: this project's own macros, loaded last by dreamfly.sty.
+% Seeded: the project keeps it, and sync never writes it. A package it
+% loads that texlive-packages.txt lacks goes in texlive-packages-project.txt.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{dreamfly-local}
+
+% The orientation predicate (tex/STYLE-project.md).
+\newcommand{\orient}{\operatorname{orient}}
+
+\endinput

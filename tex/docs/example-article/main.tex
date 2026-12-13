@@ -1,0 +1,23 @@
+% TEMPLATE, not real content (see tex/AGENTS.md, "Templates"): a top-level
+% document (article class) to copy, and a fixture that `make check` builds.
+% Shards are \input by literal path relative to tex/, because the Makefile
+% runs latexmk from tex/.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{dreamfly}
+
+\title{Example article}
+\author{The example authors}
+\date{}
+
+\begin{document}
+\maketitle
+
+\input{shards/example/long}
+\input{shards/example-crossref/long}
+
+\bibliographystyle{workflow-plainnat}
+\bibliography{dreamfly}
+
+\end{document}

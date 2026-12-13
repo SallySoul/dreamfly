@@ -1,0 +1,9 @@
+# Managed by sally_workflow (https://github.com/SallySoul/sally_workflow): do not edit it here; change it there and run tools/workflow/sync.py.
+# chktex configuration for tex/: project-wide suppressions only.
+#
+# chktex also reads its global defaults; this file only adds to them.
+# Suppress a single line in a shard with a trailing `% chktex N` comment and
+# a reason, not here. Add a project-wide suppression only when a warning is
+# wrong for every shard, and record why next to it.
+#
+# None yet.

@@ -1,0 +1,8 @@
+% Managed by sally_workflow (https://github.com/SallySoul/sally_workflow): do not edit it here; change it there and run tools/workflow/sync.py.
+% selftest fixture: \shardrefs a label that topic shardref-target lacks.
+% Alone it passes (placeholder); in docs/shardref-missing-label, where the
+% topic is present, it must fail with an undefined reference.
+\shardtopic{shardref-missing-label}
+\section{Referrer}\label{shardref-missing-label:sec:main}
+
+See Section~\shardref{shardref-target}{shardref-target:sec:missing}.

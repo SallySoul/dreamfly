@@ -1,0 +1,16 @@
+{
+  "name": "dreamfly",
+  "owner": "Russell Bentley",
+  "bib": "tex/bib/dreamfly.bib",
+  "check_command": "python3 tools/workflow/ci.py",
+  "components": ["process", "bibtool", "tex"],
+  "examples": {},
+  "bibtool": {
+    "user_agent": "dreamfly-bibtool/1 (Python urllib)",
+    "corrections": "tex/bib/corrections.json",
+    "bst": true
+  },
+  "ci": {
+    "jobs": []
+  }
+}

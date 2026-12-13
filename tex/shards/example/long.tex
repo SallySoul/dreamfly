@@ -1,0 +1,35 @@
+% TEMPLATE, not real content: copy it to start a topic (see tex/AGENTS.md,
+% "Templates"). Also a fixture: `make check` and `make arxiv-smoke` build it.
+% Until a figure exists, a figure's body is \figureplaceholder{<what it
+% shows>}, with the \caption and \label the real figure will have. [b]:
+% under acmart, a float at the top of the title page overfills its column.
+% Body-only: no \documentclass, no packages. The first line that is not a
+% comment is \shardtopic{<topic>}, <topic> being the directory name.
+\shardtopic{example}
+\section{Orientation}\label{example:sec:orient}
+
+We decide on which side of a line a point lies from the sign of a
+determinant, evaluated with the adaptive-precision arithmetic of
+\citet{shewchuk1997adaptive}, because plain floating-point rounding can
+give the wrong sign when the three points are nearly collinear. For points
+$a$, $b$ and $c$ in the plane,
+\begin{equation}\label{example:eq:orient}
+  \orient(a, b, c) =
+  (b_x - a_x)(c_y - a_y) - (b_y - a_y)(c_x - a_x),
+\end{equation}
+which is positive when $c$ lies to the left of the line from $a$ to $b$.
+Figure~\ref{example:fig:orient} shows the three cases.
+
+\begin{figure}[b]
+  \figureplaceholder{Three points $a$, $b$ and $c$ in the plane, once for
+    each sign of the determinant: $c$ left of the line from $a$ to $b$, on
+    it, and right of it.}
+  \caption{The three outcomes of the orientation test.}\label{example:fig:orient}
+\end{figure}
+
+\subsection{Cost}\label{example:sec:cost}
+
+Evaluated directly, the determinant~\eqref{example:eq:orient} takes two
+multiplications and five subtractions, so one test for each of \num{1e6}
+point triples takes \num{2e6} multiplications before any exact stage of
+Section~\ref{example:sec:orient} runs.

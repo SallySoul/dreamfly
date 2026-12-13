@@ -1,0 +1,28 @@
+% TEMPLATE, not real content (see tex/AGENTS.md, "Templates"): the same
+% shards as docs/example-article, in ACM's two-column format; also the
+% default document of `make arxiv-smoke`. Shards are \input by
+% literal path relative to tex/, because the Makefile runs latexmk from tex/.
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{dreamfly}
+
+\title{Example ACM paper}
+\author{The example authors}
+\affiliation{%
+  \institution{Example institution}
+  \city{Example city}
+  \country{Example country}}
+
+\begin{document}
+\begin{abstract}
+  An example document that assembles two topics, one referring to the other, to check that shards build
+  under \texttt{acmart} as well as \texttt{article}.
+\end{abstract}
+\maketitle
+
+\input{shards/example/long}
+\input{shards/example-crossref/long}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{dreamfly}
+
+\end{document}

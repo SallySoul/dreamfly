@@ -1,0 +1,36 @@
+# Managed by sally_workflow (https://github.com/SallySoul/sally_workflow): do not edit it here; change it there and run tools/workflow/sync.py.
+# Shared latexmk configuration for tex/. latexmk reads this file
+# automatically because the Makefile runs latexmk from tex/.
+#
+# Engine: pdfLaTeX (what arXiv uses), with BibTeX (not biber) for the
+# bibliography bib/dreamfly.bib.
+
+$pdf_mode = 1;
+
+# Default output directory: repo-root build/tex/, never inside tex/ and
+# never under Cargo's target/. The Makefile passes a more specific -outdir
+# for each shard and document.
+$out_dir = '../build/tex';
+
+# Every engine run: stop at the first error, never prompt, and print errors
+# as file:line: so they point at the shard. %P is the source file, preceded
+# by any -pretex code: the shard driver uses that to learn which shard to
+# input. (latexmk's -usepretex flag would reset these switches, so the
+# Makefile passes -pretex= instead.)
+set_tex_cmds('-interaction=nonstopmode -halt-on-error -file-line-error %O %P');
+
+# Let \usepackage{dreamfly} find preamble/dreamfly.sty without a path.
+ensure_path('TEXINPUTS', './preamble//');
+
+# Let \bibliography{dreamfly} find bib/dreamfly.bib. An absolute path, because
+# BibTeX may run from the output directory rather than from tex/.
+use Cwd;
+ensure_path('BIBINPUTS', getcwd() . '/bib//');
+
+# Let \bibliographystyle{workflow-plainnat} find bib/workflow-plainnat.bst,
+# which sync writes when workflow.json sets bibtool.bst.
+ensure_path('BSTINPUTS', getcwd() . '/bib//');
+
+# BibTeX runs whenever a .bib file is found; a document that cites nothing
+# still gets an (empty) bibliography.
+$bibtex_use = 2;

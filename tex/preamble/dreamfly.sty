@@ -1,0 +1,120 @@
+% Managed by sally_workflow (https://github.com/SallySoul/sally_workflow): do not edit it here; change it there and run tools/workflow/sync.py.
+% dreamfly.sty: shared packages and macros for every dreamfly document.
+%
+% Shards may use anything this file provides and must not load packages
+% themselves: add packages and document-wide macros here instead. This file
+% is managed, so a macro or package only this project needs goes in
+% preamble/dreamfly-local.sty, the project's own file, which is loaded last
+% if it exists.
+%
+% Class-aware: documents may use article, acmart or other classes. Where a
+% class already loads a package, or conflicts with one, branch on
+% \@ifclassloaded rather than adding options in a shard.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{dreamfly}[2026/12/04 dreamfly shared preamble]
+
+\RequirePackage{amsmath}
+% acmart's newtx fonts already define the AMS symbols; loading amssymb on
+% top of them fails with "Command \Bbbk already defined".
+\@ifclassloaded{acmart}{}{\RequirePackage{amssymb}}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+% Numbers with units: \SI{1.5}{\metre}, \num{1e-6} (see STYLE.md).
+\RequirePackage{siunitx}
+
+% Citations: natbib + BibTeX (\citet, \citep), with keys from
+% bib/dreamfly.bib. acmart loads natbib itself. Documents choose the
+% \bibliographystyle (workflow-plainnat for article,
+% ACM-Reference-Format for acmart).
+\@ifclassloaded{acmart}{}{\RequirePackage{natbib}}
+
+% hyperref goes last. acmart loads it itself.
+\@ifclassloaded{acmart}{}{\RequirePackage{hyperref}}
+
+% ---------------------------------------------------------------------------
+% Cross-topic references (tex/AGENTS.md, "Shards").
+%
+% \shardtopic{<topic>}: the first line of every shard file. Records in the
+% .aux file that <topic> is part of this build. The record is read back when
+% the .aux is loaded at \begin{document}, so a topic counts as present from
+% the second pass on, wherever its \shardtopic appears; latexmk re-runs
+% because the .aux changed.
+%
+% \shardref{<topic>}{<label>}: a reference to a label of another topic.
+%   - <topic> present: exactly \ref{<label>}, so a missing label is an
+%     ordinary undefined-reference warning (which the checks reject).
+%   - <topic> absent (isolation builds, or a document without that topic):
+%     typesets the placeholder "[<topic>]" in bold, emits no
+%     undefined-reference warning, and writes one line to the log:
+%       dreamfly-shardref: placeholder [<topic>] for <label> at <file>:<line>
+%     The Makefile's document check lists these lines.
+\newcommand\shardtopic[1]{%
+  \if@filesw\immediate\write\@auxout{\string\dreamfly@topic{#1}}\fi}
+% Called from the .aux file: marks <topic> present.
+\newcommand\dreamfly@topic[1]{%
+  \global\expandafter\let\csname dreamfly@topic@#1\endcsname\@empty}
+% Robust, so it may appear in section titles and captions.
+\DeclareRobustCommand\shardref[2]{%
+  \@ifundefined{dreamfly@topic@#1}%
+    {\dreamfly@shardplaceholder{#1}{#2}}%
+    {\ref{#2}}}
+\newcommand\dreamfly@shardplaceholder[2]{%
+  \wlog{dreamfly-shardref: placeholder [#1] for #2 at
+    \dreamfly@where{\the\inputlineno}}%
+  \textbf{[#1]}}
+% <file>:<line> for log lines, <file> as \input names it (relative to tex/).
+\newcommand\dreamfly@where[1]{%
+  \ifx\CurrentFilePath\@empty\else\CurrentFilePath/\fi\CurrentFile:#1}
+
+% ---------------------------------------------------------------------------
+% Figure placeholders (tex/AGENTS.md, "Figure placeholders"), until a
+% figure pipeline exists.
+%
+% \figureplaceholder[<height>]{<description>}: a framed box \linewidth wide
+% and at least <height> tall (default 4cm, frame included), headed "Figure
+% placeholder" and holding <description>: what the figure shows and what
+% data or geometry it needs. It is the body of an ordinary figure float, so
+% \caption, \label and \ref work as for the real figure, and it takes real
+% space, so page counts stay honest. Kernel LaTeX only (\fbox, \parbox).
+% Each use writes one line to the log:
+%   dreamfly-figureplaceholder: at <file>:<line>
+% <line> being the line of \figureplaceholder itself. The Makefile's
+% document check lists these lines.
+% Under acmart, <description> is also the figure's \Description (its
+% alternative text), which acmart warns about when a figure lacks one.
+\@ifclassloaded{acmart}
+  {\newcommand\dreamfly@fpalt[1]{\Description{Figure placeholder: #1}}}
+  {\newcommand\dreamfly@fpalt[1]{}}
+\newsavebox\dreamfly@fpbox
+\newlength\dreamfly@fpwidth
+\newlength\dreamfly@fpheight
+% Records the line before the arguments are read: a description may span
+% several lines, and \inputlineno would then give the last one.
+\newcommand\figureplaceholder{%
+  \edef\dreamfly@fpline{\the\inputlineno}%
+  \dreamfly@figureplaceholder}
+\newcommand\dreamfly@figureplaceholder[2][4cm]{%
+  \wlog{dreamfly-figureplaceholder: at \dreamfly@where{\dreamfly@fpline}}%
+  \dreamfly@fpalt{#2}%
+  \par\noindent
+  % Inside the frame: \linewidth and <height> less the rule and padding.
+  \setlength\dreamfly@fpwidth{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+  \setlength\dreamfly@fpheight{\dimexpr#1-2\fboxsep-2\fboxrule\relax}%
+  \sbox\dreamfly@fpbox{\parbox{\dreamfly@fpwidth}{\centering
+    \textbf{Figure placeholder}\par\smallskip
+    #2\par}}%
+  % Pad to the minimum height; a longer description makes the box taller.
+  \fbox{\ifdim\dimexpr\ht\dreamfly@fpbox+\dp\dreamfly@fpbox\relax<\dreamfly@fpheight
+      \parbox[c][\dreamfly@fpheight][c]{\dreamfly@fpwidth}{\usebox\dreamfly@fpbox}%
+    \else
+      \usebox\dreamfly@fpbox
+    \fi}%
+  \par}
+
+% ---------------------------------------------------------------------------
+% The project's own packages and macros, if it has any (seeded; sync never
+% writes preamble/dreamfly-local.sty). The project's name in the file's name
+% keeps a stray local.sty elsewhere on the TeX search path from being loaded.
+\IfFileExists{dreamfly-local.sty}{\RequirePackage{dreamfly-local}}{}
+
+\endinput

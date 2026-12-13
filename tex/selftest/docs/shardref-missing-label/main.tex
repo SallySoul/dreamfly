@@ -1,0 +1,9 @@
+% Managed by sally_workflow (https://github.com/SallySoul/sally_workflow): do not edit it here; change it there and run tools/workflow/sync.py.
+% selftest fixture: both topics present, but the \shardref'd label does not
+% exist; the document check must fail with an undefined reference.
+\documentclass{article}
+\usepackage{dreamfly}
+\begin{document}
+\input{selftest/shards/shardref-target/long}
+\input{selftest/shards/shardref-missing-label/long}
+\end{document}

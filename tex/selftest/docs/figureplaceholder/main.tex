@@ -1,0 +1,17 @@
+% Managed by sally_workflow (https://github.com/SallySoul/sally_workflow): do not edit it here; change it there and run tools/workflow/sync.py.
+% selftest fixture: a two-line \figureplaceholder with a minimum height; the
+% document check passes but must list it at line 13, where the macro is, not
+% where its description ends (moving it means updating the Makefile's test).
+\documentclass{article}
+\usepackage{dreamfly}
+\begin{document}
+See Figure~\ref{figureplaceholder:fig:box}.
+
+\begin{figure}
+  % \figureplaceholder below is on line 13.
+  %
+  \figureplaceholder[6cm]{A description long enough to
+    span two source lines.}
+  \caption{A placeholder.}\label{figureplaceholder:fig:box}
+\end{figure}
+\end{document}

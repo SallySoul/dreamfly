@@ -1,0 +1,11 @@
+% TEMPLATE, not real content (see tex/AGENTS.md, "Templates"): a shard that
+% refers to another topic with \shardref, and the fixture for that check.
+% Built alone, the reference shows the placeholder [example]; in a document
+% that also \inputs shards/example/long, it is the section number.
+\shardtopic{example-crossref}
+\section{Convex polygons}\label{example-crossref:sec:polygon}
+
+A point lies inside a convex polygon whose vertices are listed
+counter-clockwise exactly when the orientation test of
+Section~\shardref{example}{example:sec:orient} is positive for every edge,
+taken in that order, and the point.

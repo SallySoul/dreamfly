@@ -1,0 +1,22 @@
+% Managed by sally_workflow (https://github.com/SallySoul/sally_workflow): do not edit it here; change it there and run tools/workflow/sync.py.
+% shard-driver.tex: compiles one shard file on its own.
+%
+% The Makefile names the shard (relative to tex/, without .tex) through
+% latexmk's pre-TeX code, for example:
+%   latexmk -pretex='\def\ShardFile{shards/example/long}' preamble/shard-driver.tex
+% Use `make check-shard SHARD=<topic>/<file>` rather than calling this by
+% hand. The bibliography is bib/dreamfly.bib (found through BIBINPUTS, set in
+% latexmkrc), so a shard's \cite keys resolve on their own.
+\ifdefined\ShardFile\else
+  \errmessage{shard-driver.tex: \string\ShardFile\space is not defined;
+    run `make check-shard SHARD=<topic>/<file>` from tex/}
+\fi
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{dreamfly}
+\begin{document}
+\input{\ShardFile}
+\bibliographystyle{workflow-plainnat}
+\bibliography{dreamfly}
+\end{document}
