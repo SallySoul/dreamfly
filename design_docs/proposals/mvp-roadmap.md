@@ -1,6 +1,6 @@
 # Plan: the road to an MVP of both deliverables
 
-- **Status:** Draft (2026-12-12)
+- **Status:** Accepted (2026-12-12, owner)
 - **Kind:** Plan (roadmap)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-12
@@ -19,6 +19,7 @@
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-12 | The roadmap is accepted (owner). | Whole plan |
 | 2026-12-12 | This is a roadmap for the MVP of both deliverables; sub-proposals are written along the way where needed. | Whole plan |
 | 2026-12-12 | References come first: identify the reference problems found so far (step 1), then a proposal for dealing with them, such as how `bibtool` handles Shadertoy and other references (step 2). | Steps 1–2 |
 | 2026-12-12 | The writing topic is `procedural-landscape` for now; a rendering-techniques topic may prove more interesting as frame-time work goes on. | Items 3.3, 4.1; "Keeping it current" |
