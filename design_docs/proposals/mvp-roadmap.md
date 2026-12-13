@@ -173,7 +173,7 @@ sally_workflow and a sync PR here). Each PR ends at the owner's gate.
 Items of one step may run in parallel, each in its own session and
 worktree (Decisions, 2026-12-13).
 
-- [ ] **1. What goes wrong with our references** (1.1). *Done:* the
+- [x] **1. What goes wrong with our references** (1.1; PR #4). *Done:* the
   investigation's findings and recommendation, and the log updated.
   *Check:* `ci.py`. *Owner reads:* the findings table and recommendation.
 - [ ] **2. A design for those references** (2.1). *Done:* the proposal
@@ -210,7 +210,7 @@ under Changes.
 
 ## Step notes
 
-- **Step 1 / item 1.1** (2026-12-13): findings and recommendation in
+- **Step 1 / item 1.1** (2026-12-13, PR #4): findings and recommendation in
   [reference-sources-investigation.md](reference-sources-investigation.md).
   Papers with a Crossref DOI and GitHub crates add; iquilezles.org
   articles, Shadertoy shaders, videos, talks, crates.io and online book
