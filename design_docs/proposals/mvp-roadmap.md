@@ -4,7 +4,7 @@
 - **Kind:** Plan (roadmap)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-12
-- **Last updated:** 2026-12-12
+- **Last updated:** 2026-12-13
 - **Related:** [app-mvp.md](app-mvp.md) (the application, item 3.2);
   [architecture.md](../architecture.md);
   [sally_workflow-issues.md](../reports/sally_workflow-issues.md);
@@ -27,6 +27,9 @@
 | 2026-12-12 | Code comments link to the sources the paper cites. | [app-mvp.md](app-mvp.md) |
 | 2026-12-12 | The research explores Inigo Quilez's techniques for procedural sculpting (iquilezles.org); reference shaders `tcS3WD` and `4ttSWf`, the look leaning towards the first. | Items 1.1, 3.2, 3.3 |
 | 2026-12-12 | The report is set as a SIGGRAPH paper (`acmart`, `acmtog`). | Item 6.1 |
+| 2026-12-13 | Each step ends in at least one PR, and may end in more: one per item, or one per step of an item's own proposal. | "Steps" |
+| 2026-12-13 | Items of one step run in parallel, each in its own session and worktree, when this roadmap allows it; this overrides `/implement-proposal`'s one-session-at-a-time rule (`sally_workflow-issues.md`, issue 9). | "Steps" |
+| 2026-12-13 | Item 3.1 is done by a session started from dreamfly that works in its own worktree of sally_workflow and opens its PR there; a dreamfly PR then syncs it. | Item 3.1 |
 
 ## Summary
 
@@ -105,7 +108,7 @@ recommendation names what item 2.1 must design.
 
 | # | Item | Kind, file | Settles or builds | Needs | Serves |
 |---|---|---|---|---|---|
-| 3.1 | `bibtool` for web sources | Code in sally_workflow, then a sync here | 2.1, implemented and synced (`tools/workflow/sync.py --from …`) | 2.1 | 4.1 |
+| 3.1 | `bibtool` for web sources | Code in sally_workflow (a PR there, from a session started here in a sally_workflow worktree), then a sync PR here | 2.1, implemented and synced (`tools/workflow/sync.py --from …`) | 2.1 | 4.1 |
 | 3.2 | The application, skeleton | [app-mvp.md](app-mvp.md) accepted; its step 1 | The Rust workspace, window, wgpu passes, egui panel with the speed slider, `check_sources.py`, the `rust` CI job | — (its proposal accepted) | 4.2 |
 | 3.3 | Writing scope | Writing proposal, `proposals/procedural-landscape-writing.md` (`tex/WORKFLOW.md` stage 0, `/tex-topic procedural-landscape scope`) | The topic's audience, short-form length, outline and figure plan, from the notes below | — | 4.1 |
 
@@ -163,8 +166,12 @@ their keys, the next code change names them by key too
 
 ## Steps
 
-One PR per item unless the item's own proposal splits it; each ends at
-the owner's gate. Items of one step may run in parallel.
+Each step ends in at least one PR, and may end in more: one per item,
+or one per step where an item has its own proposal (4.2 is
+[app-mvp.md](app-mvp.md) steps 2 and 3, two PRs; 3.1 is a PR in
+sally_workflow and a sync PR here). Each PR ends at the owner's gate.
+Items of one step may run in parallel, each in its own session and
+worktree (Decisions, 2026-12-13).
 
 - [ ] **1. What goes wrong with our references** (1.1). *Done:* the
   investigation's findings and recommendation, and the log updated.
@@ -215,3 +222,7 @@ under Changes.
 ## Changes
 
 <!-- Dated one-line records of changes after acceptance. -->
+
+- 2026-12-13 (owner): a step may end in more than one PR; items of a
+  step run in parallel sessions; item 3.1 runs from here in a
+  sally_workflow worktree.
