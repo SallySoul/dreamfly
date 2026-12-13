@@ -170,6 +170,7 @@ pub struct ScenePasses {
     scene_pipeline: wgpu::RenderPipeline,
     uniforms: wgpu::Buffer,
     scene_bind_group: wgpu::BindGroup,
+    lattice_bind_group: wgpu::BindGroup,
     blit_pipeline: wgpu::RenderPipeline,
     blit_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -185,6 +186,7 @@ impl ScenePasses {
     /// are compiled into the scene pipeline.
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         output_format: wgpu::TextureFormat,
         output_size: (u32, u32),
         render_scale: f32,
@@ -223,11 +225,13 @@ impl ScenePasses {
                 resource: uniforms.as_entire_binding(),
             }],
         });
+        let lattice_layout = crate::terrain::lattice_layout(device);
+        let lattice_bind_group = crate::terrain::lattice_bind_group(device, queue, &lattice_layout);
         let scene_pipeline = fullscreen_pipeline(
             device,
             "scene",
             &scene_shader,
-            &scene_layout,
+            &[&scene_layout, &lattice_layout],
             OFFSCREEN_FORMAT,
             &features.constants(),
         );
@@ -257,7 +261,7 @@ impl ScenePasses {
             device,
             "blit",
             &blit_shader,
-            &blit_layout,
+            &[&blit_layout],
             output_format,
             &[],
         );
@@ -277,6 +281,7 @@ impl ScenePasses {
             scene_pipeline,
             uniforms,
             scene_bind_group,
+            lattice_bind_group,
             blit_pipeline,
             blit_layout,
             sampler,
@@ -358,6 +363,9 @@ impl ScenePasses {
             });
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, bind_group, &[]);
+            if index == 0 {
+                pass.set_bind_group(1, &self.lattice_bind_group, &[]);
+            }
             pass.draw(0..3, 0..1); // the full-screen triangle
         }
     }
@@ -371,13 +379,13 @@ fn fullscreen_pipeline(
     device: &wgpu::Device,
     name: &str,
     shader: &wgpu::ShaderModule,
-    layout: &wgpu::BindGroupLayout,
+    layouts: &[&wgpu::BindGroupLayout],
     format: wgpu::TextureFormat,
     constants: &[(&str, f64)],
 ) -> wgpu::RenderPipeline {
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(name),
-        bind_group_layouts: &[Some(layout)],
+        bind_group_layouts: &layouts.iter().map(|l| Some(*l)).collect::<Vec<_>>(),
         immediate_size: 0,
     });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -597,17 +605,18 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("march test"),
-            layout: None,
-            module: &module,
-            entry_point: Some("march_main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let (pipeline, layout0, lattice) = crate::terrain::terrain_compute_pipeline(
+            gpu,
+            &module,
+            "march_main",
+            &[
+                wgpu::BufferBindingType::Uniform,
+                wgpu::BufferBindingType::Storage { read_only: false },
+            ],
+        );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("march test"),
-            layout: &pipeline.get_bind_group_layout(0),
+            layout: &layout0,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -624,6 +633,7 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
+            pass.set_bind_group(1, &lattice, &[]);
             pass.dispatch_workgroups(cols.div_ceil(8), rows.div_ceil(8), 1);
         }
         encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, size);

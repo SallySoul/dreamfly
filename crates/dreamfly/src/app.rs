@@ -235,6 +235,7 @@ impl Running {
         let features = bench.as_ref().map_or(Features::ALL, |b| b.features);
         let passes = ScenePasses::new(
             &gpu.device,
+            &gpu.queue,
             surface.scene_format(),
             surface.size(),
             scene::render_scale(window.scale_factor()),

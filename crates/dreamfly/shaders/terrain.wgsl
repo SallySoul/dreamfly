@@ -27,11 +27,98 @@ fn pcg(v: u32) -> u32 {
     return (word >> 22u) ^ word;
 }
 
+// PROTOTYPE: candidate lattice hashes (cheaper-lattice proposal).
+fn hash_pcg_nested(c: vec2<u32>) -> u32 {
+    return pcg(pcg(c.y) + c.x);
+}
+fn hash_pcg1(c: vec2<u32>) -> u32 {
+    return pcg(c.x + c.y * 2654435769u);
+}
+fn hash_pcg2d(c: vec2<u32>) -> u32 {
+    var v = c * 1664525u + 1013904223u;
+    v.x += v.y * 1664525u;
+    v.y += v.x * 1664525u;
+    v = v ^ (v >> vec2<u32>(16u));
+    v.x += v.y * 1664525u;
+    v.y += v.x * 1664525u;
+    return v.y ^ (v.y >> 16u);
+}
+fn hash_xxhash32(c: vec2<u32>) -> u32 {
+    var h = c.y + 374761393u + c.x * 3266489917u;
+    h = 668265263u * ((h << 17u) | (h >> 15u));
+    h = 2246822519u * (h ^ (h >> 15u));
+    h = 3266489917u * (h ^ (h >> 13u));
+    return h ^ (h >> 16u);
+}
+fn hash_iqint3(c: vec2<u32>) -> u32 {
+    let q = 1103515245u * ((c >> vec2<u32>(1u)) ^ c.yx);
+    return 1103515245u * (q.x ^ (q.y >> 3u));
+}
+
 // The random value at a lattice point, in [-1, 1): 24 bits of the hash,
 // exact in f32 on CPU and GPU alike.
 fn lattice(c: vec2<i32>) -> f32 {
-    let h = pcg(pcg(bitcast<u32>(c.y)) + bitcast<u32>(c.x));
+    let h = hash_pcg_nested(bitcast<vec2<u32>>(c));
     return f32(h >> 8u) * (1.0 / 8388608.0) - 1.0;
+}
+
+// PROTOTYPE: a cell's four lattice values (a, b, c, e) at i, i + (1, 0),
+// i + (0, 1) and i + (1, 1), by the hash or from the lattice texture.
+fn lattice_corners(i: vec2<i32>) -> vec4<f32> {
+    return corners_gather(i);
+}
+
+fn corners_hash(i: vec2<i32>) -> vec4<f32> {
+    return vec4<f32>(
+        lattice(i),
+        lattice(i + vec2<i32>(1, 0)),
+        lattice(i + vec2<i32>(0, 1)),
+        lattice(i + vec2<i32>(1, 1)),
+    );
+}
+
+// The texture's lattice by the hash: the same values, for measuring.
+fn corners_wrapped(i: vec2<i32>) -> vec4<f32> {
+    let mask = vec2<u32>(LATTICE_SIZE - 1u);
+    let m0 = bitcast<vec2<u32>>(i) & mask;
+    let m1 = (m0 + vec2<u32>(1u)) & mask;
+    return vec4<f32>(
+        lattice(bitcast<vec2<i32>>(m0)),
+        lattice(bitcast<vec2<i32>>(vec2<u32>(m1.x, m0.y))),
+        lattice(bitcast<vec2<i32>>(vec2<u32>(m0.x, m1.y))),
+        lattice(bitcast<vec2<i32>>(m1)),
+    );
+}
+
+// The lattice texture: LATTICE_SIZE^2 values, texel (x, y) holding the
+// lattice value at (x, y); the lattice repeats every LATTICE_SIZE cells.
+// The CPU fills it (terrain.rs, lattice_texture) with `lattice` itself.
+const LATTICE_SIZE: u32 = 256u;
+@group(1) @binding(0) var lattice_texture: texture_2d<f32>;
+@group(1) @binding(1) var lattice_sampler: sampler;
+
+// One gather: the 2x2 texels bilinear filtering would read at the corner
+// between texels m and m + 1, (m + 1) / LATTICE_SIZE, exact in f32. The
+// gather's components are (min x, max y), (max, max), (max, min),
+// (min, min); the sampler repeats.
+// Source: https://www.w3.org/TR/WGSL/#texturegather
+fn corners_gather(i: vec2<i32>) -> vec4<f32> {
+    let m = vec2<f32>(bitcast<vec2<u32>>(i) & vec2<u32>(LATTICE_SIZE - 1u));
+    let g = textureGather(0, lattice_texture, lattice_sampler, (m + 1.0) * (1.0 / f32(LATTICE_SIZE)));
+    return vec4<f32>(g.w, g.z, g.x, g.y);
+}
+
+// Four loads, wrapped by integer masks.
+fn corners_load(i: vec2<i32>) -> vec4<f32> {
+    let mask = vec2<u32>(LATTICE_SIZE - 1u);
+    let m0 = bitcast<vec2<u32>>(i) & mask;
+    let m1 = (m0 + vec2<u32>(1u)) & mask;
+    return vec4<f32>(
+        textureLoad(lattice_texture, m0, 0).x,
+        textureLoad(lattice_texture, vec2<u32>(m1.x, m0.y), 0).x,
+        textureLoad(lattice_texture, vec2<u32>(m0.x, m1.y), 0).x,
+        textureLoad(lattice_texture, m1, 0).x,
+    );
 }
 
 // Value noise and its analytic derivatives: (n, dn/dx, dn/dy), n in
@@ -47,10 +134,11 @@ fn value_noise(p: vec2<f32>, cells: vec2<i32>) -> vec3<f32> {
     let t = p - f;
     let u = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
     let du = 30.0 * t * t * (t * (t - 2.0) + 1.0);
-    let a = lattice(i);
-    let b = lattice(i + vec2<i32>(1, 0));
-    let c = lattice(i + vec2<i32>(0, 1));
-    let e = lattice(i + vec2<i32>(1, 1));
+    let l = lattice_corners(i);
+    let a = l.x;
+    let b = l.y;
+    let c = l.z;
+    let e = l.w;
     let k1 = b - a;
     let k2 = c - a;
     let k3 = a - b - c + e;
@@ -80,10 +168,11 @@ fn value_noise_d2(p: vec2<f32>, cells: vec2<i32>) -> Noise2 {
     let u = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
     let du = 30.0 * t * t * (t * (t - 2.0) + 1.0);
     let ddu = 60.0 * t * ((2.0 * t - 3.0) * t + 1.0);
-    let a = lattice(i);
-    let b = lattice(i + vec2<i32>(1, 0));
-    let c = lattice(i + vec2<i32>(0, 1));
-    let e = lattice(i + vec2<i32>(1, 1));
+    let l = lattice_corners(i);
+    let a = l.x;
+    let b = l.y;
+    let c = l.z;
+    let e = l.w;
     let k1 = b - a;
     let k2 = c - a;
     let k3 = a - b - c + e;

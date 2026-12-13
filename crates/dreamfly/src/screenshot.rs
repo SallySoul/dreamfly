@@ -43,7 +43,7 @@ fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let passes = ScenePasses::new(&gpu.device, FORMAT, SIZE, 1.0, Features::ALL);
+    let passes = ScenePasses::new(&gpu.device, &gpu.queue, FORMAT, SIZE, 1.0, Features::ALL);
     passes.write_uniforms(
         &gpu.queue,
         &SceneUniforms::new(camera, passes.render_size(), time),
