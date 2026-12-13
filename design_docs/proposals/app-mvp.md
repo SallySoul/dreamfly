@@ -548,6 +548,189 @@ added against a measured baseline with headroom.
     field shared by the scene shader and the CPU-reference test)
     (Changes).
 
+- **Step 3a / benchmark and the march's budget** (2026-12-13, PR #PRNUM).
+  - **`--bench SECONDS`** (`src/bench.rs`): the camera flies from the
+    start pose at 80 m/s (the top speed: 4.8 km in 60 s, inside the
+    precision bound) steered by a slow weave, `0.3 cos(2π t / 24 s)`
+    (heading ±33° about +z, towards the `ridge` pose's range), for
+    `SECONDS` after a 1 s warm-up that is not recorded. Per frame it
+    records two kinds of number, and the summary says which is which:
+    the **frame interval** on the CPU clock (in the window, present to
+    present, what the goal is about; with `--headless`, offscreen and
+    without a display, GPU finish to finish) and the **GPU time** from
+    render-pass timestamp writes (`TIMESTAMP_QUERY`, which the M1 Max
+    has): the scene pass, and the scene pass's start to the blit pass's
+    end. The blit pass alone is not reported: on Apple's tile-based GPUs
+    its start is stamped when its vertex stage starts, during the scene
+    pass, so its own span includes the scene. Timestamps come back
+    through a ring of six readback buffers, without stalling the frame.
+    It prints mean, p50, p90, p99 and max, the share of intervals under
+    33.3 ms and PASS when the p99 is under it (the exit status is 0
+    either way), and writes every frame to `build/bench/frametimes.csv`
+    (`frame, time_s, interval_ms, gpu_scene_ms, gpu_frame_ms, cam_x,
+    cam_y, cam_z, heading_deg`). In the window the flight runs in real
+    time, the window is fixed at 1280×720 logical and the panel is drawn;
+    headless it runs in **simulated time** (1/30 s a frame), so two builds
+    render exactly the same frames: the mode used to compare them.
+    `--no-vsync` presents with `AutoNoVsync`; `--csv` moves the CSV.
+  - **Feature toggles:** `--disable terrain,shading,fog` compiles
+    features out of the scene shader: they are WGSL `override` constants
+    (`FEATURE_*`) set when the pipeline is made, so what is measured is
+    the shader without the feature, not a skipped branch. Step 3b adds
+    one per feature (trees, shadows, sky) for the report's figure.
+  - **Render scale:** `1 / scale_factor` (`scene::render_scale`): one
+    shaded pixel per logical pixel, so the 1280×720 window on the
+    owner's Retina display shades 1280×720, as the owner fixed for the
+    benchmark (Decisions). Not a constant, as Design, "Frame" has it
+    (Changes); not a lever without a new owner decision.
+  - **How the optimisations were measured.** The machine was shared
+    with other sessions (load average about 18; LaTeX builds and a
+    browser on the GPU), and successive runs drifted by up to 7%, more
+    than some effects. So each candidate was compared with the build
+    before it by **alternating** 10 s headless runs of the two (3 or 4
+    rounds; the same frames each run) and taking the median of the
+    paired ratios of their mean scene-pass GPU times; and by the **march
+    test** (`the_march_matches_a_fine_reference_march`, new): every
+    fourth pixel's ray at the three poses (57,600 rays each) marched in a
+    compute pass by the scene shader's `march` and by a reference march
+    of steps 0.05 × the height above the terrain (safe for slopes up to
+    20; the steepest is about 6), on the same geometry. It counts
+    octave evaluations per ray (a noise-free proxy for cost, though not
+    the whole cost: branches and divergence count too), rays that
+    **tunnel** (the reference hits, the march misses or stops more than
+    1% + 1 m beyond) and rays that stop **short**.
+  - **The optimisations, one at a time** (octave evaluations per ray and
+    tunnelled rays at start / ridge / peaks; time as the paired ratio to
+    the build before):
+
+    | Change | Octaves per ray | Tunnelled | Time | Kept |
+    |---|---|---|---|---|
+    | Step 2's march (baseline) | 533 / 687 / 729 | 3 / 11 / 5 | | |
+    | Share each row's `pcg(iy)` between a cell's corners (6 hashes, not 8; same values) | same | same | 1.013 (0.99–1.03) | No |
+    | Envelope: march on 4–7 coarse octaves plus the bound on the rest, full detail within a margin of it | 520–531 / 643–663 / 693–719 | about the same | 1.017 on top of over-relaxation | No |
+    | **Over-relaxation**, ω = 1.5, with the overlap check (Keinert et al. 2014) | 358 / 485 / 507 | 0 / 3 / 2 | **0.719** (0.70–0.73) | Yes |
+    | Adaptive envelope: add octaves one at a time, stop when provably above the rest | 343 / 434 / 468 | 0 / 3 / 3 | 1.093 | No |
+    | `FAR` 24 km → 12 km | 358 / 483 / 506 | same | 0.997 | No |
+    | **Hit at 2/3 of a pixel** (`0.001 t`, was `0.0005 t`), extrapolated to the surface | 332 / 458 / 474 | 3 / 5 / 10 | **0.899** (0.89–0.90) | Yes |
+    | Octave level of detail at 3-pixel cells (was 2) | | | 0.974 | No |
+    | `MAX_STEPS` 300 → 200 | | 2 / 14 / 7 (with the two above) | 0.970 | No |
+    | A single hash per corner, `pcg(31-bit mix of x, y)` (changes the terrain) | | | 0.909 | No: owner's call |
+
+    - **Shared row hashes:** no measurable gain; Metal's compiler very
+      likely shares the common `pcg(iy)` already. Reverted, so the
+      lattice code is step 2's.
+    - **The envelope** saves few octaves because most of them are spent
+      within one bound of the surface: the camera flies about 35 m above
+      the terrain, inside the band of any useful `K` (the rest's bound is
+      92 m after 5 octaves, 22 m after 7), and the coarse field is nearly
+      as steep as the full one (p99 slope 2.17 with 5 octaves, 2.35 with
+      11: every octave adds the same slope), so its steps are no longer.
+      The adaptive form saves 4–11% of the octaves but costs 9% more
+      time: the early exit inside the octave loop diverges across a SIMD
+      group.
+    - **Over-relaxation** (kept): each step is `1.5 ×` the safe step
+      (`STEP_FACTOR × height`); at the new point, if the safe balls
+      around the step's two ends do not overlap, the step may have
+      jumped over terrain, and the march goes back to the safe step from
+      the last point, then relaxes again. On the same slope bound it is
+      as safe as step 2's march; tunnelling fell (fewer steps, fewer
+      chances at the steep 1%). Keinert et al. stop relaxing after the
+      first failure; resuming did better here (1.4–1.6 all within 3% of
+      each other; from 1.8 the checks fail so often that it is slower).
+    - **The hit threshold** (kept): a third of a pixel cost about 10% of
+      the frame for nothing visible. At first the looser threshold
+      changed far detail visibly (a grazing ray stops up to `0.001 t`
+      above the surface, and so `0.001 t / tan α` short of it along the
+      ground, many pixel footprints at a shallow angle: shading sampled
+      the wrong ground). The hit is now extrapolated linearly to the
+      surface from the last two samples (at most one more step; ours),
+      which needs no evaluation.
+    - **`FAR`** is not a lever: terrain hides nearly everything beyond
+      8 km at the poses and on the flight. It stays 24 km, so **fog still
+      does not hide the cut-off from high poses** (step 2's note); that
+      is now a matter of the look, for step 3b's sky and fog.
+    - Not tried, as not allowed without the owner: `render_scale`
+      below 1280×720 shaded, reprojection.
+  - **Where the time goes now:** after the two kept changes, about 31–44
+    steps per ray (mean; p99 118–134), 330–475 octave evaluations, and
+    about half the steps are more than 12 pixels' height above the
+    terrain: the approach, not the search near the surface. Rays are
+    marched alone; only sharing work between neighbouring pixels or
+    between frames would remove much more of it.
+  - **60 s, headless, M1 Max, simulated time, all features** (scene pass
+    GPU time; frame interval GPU finish to finish):
+
+    | Build | Scene pass mean / p50 / p99 / max (ms) | Interval p50 / p99 (ms) | Under 33.3 ms |
+    |---|---|---|---|
+    | Step 2's march (baseline) | 28.9 / 29.8 / 42.0 / 51.4 | 30.6 / 44.0 | 69.5% |
+    | + over-relaxation | 21.5 / 21.5 / 31.6 / 39.0 | 22.7 / 33.2 | 99.1% |
+    | + hit at 2/3 pixel (step 3a) | 19.0 / 19.2 / 26.7 / 31.1 | 20.1 / 28.2 | 100.0% |
+
+    By feature (step 3a, headless, `--disable`): without shading the
+    scene pass is 18.4 ms mean (shading is 0.6 ms, 3%), without fog
+    19.0 ms (fog is free within the noise), without the terrain 0.10 ms:
+    the march is about 96% of the frame. In the window (vsync on, this
+    session's display at 60 Hz, the machine loaded as above): baseline
+    intervals p50 33.2, p99 50.4 ms (63.7% under 33.3 ms, scene pass p99
+    39.7 ms); step 3a p50 16.7, p99 39.0 ms (89.6% under, scene pass p99
+    26.5 ms), FAIL. **The window's FAIL is mostly a threshold on the
+    vsync grid:** 81.5% of step 3a's intervals are one refresh (16.7 ms),
+    9.3% are two refreshes (33.3–34.5 ms: a 30 fps frame plus timing
+    jitter, which "under 33.3 ms" counts as a miss) and 1.7% three or
+    more. Whether a two-refresh frame meets the goal is the owner's
+    question (Open questions); with it counted, 98.3% met, the rest
+    plausibly the load of the shared machine. With `--no-vsync` the
+    intervals were worse (p99 44.6 ms) though the GPU time was not: the
+    window server still paces presentation, and frames queue.
+
+  - **Correctness.** `cargo test` passes: the CPU reference (the terrain
+    functions are unchanged), the clearance test, the normals test
+    (`fbm_gradient_matches_finite_differences`) and the new march test.
+    **Thin ridges:** the march tunnels 3 / 5 / 10 rays of 57,600 at the
+    three poses (0.005%, 0.009%, 0.017%), against step 2's 3 / 11 / 5
+    (0.019% at worst); the test now fails above 0.03%. **Screenshots**
+    before and after (`build/shots/before/`, `build/shots/after/`, the
+    three poses) look the same; pixel differences are a mean of 1.4,
+    2.4 and 4.0 levels of 255, all in fine far detail. That is the
+    shading's own sub-pixel aliasing, not a change: against a
+    near-exact render (hit at `0.00005 t`, 3,000 steps) step 2's image
+    differs by 2.3, 3.7 and 6.6 levels and step 3a's by 2.6, 4.0 and
+    6.1.
+  - **Headroom: a proposed target, not decided** (Open questions): the
+    terrain alone at **p99 ≤ 16.7 ms of scene-pass GPU time** (half the
+    budget) in `--bench 60 --headless` on the M1 Max. Reasoning: step 3b
+    adds trees, marched only in the canopy band but with a distance
+    function per cell and its neighbours at every step there, and a soft
+    shadow march per pixel that hits (16–32 steps; on fewer octaves, but
+    each a terrain evaluation), each plausibly 30–60% of the terrain's
+    own cost on the pixels they touch; the sky and lighting are cheap
+    (shading and fog cost 3% of the frame today). So 3b may
+    double the terrain's cost, and 2 × 16.7 ms fits 33.3 ms, with the
+    vsync quantization and the p99 frame taken up by the margin between
+    16.7 ms and the measured mean. **Today the terrain is at p99
+    26.7 ms**, under the 33.3 ms budget but not under this target.
+  - **The levers left, each needing the owner** (step 3a stops here, as
+    its brief says, rather than change the design): (1) **a coarse
+    pre-pass**, marching cones at a quarter of the resolution to give
+    each 4×4 block of rays a safe distance to start from (cone marching;
+    about half of today's steps are above 12 pixels' height, where it
+    would act): a new render pass, so a proposal; (2) **a cheaper
+    lattice**, a single hash per corner (−9% measured) or a noise
+    texture read with one gather per cell (likely more): it changes
+    every mountain, and a texture changes the Rust–WGSL boundary;
+    (3) **reprojection** (out of scope for 3a); (4) small ones that cost
+    a little look or safety: cells 3 pixels wide (−2.6%, far detail
+    softer), `MAX_STEPS` 200 (−3%, slightly more tunnelling); (5)
+    `render_scale` below 1280×720.
+  - **Sources:** over-relaxation, Keinert et al., "Enhanced Sphere
+    Tracing" (STAG 2014), `https://doi.org/10.2312/stag.20141233`: the
+    DOI resolves to a STAG 2014 handle (pages 1–8) in the Eurographics
+    library, whose page refused the fetch, so title and authors are not
+    confirmed there; to check in the reference list. The
+    hit extrapolation and the benchmark's script are ours.
+  - Beyond the Layout: nothing new (`src/bench.rs` is listed); the march
+    test lives in `src/scene.rs`.
+
 ## Open questions
 
 - [ ] **Water:** example 1 is a lake shore; the owner mentioned rivers.
@@ -560,6 +743,19 @@ added against a measured baseline with headroom.
   one. Answered: `cargo test` may assume a GPU (owner, 2026-12-13;
   Decisions).
 - [ ] **License** of dreamfly's own code.
+- [ ] **Headroom for step 3b** (step 3a): "well under the budget" is not
+  quantified. Proposed: the terrain alone at p99 ≤ 16.7 ms of scene-pass
+  GPU time in `--bench 60 --headless` on the M1 Max, half the budget
+  (Step notes, step 3a). Today it is 26.7 ms; reaching the target needs
+  one of the levers the Step notes list, each the owner's call (a coarse
+  pre-pass, a cheaper lattice that changes the terrain, reprojection).
+- [ ] **A frame of exactly two refreshes** (step 3a): with vsync at
+  60 Hz a 30 fps frame's interval is 33.3 ms plus jitter, which the
+  goal's "under 33.3 ms" counts as a miss half the time. Count frames of
+  at most two refresh periods instead (a tolerance, say 34.5 ms)? The
+  display's refresh rate matters here: this session's window was on a
+  60 Hz display (whether that is the owner's built-in display is not
+  known).
 
 ## Changes
 
@@ -595,3 +791,17 @@ added against a measured baseline with headroom.
   budget); the old step 3's content divided between them. Earlier text
   that says "step 3" means 3a for `--bench`, `render_scale` and the
   march's levers, 3b for the forest, shadows and sky.
+- 2026-12-13 (step 3a, PR #PRNUM): `render_scale` is `1 / scale_factor`
+  (one shaded pixel per logical pixel), not a constant (Design,
+  "Frame"); it gives the benchmark's 1280×720 shaded in a 1280×720
+  window on any display.
+- 2026-12-13 (step 3a, PR #PRNUM): the march is over-relaxed with an
+  overlap check (Keinert et al.) and calls a hit at 2/3 of a pixel,
+  extrapolated to the surface (Design, "Terrain"); `FAR` stays 24 km,
+  so fog still does not hide the cut-off from high poses ("Atmosphere";
+  left to step 3b).
+- 2026-12-13 (step 3a, PR #PRNUM): `--bench` has options beyond
+  Validation, "Frame rate": `--headless` (offscreen, simulated time),
+  `--no-vsync`, `--disable` (the feature toggles, `override` constants)
+  and `--csv`; it reports GPU timestamps alongside frame intervals and
+  exits 0 whether it passes or not.

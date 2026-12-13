@@ -3,9 +3,10 @@
 //! Each frame records, in one command encoder, the scene pass, the blit
 //! pass and the egui pass, then presents (app-mvp.md, Design, "Frame").
 
+use crate::bench::{self, GpuTimer, Recorder};
 use crate::camera::Camera;
 use crate::gpu::{Gpu, WindowSurface};
-use crate::scene::{ScenePasses, SceneUniforms};
+use crate::scene::{self, Features, ScenePasses, SceneUniforms};
 use crate::ui::{self, Settings};
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -79,16 +80,27 @@ impl FrameStats {
     }
 }
 
-/// Opens the window and runs until it is closed.
-pub fn run() -> Result<(), String> {
+/// Opens the window and runs until it is closed; with `bench`, flies the
+/// benchmark's scripted path (`bench.rs`) and closes when it is over.
+pub fn run(bench: Option<bench::Options>) -> Result<(), String> {
     let event_loop =
         EventLoop::new().map_err(|e| format!("could not start the event loop: {e}"))?;
-    let mut app = App::default();
+    let mut app = App {
+        bench,
+        ..App::default()
+    };
     event_loop
         .run_app(&mut app)
         .map_err(|e| format!("event loop: {e}"))?;
-    match app.error {
-        Some(e) => Err(e),
+    if let Some(e) = app.error {
+        return Err(e);
+    }
+    match app
+        .running
+        .as_mut()
+        .and_then(|r| r.bench.as_mut().map(|b| (b, &r.gpu)))
+    {
+        Some((bench, gpu)) => bench.finish(&gpu.device),
         None => Ok(()),
     }
 }
@@ -97,6 +109,30 @@ pub fn run() -> Result<(), String> {
 struct App {
     running: Option<Running>,
     error: Option<String>,
+    /// `--bench`'s options, until the window opens.
+    bench: Option<bench::Options>,
+}
+
+/// The benchmark in the window: the scripted flight and its record, and
+/// the pass timestamps.
+struct WindowBench {
+    recorder: Recorder,
+    timer: Option<GpuTimer>,
+}
+
+impl WindowBench {
+    fn collect(&mut self, device: &wgpu::Device, wait: bool) {
+        if let Some(timer) = self.timer.as_mut() {
+            for (frame, scene, total) in timer.collect(device, wait) {
+                self.recorder.set_gpu(frame, scene, total);
+            }
+        }
+    }
+
+    fn finish(&mut self, device: &wgpu::Device) -> Result<(), String> {
+        self.collect(device, true);
+        self.recorder.finish()
+    }
 }
 
 /// Everything that exists while the window is open.
@@ -121,6 +157,8 @@ struct Running {
     /// The surface reported Suboptimal: reconfigure it before acquiring
     /// the next texture (not while one is held, which wgpu refuses).
     needs_reconfigure: bool,
+    /// `--bench`: the scripted flight instead of the mouse and slider.
+    bench: Option<WindowBench>,
 }
 
 impl ApplicationHandler for App {
@@ -128,7 +166,7 @@ impl ApplicationHandler for App {
         if self.running.is_some() {
             return;
         }
-        match Running::new(event_loop) {
+        match Running::new(event_loop, self.bench.take()) {
             Ok(running) => self.running = Some(running),
             Err(e) => {
                 self.error = Some(e);
@@ -149,15 +187,17 @@ impl ApplicationHandler for App {
                 running
                     .surface
                     .resize(&running.gpu.device, (size.width, size.height));
+                let scale = scene::render_scale(running.window.scale_factor());
                 running
                     .passes
-                    .resize(&running.gpu.device, running.surface.size());
+                    .resize(&running.gpu.device, running.surface.size(), scale);
             }
             WindowEvent::CursorMoved { position, .. } => {
                 running.cursor = Some((position.x, position.y));
             }
             WindowEvent::CursorLeft { .. } => running.cursor = None,
-            WindowEvent::RedrawRequested => running.frame(),
+            // `frame` is true when the benchmark is over.
+            WindowEvent::RedrawRequested if running.frame() => event_loop.exit(),
             _ => {}
         }
     }
@@ -171,10 +211,16 @@ impl ApplicationHandler for App {
 }
 
 impl Running {
-    fn new(event_loop: &ActiveEventLoop) -> Result<Self, String> {
+    fn new(event_loop: &ActiveEventLoop, bench: Option<bench::Options>) -> Result<Self, String> {
         let attributes = Window::default_attributes()
-            .with_title("dreamfly")
-            .with_inner_size(LogicalSize::new(WINDOW_SIZE.0, WINDOW_SIZE.1));
+            .with_title(if bench.is_some() {
+                "dreamfly --bench"
+            } else {
+                "dreamfly"
+            })
+            .with_inner_size(LogicalSize::new(WINDOW_SIZE.0, WINDOW_SIZE.1))
+            // The benchmark's shaded size is fixed: no resizing.
+            .with_resizable(bench.is_none());
         let window = Arc::new(
             event_loop
                 .create_window(attributes)
@@ -184,8 +230,23 @@ impl Running {
         let surface = WindowSurface::create(&instance, window.clone())?;
         let gpu = pollster::block_on(Gpu::new(instance, Some(&surface)))?;
         let size = window.inner_size();
-        let surface = WindowSurface::configure(&gpu, surface, (size.width, size.height))?;
-        let passes = ScenePasses::new(&gpu.device, surface.scene_format(), surface.size());
+        let vsync = bench.as_ref().is_none_or(|b| b.vsync);
+        let surface = WindowSurface::configure(&gpu, surface, (size.width, size.height), vsync)?;
+        let features = bench.as_ref().map_or(Features::ALL, |b| b.features);
+        let passes = ScenePasses::new(
+            &gpu.device,
+            surface.scene_format(),
+            surface.size(),
+            scene::render_scale(window.scale_factor()),
+            features,
+        );
+        let bench = bench.map(|options| {
+            let timer = GpuTimer::new(&gpu);
+            WindowBench {
+                recorder: Recorder::new(options, passes.render_size(), timer.is_some()),
+                timer,
+            }
+        });
 
         let egui_ctx = egui::Context::default();
         let egui_state = egui_winit::State::new(
@@ -215,10 +276,12 @@ impl Running {
             stats: FrameStats::default(),
             cursor: None,
             needs_reconfigure: false,
+            bench,
         })
     }
 
-    fn frame(&mut self) {
+    /// Draws and presents one frame; true when the benchmark is over.
+    fn frame(&mut self) -> bool {
         let now = Instant::now();
         let dt = step_dt(self.last_frame, now);
         self.last_frame = Some(now);
@@ -236,22 +299,23 @@ impl Running {
             }
             wgpu::CurrentSurfaceTexture::Outdated => {
                 self.surface.reconfigure(&self.gpu.device);
-                return;
+                return false;
             }
             wgpu::CurrentSurfaceTexture::Lost => {
                 // Re-create the surface; keep the old one if that fails.
                 let size = self.surface.size();
+                let vsync = self.bench.as_ref().is_none_or(|b| b.recorder.options.vsync);
                 let surface = WindowSurface::create(&self.gpu.instance, self.window.clone())
-                    .and_then(|s| WindowSurface::configure(&self.gpu, s, size));
+                    .and_then(|s| WindowSurface::configure(&self.gpu, s, size, vsync));
                 match surface {
                     Ok(surface) => self.surface = surface,
                     Err(e) => log::error!("surface lost and not re-created: {e}"),
                 }
-                return;
+                return false;
             }
             wgpu::CurrentSurfaceTexture::Timeout
             | wgpu::CurrentSurfaceTexture::Occluded
-            | wgpu::CurrentSurfaceTexture::Validation => return,
+            | wgpu::CurrentSurfaceTexture::Validation => return false,
         };
         let scene_view = surface_texture
             .texture
@@ -266,6 +330,10 @@ impl Running {
                 ..Default::default()
             });
 
+        // The benchmark flies at its own speed; the panel shows it.
+        if self.bench.is_some() {
+            self.settings.camera_speed = bench::SPEED;
+        }
         // The panel first, so a speed change applies to this frame.
         let raw_input = self.egui_state.take_egui_input(&self.window);
         let settings = &mut self.settings;
@@ -286,9 +354,16 @@ impl Running {
         } else {
             steering(self.cursor, self.window.inner_size().width)
         };
-        self.camera
-            .advance(self.settings.camera_speed, dt.as_secs_f32(), steer);
-        let time = now.duration_since(self.start).as_secs_f32();
+        let time = if let Some(bench) = self.bench.as_mut() {
+            // The scripted flight: the same flight model, its own steering.
+            bench.recorder.advance(now);
+            self.camera = bench.recorder.camera;
+            bench.recorder.elapsed(now)
+        } else {
+            self.camera
+                .advance(self.settings.camera_speed, dt.as_secs_f32(), steer);
+            now.duration_since(self.start).as_secs_f32()
+        };
         self.passes.write_uniforms(
             &self.gpu.queue,
             &SceneUniforms::new(&self.camera, self.passes.render_size(), time),
@@ -304,7 +379,17 @@ impl Running {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame"),
         });
-        self.passes.encode(&mut encoder, &scene_view);
+        let timer = self.bench.as_mut().and_then(|b| b.timer.as_mut());
+        let slot = timer.and_then(GpuTimer::claim);
+        let timer = self.bench.as_ref().and_then(|b| b.timer.as_ref());
+        self.passes.encode(
+            &mut encoder,
+            &scene_view,
+            timer.zip(slot).map(|(t, _)| t.query_set()),
+        );
+        if let (Some(timer), Some(slot)) = (timer, slot) {
+            timer.resolve(&mut encoder, slot);
+        }
 
         let screen = egui_wgpu::ScreenDescriptor {
             size_in_pixels: [self.surface.config.width, self.surface.config.height],
@@ -345,6 +430,16 @@ impl Running {
         for id in &output.textures_delta.free {
             self.egui_renderer.free_texture(id);
         }
+
+        let Some(bench) = self.bench.as_mut() else {
+            return false;
+        };
+        let index = bench.recorder.end_frame(presented);
+        if let (Some(timer), Some(slot)) = (bench.timer.as_mut(), slot) {
+            timer.submitted(slot, index);
+        }
+        bench.collect(&self.gpu.device, false);
+        bench.recorder.done(presented)
     }
 }
 

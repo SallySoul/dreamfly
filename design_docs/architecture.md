@@ -12,8 +12,10 @@ the `tex/` build with its templates, and the application (steps 1 and 2
 of [app-mvp.md](proposals/app-mvp.md)): a window in which the camera flies
 over a ray-marched height-field terrain (rock, grass, dark valley floors,
 snow), steered by the mouse, with sun lighting, fog and the settings
-panel. The forest, soft shadows, the sky and `--bench` are step 3's; the
-frame budget is not met yet (app-mvp.md, Step notes, step 2).
+panel, and `--bench`, which times a scripted flight (step 3a). The forest,
+soft shadows and the sky are step 3b's. The terrain alone meets the
+frame budget headless on the owner's M1 Max (p99 26.7 ms) but without the headroom step 3b
+needs (app-mvp.md, Step notes, step 3a).
 
 ### The application (`crates/dreamfly`)
 
@@ -26,21 +28,25 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 
 | File | Role |
 |---|---|
-| `src/main.rs` | Arguments: none (open the window), `--screenshot [PATH] [--pose X,Z,HEADING]` |
+| `src/main.rs` | Arguments: none (open the window), `--screenshot [PATH] [--pose X,Z,HEADING]`, `--bench SECONDS [--headless] [--no-vsync] [--disable LIST] [--csv PATH]` |
 | `src/app.rs` | winit event loop; one frame per redraw; the cursor's horizontal position as the steering input (ignored while egui wants the pointer); frame time as the mean interval between presents over the last second; the camera step clamped to 0.1 s |
-| `src/gpu.rs` | Instance, adapter, device; the window surface (`Fifo`), its resize |
-| `src/scene.rs` | `SceneUniforms`, the scene pass into an offscreen target, the blit pass |
+| `src/gpu.rs` | Instance, adapter, device (with `TIMESTAMP_QUERY` when the adapter has it); the window surface (`Fifo`; `AutoNoVsync` for `--bench --no-vsync`), its resize |
+| `src/scene.rs` | `SceneUniforms`, the scene pass into an offscreen target, the blit pass, their GPU timestamps; the render scale; the feature toggles (`Features`); the march test |
+| `src/bench.rs` | `--bench`: the scripted flight, frame intervals and GPU times per frame, percentiles, the CSV; the headless loop and the timestamp readback |
 | `src/camera.rs` | The flight model: forward at the slider's speed, yaw rate eased towards the mouse's, roll into the turn, a fixed pitch down; height from `terrain::h` along the next 2 s of the path plus a clearance |
 | `src/terrain.rs` | The CPU port of `terrain.wgsl`: the height `h` from the first 9 octaves (the camera's), the bound on the octaves it leaves out, the full fbm with its gradient (tests) |
 | `src/ui.rs` | The egui panel: "Camera speed" slider (0–80 m/s, default 40), frame-time line |
 | `src/screenshot.rs` | `--screenshot`: renders a pose offscreen at 1280×720, writes a PNG |
 | `shaders/terrain.wgsl` | The height field: value noise (PCG hash, quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
-| `shaders/scene.wgsl` | One ray per pixel: the march (steps proportional to the height above the terrain, octaves falling with distance, secant refinement), materials, sun/sky/bounce lighting, height fog, ACES tone map; a placeholder sky |
+| `shaders/scene.wgsl` | One ray per pixel: the march (over-relaxed steps proportional to the height above the terrain, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting, height fog, ACES tone map; a placeholder sky; the `FEATURE_*` toggles |
 | `shaders/blit.wgsl` | Bilinear upscale of the offscreen target to the output |
 
 **A frame**, in one command encoder: (1) the **scene pass** draws a
 full-screen triangle into an offscreen `Rgba8UnormSrgb` texture of
-`RENDER_SCALE` × the window's size (1.0 for now; step 3 chooses it); the
+`render_scale` × the window's size, where `render_scale` is
+`1 / scale_factor`: one shaded pixel per logical pixel, so a 1280×720
+window is shaded at 1280×720 on a Retina display too (the benchmark's
+resolution; owner, 2026-12-13); the
 fragment shader builds a ray per pixel from `SceneUniforms` (camera
 position and basis, field of view, time, sun direction) and shades it;
 (2) the **blit pass** samples that texture onto the window's surface;
@@ -74,6 +80,23 @@ start pose, or `--pose X,Z,HEADING`: meters and degrees, at the height the
 flight model aims for there), and writes `build/shots/screenshot.png` (or
 the given path). The panel is not drawn.
 
+**`--bench SECONDS`** flies the camera from the start pose along a
+scripted path (80 m/s, a slow weave; `bench.rs`) for `SECONDS` after a
+1 s warm-up, and records every frame: the **frame interval** on the CPU
+clock (in the window, present to present, vsync on unless `--no-vsync`;
+with `--headless`, offscreen with no window, GPU finish to finish) and,
+where the adapter has `TIMESTAMP_QUERY`, the **GPU time** of the scene
+pass and from its start to the blit pass's end (render-pass timestamp
+writes, read back through a ring of buffers without stalling). It prints
+percentiles, PASS when the 99th percentile of the intervals is under
+33.3 ms, and writes `build/bench/frametimes.csv`. In the window the
+flight runs in real time and the window is fixed at 1280×720 logical;
+headless it runs in simulated time, 1/30 s a frame, so two builds render
+the same frames (the mode for comparing them). `--disable` compiles
+features out of the scene shader (`terrain`, `shading`, `fog`: WGSL
+`override` constants, `FEATURE_*`) to measure each one's cost. The panel
+is drawn as in the app; the mouse does not steer.
+
 **Sources in the code.** Each function that implements a published
 technique carries a `// Source: <url>` comment (`// Source: <key> <url>`
 once its source is in `dreamfly.bib`); `tools/check_sources.py` checks
@@ -84,7 +107,12 @@ their form and that every key is in the bibliography.
 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
 `cargo test`, the checker's tests and the checker. `cargo test` assumes a
 GPU, Metal on the owner's Mac (owner, 2026-12-13; app-mvp.md, Decisions):
-the CPU-reference test runs a compute pass and fails without one. Opening the window needs the owner's Mac
+the CPU-reference test runs a compute pass and fails without one. So
+does the march test (`the_march_matches_a_fine_reference_march`), which
+marches every fourth pixel's ray at the three screenshot poses in a
+compute pass, with the scene shader's `march` and with a reference march
+of tiny steps, and pins how often the march tunnels through thin ridges;
+it also prints the march's steps and octave evaluations per ray. Opening the window needs the owner's Mac
 and a display; it is not part of `ci.py`.
 
 ## The deliverables

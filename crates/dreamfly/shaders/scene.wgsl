@@ -20,6 +20,13 @@ struct SceneUniforms {
 
 @group(0) @binding(0) var<uniform> u: SceneUniforms;
 
+// Feature toggles for `--bench --disable` (scene.rs, Features):
+// pipeline-overridable constants, so a disabled feature is compiled out and
+// the frame time without it can be measured.
+override FEATURE_TERRAIN: bool = true;
+override FEATURE_SHADING: bool = true;
+override FEATURE_FOG: bool = true;
+
 // ---- Marching -------------------------------------------------------------
 
 // A ray's step is this times its height above the terrain. For a height
@@ -31,12 +38,21 @@ struct SceneUniforms {
 // the crossing test catches and the refinement undoes (app-mvp.md, Step
 // notes, step 2).
 const STEP_FACTOR: f32 = 0.35;
+// Over-relaxation: each step is this times the safe step, and is checked
+// (march). Measured with the march test (scene.rs) at the three poses:
+// 1.4 to 1.6 save about 30% of the octave evaluations; from 1.8 the
+// checks fail so often that the march gets slower (app-mvp.md, Step
+// notes, step 3a).
+const RELAX: f32 = 1.5;
 const MAX_STEPS: i32 = 300;
 const NEAR: f32 = 0.5;
 const FAR: f32 = 24000.0;
 // A hit is a height above the terrain below this fraction of the
-// distance: about a third of a pixel at 720 rows and 60 degrees.
-const HIT_PER_METER: f32 = 0.0005;
+// distance: about two thirds of a pixel at 720 rows and 60 degrees (a
+// pixel is 0.0016 t). Step 2's third of a pixel cost 10% more frame time
+// for no visible difference once the hit is extrapolated to the surface
+// (march; app-mvp.md, Step notes, step 3a).
+const HIT_PER_METER: f32 = 0.001;
 // The fbm sum is within [-2, 2], so the terrain is below this.
 const TERRAIN_TOP: f32 = TERRAIN_BASE + 2.0 * TERRAIN_AMPLITUDE;
 // Shading uses this many octaves more than the geometry at the same
@@ -56,12 +72,30 @@ fn lod_octaves(t: f32) -> f32 {
     return clamp(log2(cell0 / (2.0 * pixel)), 3.0, TERRAIN_MAX_OCTAVES);
 }
 
+// The cost of the last march, for the march test (scene.rs): its steps
+// and the octaves it evaluated. Unused by the fragment shader (the
+// compiler drops the stores).
+var<private> march_steps: i32;
+var<private> march_octaves: f32;
+
 // The distance along the ray (ro, rd) to the terrain, or -1 for none
 // within FAR. Steps proportional to the height above the terrain; at a
 // crossing (below the terrain), the secant between the last point above
 // and the first below, twice, finds the surface.
+//
+// Over-relaxed: a point dy above the terrain has a ball of radius
+// STEP_FACTOR * dy around it that holds no terrain (for slopes up to
+// 2.68), so the safe step is that radius. The march steps RELAX times
+// it instead, and checks at the new point that the two balls still
+// overlap, which proves the step jumped over nothing; when they do not,
+// it goes back to the safe step from the last point, and relaxes again
+// after it. So it is as safe as the plain march (on the same slope
+// bound), in fewer steps where the terrain falls away from the ray.
 // Source: https://iquilezles.org/articles/terrainmarching/
 // (Quilez, "Raymarching terrains".)
+// Source: https://doi.org/10.2312/stag.20141233
+// (Keinert et al., "Enhanced Sphere Tracing", STAG 2014: over-relaxed
+// sphere tracing with the overlap check.)
 fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
     var t = NEAR;
     // From above the highest terrain, skip to where the ray comes down to it.
@@ -73,6 +107,10 @@ fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
     }
     var t_prev = t;
     var dy_prev = 0.0;
+    var relaxed = false;
+    var step = 0.0;
+    march_steps = 0;
+    march_octaves = 0.0;
     for (var i = 0; i < MAX_STEPS; i++) {
         if (t > FAR) {
             return -1.0;
@@ -81,7 +119,18 @@ fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
         if (p.y > TERRAIN_TOP && rd.y >= 0.0) {
             return -1.0;
         }
-        let dy = p.y - terrain_height(p.xz, lod_octaves(t));
+        let oct = lod_octaves(t);
+        march_steps += 1;
+        march_octaves += ceil(oct);
+        let dy = p.y - terrain_height(p.xz, oct);
+        // The last step was relaxed: if the safe balls around its two ends
+        // do not overlap, it may have jumped over terrain; go back to the
+        // safe step from the last point.
+        if (relaxed && STEP_FACTOR * (dy_prev + abs(dy)) < step) {
+            relaxed = false;
+            t = t_prev + STEP_FACTOR * dy_prev;
+            continue;
+        }
         if (dy < 0.0) {
             // Crossed: refine between t_prev (above) and t (below).
             var a = t_prev;
@@ -103,11 +152,21 @@ fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
             return a + (b - a) * fa / (fa - fb);
         }
         if (dy < HIT_PER_METER * t) {
+            // Near enough to call a hit, but up to HIT_PER_METER * t above
+            // the surface, and a grazing ray meets the surface far beyond
+            // that (dy / tan of its angle): extrapolate the height along
+            // the ray to zero from the last two samples (at most one more
+            // step), so shading samples the ground the pixel shows.
+            if (dy_prev > dy) {
+                return t + min(dy * (t - t_prev) / (dy_prev - dy), t - t_prev);
+            }
             return t;
         }
         t_prev = t;
         dy_prev = dy;
-        t += STEP_FACTOR * dy;
+        relaxed = true;
+        step = RELAX * STEP_FACTOR * dy;
+        t += step;
     }
     // Out of steps: call it a hit if the ray ended near the ground (fog
     // covers it), so grazing rays do not show sky through hills.
@@ -244,18 +303,30 @@ fn camera_ray(frag: vec2<f32>) -> vec3<f32> {
 fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let ro = u.cam_pos;
     let rd = camera_ray(frag.xy);
-    let t = march(ro, rd);
+    var t = -1.0;
+    if (FEATURE_TERRAIN) {
+        t = march(ro, rd);
+    }
     var col: vec3<f32>;
     if (t < 0.0) {
-        col = apply_fog(sky(rd), ro, rd, FAR);
+        col = sky(rd);
+        if (FEATURE_FOG) {
+            col = apply_fog(col, ro, rd, FAR);
+        }
     } else {
         let p = ro + rd * t;
-        // The normal from the fbm's analytic gradient, with more octaves
-        // than the march used: n = normalize(-dh/dx, 1, -dh/dz).
-        let f = terrain_fbm(p.xz, min(lod_octaves(t) + SHADING_EXTRA_OCTAVES, SHADING_MAX_OCTAVES));
-        let n = normalize(vec3<f32>(-f.y, 1.0, -f.z));
-        col = albedo(p, n) * lighting(n);
-        col = apply_fog(col, ro, rd, t);
+        if (FEATURE_SHADING) {
+            // The normal from the fbm's analytic gradient, with more octaves
+            // than the march used: n = normalize(-dh/dx, 1, -dh/dz).
+            let f = terrain_fbm(p.xz, min(lod_octaves(t) + SHADING_EXTRA_OCTAVES, SHADING_MAX_OCTAVES));
+            let n = normalize(vec3<f32>(-f.y, 1.0, -f.z));
+            col = albedo(p, n) * lighting(n);
+        } else {
+            col = vec3<f32>(0.1);
+        }
+        if (FEATURE_FOG) {
+            col = apply_fog(col, ro, rd, t);
+        }
     }
     return vec4<f32>(tone_map(col), 1.0);
 }
