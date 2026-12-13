@@ -326,7 +326,7 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 Step 3 is split in two (owner, 2026-12-13; Decisions), so the forest is
 added against a measured baseline with headroom.
 
-- [ ] **3a. Benchmark and the march's budget.** `--bench`, as
+- [x] **3a. Benchmark and the march's budget.** (PR #10) `--bench`, as
   Validation, "Frame rate" describes, able to run with features toggled;
   then the march optimisations (fewer octaves while marching, with a bound
   and refinement near the hit; cheaper hashing; and the other levers of
@@ -548,7 +548,7 @@ added against a measured baseline with headroom.
     field shared by the scene shader and the CPU-reference test)
     (Changes).
 
-- **Step 3a / benchmark and the march's budget** (2026-12-13, PR #PRNUM).
+- **Step 3a / benchmark and the march's budget** (2026-12-13, PR #10).
   - **`--bench SECONDS`** (`src/bench.rs`): the camera flies from the
     start pose at 80 m/s (the top speed: 4.8 km in 60 s, inside the
     precision bound) steered by a slow weave, `0.3 cos(2π t / 24 s)`
@@ -791,16 +791,16 @@ added against a measured baseline with headroom.
   budget); the old step 3's content divided between them. Earlier text
   that says "step 3" means 3a for `--bench`, `render_scale` and the
   march's levers, 3b for the forest, shadows and sky.
-- 2026-12-13 (step 3a, PR #PRNUM): `render_scale` is `1 / scale_factor`
+- 2026-12-13 (step 3a, PR #10): `render_scale` is `1 / scale_factor`
   (one shaded pixel per logical pixel), not a constant (Design,
   "Frame"); it gives the benchmark's 1280×720 shaded in a 1280×720
   window on any display.
-- 2026-12-13 (step 3a, PR #PRNUM): the march is over-relaxed with an
+- 2026-12-13 (step 3a, PR #10): the march is over-relaxed with an
   overlap check (Keinert et al.) and calls a hit at 2/3 of a pixel,
   extrapolated to the surface (Design, "Terrain"); `FAR` stays 24 km,
   so fog still does not hide the cut-off from high poses ("Atmosphere";
   left to step 3b).
-- 2026-12-13 (step 3a, PR #PRNUM): `--bench` has options beyond
+- 2026-12-13 (step 3a, PR #10): `--bench` has options beyond
   Validation, "Frame rate": `--headless` (offscreen, simulated time),
   `--no-vsync`, `--disable` (the feature toggles, `override` constants)
   and `--csv`; it reports GPU timestamps alongside frame intervals and
