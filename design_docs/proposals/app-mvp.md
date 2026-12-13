@@ -293,7 +293,7 @@ a non-goal; rebasing the origin is later work.
 
 One PR each, run by `/implement-proposal` once this is Accepted.
 
-- [ ] **1. Skeleton.** Workspace and crate, winit window, wgpu device and
+- [x] **1. Skeleton.** (PR #TBD) Workspace and crate, winit window, wgpu device and
   surface, the three passes with a placeholder scene shader (a sky
   gradient), the egui panel with the speed slider and frame-time line,
   `--screenshot`, `tools/check_sources.py`, the crate's `AGENTS.md`, the
@@ -315,6 +315,53 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 <!-- Filled in by the last step: each goal against what was measured. -->
 
 ## Step notes
+
+- **Step 1 / skeleton** (2026-12-13, PR #TBD).
+  - **Versions** (pinned `=x.y.z`, `Cargo.lock` committed; Rust 1.100.1,
+    edition 2024): `wgpu` 30.0.2, `winit` 0.30.13, `egui`, `egui-wgpu`,
+    `egui-winit` 0.38.0, `bytemuck` 1.25.2, `pollster` 1.0.3, `log`
+    0.4.35, `env_logger` 0.11.13, `png` 0.18.1. egui decides wgpu and
+    winit: egui-wgpu 0.38 needs wgpu 30 (wgpu 31 is out) and egui-winit
+    0.38 needs winit 0.30 (0.31 is in beta). egui 0.38 draws no text
+    unless its `default_fonts` feature is on. `glam` is not used yet
+    (three vectors in `camera.rs` do not need it); step 2 may add it.
+    `png` is added for `--screenshot`, beyond Context's list of small
+    crates.
+  - **Speed slider:** 0–400 m/s, default 100 m/s (`ui.rs`). The camera
+    flies straight ahead at that speed; nothing on screen shows it until
+    the terrain of step 2.
+  - **`RENDER_SCALE`** is 1.0 for now (`scene.rs`); step 3 chooses it.
+  - **Color:** the offscreen target is `Rgba8UnormSrgb`: the scene shader
+    writes linear color, the target's sRGB encoding does the "gamma"
+    of Design, "Color" (the tone map is still the scene shader's, from
+    step 2), and the blit filters in linear space. The surface is
+    configured with the plain format plus an sRGB view: the blit writes
+    through the sRGB view, egui draws through the plain one, because
+    egui-wgpu blends in gamma space and warns on an sRGB framebuffer.
+  - **`--screenshot [PATH]`** is headless (no window, no surface): the
+    scene and blit passes at the camera's start pose into a 1280×720
+    texture, without the panel; default path
+    `build/shots/screenshot.png`. It lives in `src/screenshot.rs`, a file
+    the Layout did not list.
+  - **The frame-time line** is the mean interval between redraws over
+    the last second, measured on the CPU (Performance).
+  - **Sources:** the only technique so far is the full-screen triangle
+    (both shaders), credited to Bilodeau's GDC 2014 talk "Vertex Shader
+    Tricks" by link; the attribution is to be checked when the reference
+    list is built (roadmap item 4.1). The sky gradient is a placeholder,
+    not a published technique.
+  - **Checks:** `ci.py`'s `rust` job also runs `check_sources.py`'s own
+    unit tests (`tools/test_check_sources.py`). `cargo test` parses and
+    validates both shaders with naga and checks `SceneUniforms`' layout,
+    with no GPU.
+  - **The window** was opened on the owner's Mac from the step session
+    (`cargo run --release`, a 1280×720 window on screen, no warnings in
+    its log); the session could not capture its pixels (no screen
+    recording permission), so the panel was not seen; the owner's run is
+    the check.
+  - Logged: `sally_workflow-issues.md` issue 21 (a proposal merged at
+    Proposed); recorded the owner's acceptance of
+    [procedural-landscape-writing.md](procedural-landscape-writing.md).
 
 ## Open questions
 

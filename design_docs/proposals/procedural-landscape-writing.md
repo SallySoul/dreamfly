@@ -1,6 +1,6 @@
 # Writing up the procedural landscape: how the fly-through was built, and its sources
 
-- **Status:** Proposed (2026-12-13)
+- **Status:** Accepted (2026-12-13, owner)
 - **Kind:** Design write-up
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
@@ -50,6 +50,7 @@ session.
 | 2026-12-13 | The report's format: "Let's lockin `sigconf`." (owner). The report uses `sigconf`, the SIGGRAPH Conference Papers track (`\documentclass[sigconf]{acmart}`), replacing `acmtog` (roadmap, Decisions); whether to add `nonacm` stays open. | §1; §5; Step 4 |
 | 2026-12-13 | The report document: "Yes we will need to make the main.tex file." (owner). This proposal builds `tex/docs/report/main.tex` (roadmap item 6.1). | Goals; Step 4 |
 | 2026-12-13 | Frame time by feature: "Yes lets add that feature note to the app-mvp proposal." (owner). app-mvp.md notes that `--bench` can run with features toggled, for the frame-time figure. | §4, `…:fig:frametime`; "The code stage" |
+| 2026-12-13 | "Ah, I keep forgetting to accept proposals prior to merging. But both are merged, looks good." (owner, in chat, asked after PR #6 merged this proposal at Proposed): the proposal is accepted. Recorded in app-mvp.md step 1's PR. | Whole proposal |
 
 ## Summary
 
@@ -482,6 +483,8 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
   Revised the same day with the owner's answers to Q1–Q4, Q6 and Q7
   (Decisions), then Q5 (option (c), for now) and the report's class
   (`sigconf`).
+  Merged at Proposed (PR #6); accepted by the owner after the merge,
+  2026-12-13 (Decisions), recorded with app-mvp.md's step 1.
 
 ## Open questions
 
