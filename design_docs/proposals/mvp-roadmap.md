@@ -256,14 +256,13 @@ under Changes.
 - **Item 3.1** (2026-12-13, SallySoul/sally_workflow#6, #7, #8, then PR
   #9 here): [citing-web-sources.md](citing-web-sources.md) built in
   sally_workflow and synced at `a9952fa`; dreamfly's video footnote and
-  iq rules in `tex/STYLE-project.md`; trials G2–G5 hold on a scratch
-  copy, both styles built (`sigconf`). The proposal is Implemented; its
-  trial G1 waits on the owner's saved PDF of iq's fbm article. This
-  completes step 3, so item 4.1 can start. Found for 4.1 (that
-  proposal's Step notes): `Cargo.lock` pins wgpu 30.0.2 (`TAG=v30.0.2`),
-  wgpu's author needs the owner, iq's name has two spellings, and the
-  owner's `NOTES.md` has no date read. Logged: issues 22, 23; 6, 11–15
-  fixed, 16, 19, 20 partly fixed.
+  iq rules in `tex/STYLE-project.md`; trials G1–G5 hold on a scratch
+  copy (G1 from the owner's saved PDF), both styles built (`sigconf`).
+  The proposal is Implemented. This completes
+  step 3, so item 4.1 can start. Settled for 4.1 by the owner (that
+  proposal's Decisions): wgpu cited at `v30.0.2` as `{gfx-rs
+  contributors}`; iq as `Quilez, Iñigo` everywhere. Logged: issues 22–25;
+  6, 11, 13–15 fixed, 12, 16, 19, 20 partly fixed.
 
 ## Open questions
 

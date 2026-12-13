@@ -160,7 +160,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   no link (`tcS3WD`'s "the method of @nimitz") cannot even be resolved to
   a shader while Shadertoy refuses. The topic likely needs 12–17 of
   iq's articles (17 candidates in its index) and 3–6 shaders.
-- **Fixed** in sally_workflow `88b6f59` (#6), synced by dreamfly #9 (2026-12-13): `MANUAL=webpage` from the owner's saved PDF, Shadertoy pages from the owner's `NOTES.md` (`NOTES=`), a URL check that falls back to the Internet Archive, and an unknown-host message that says what to do by host. Trial G2 added `4ttSWf` while Shadertoy answered 403 (`citing-web-sources.md`, Step notes). Shadertoy itself stays unreadable to scripts; the owner's copy stands in, by design.
+- **Fixed** in sally_workflow `88b6f59` (#6), synced by dreamfly #9 (2026-12-13): `MANUAL=webpage` from the owner's saved PDF, Shadertoy pages from the owner's `NOTES.md` (`NOTES=`), a URL check that falls back to the Internet Archive, and an unknown-host message that says what to do by host. Trial G1 added iq's fbm article from the owner's saved PDF while iquilezles.org answered 404, and G2 added `4ttSWf` while Shadertoy answered 403 (`citing-web-sources.md`, Step notes). Shadertoy itself stays unreadable to scripts; the owner's copy stands in, by design.
 
 ### 7. sally_workflow has nowhere to put its own proposals
 
@@ -287,7 +287,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   read by the owner) for book records; `--manual incollection`; a §1
   rule for what a book's annotation is read from (publisher's
   description, table of contents, the chapter itself).
-- **Fixed** in sally_workflow `a9952fa` (#8): books and chapters with a DOI go through the corrections table (guide), `MANUAL=incollection` adds a chapter online without a DOI, and `REFERENCES.md` §1 says what stands in for a book's abstract. Not exercised here (no book cited yet). Real-Time Rendering's author count stays the owner's question for when it is cited.
+- **Partly fixed (guide)** in sally_workflow `a9952fa` (#8): `MANUAL=incollection` adds a chapter online without a DOI, `REFERENCES.md` §1 says what stands in for a book's abstract, and the guide sends a book's missing `edition` or a wrongly split name to the corrections table. Remaining: the tool itself still writes `Kenton Musgrave, F.` and an edition-less Real-Time Rendering; each needs a corrections row, with the owner's agreement, when the book is cited. Not exercised here (no book cited yet). Real-Time Rendering's author count stays the owner's question.
 
 ### 13. Eurographics (DataCite) DOIs arrive as `@misc` and lose their venue
 
@@ -328,7 +328,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** a `TAG=` (or `VERSION=`) option that pins a release
   tag; or read the version from crates.io only to find the repository's
   tag, and cite the repository.
-- **Fixed** in sally_workflow `da8a549` (#7): `TAG=` pins a release tag, authors come from `Cargo.toml` (`CARGO_TOML=`) before the forge's owner. Trial G4 pinned `v31.0.1` to `c1581b3…` (#9). Remaining by design: when `Cargo.toml` gives no authors (wgpu at `v31.0.1`) the owner gives `AUTHOR=`; and `check` does not compare pins with `Cargo.lock` (Q9b, later work). Note dreamfly's `Cargo.lock` pins wgpu 30.0.2, so the tag it cites is `v30.0.2`.
+- **Fixed** in sally_workflow `da8a549` (#7): `TAG=` pins a release tag, authors come from `Cargo.toml` (`CARGO_TOML=`) before the forge's owner. Trial G4 pinned `v30.0.2`, the version dreamfly's `Cargo.lock` names, to `2b38d99…` (#9). Remaining by design: when `Cargo.toml` gives no authors or a doubtful one the owner gives `AUTHOR=` (for wgpu, `{gfx-rs contributors}`); and `check` does not compare pins with `Cargo.lock` (Q9b, later work).
 
 ### 15. Pointing `bib-add` at a scratch bibliography is not documented
 
@@ -488,11 +488,43 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   the owner to record the day they read the page in the notes file, and
   dreamfly's `prompts/example_2/NOTES.md` has none. The trial used the
   day the file was committed as a stand-in.
-- **Meanwhile:** the trial's date is named as a stand-in; at item 4.1 the
-  owner gives the date (or adds it to the notes).
+- **Meanwhile:** the owner confirmed the date for Rainforest
+  (2026-12-12); for later shaders the owner gives it when asked.
 - **Possible fix:** say in `tex/AGENTS.md` that an owner's notes file for
   `NOTES=` records the date read (a "Read on:" line), and have `bib-add`
   print where `ACCESSED=` came from.
+
+### 24. A sync PR may hold only sync output, but a proposal's sync step needs more
+
+- **Where:** sally_workflow's convention that a project's sync PR holds
+  only `sync.py` output; the "sync and trial here" step of a proposal
+  made in a project (`proposals/citing-web-sources.md`, step 4).
+- **What:** met at the sync of item 3.1 (2026-12-13, #9). The accepted
+  step asks for the sync, the project's own companion rules
+  (`tex/STYLE-project.md`), the trials and the doc updates in one PR,
+  which the convention forbids. Nothing says which wins, or that a
+  proposal's step should name two PRs.
+- **Meanwhile:** one PR, with the sync output alone in its first commit
+  and everything else in later commits; said in the proposal's Step
+  notes and the PR.
+- **Possible fix:** let a sync PR carry the project's own follow-up
+  changes in later commits, or have proposals that change managed files
+  plan the sync PR and the trial PR as two steps.
+
+### 25. DataCite `keywords` arrive split wrongly
+
+- **Where:** `tools/bibtool/` (DOI source; DataCite records).
+- **What:** met at trial G5 (2026-12-13, #9). Keinert et al.'s record
+  is written with `keywords = {I.3.5 [Computer Graphics], Curve,
+  surface, solid, and object representations, …, Three, Dimensional
+  Graphics and Realism, …}`: the ACM classes' own commas and the
+  hyphen of "Three-Dimensional" become separators, so the list cannot be
+  read back into its terms. Neither style prints `keywords`, so the
+  reference list is not affected.
+- **Meanwhile:** left as fetched (`bibtool` keeps `keywords`, as the
+  proposal designed); nothing cited yet.
+- **Possible fix:** drop `keywords` from DataCite records (as `abstract`
+  is dropped from PMLR's), or keep them only when they parse cleanly.
 
 ## Expected, not yet met
 
@@ -504,6 +536,7 @@ are issues 11 and 12.
 
 Marked in place above, each with its sally_workflow commit:
 
-- Fixed: 6, 11, 12, 13, 14, 15 (sally_workflow `88b6f59`, `da8a549`,
+- Fixed: 6, 11, 13, 14, 15 (sally_workflow `88b6f59`, `da8a549`,
   `a9952fa`; synced by dreamfly #9, 2026-12-13).
-- Partly fixed: 16, 19, 20 (what remains is said in each).
+- Partly fixed: 12 (guide only), 16, 19, 20 (what remains is said in
+  each).

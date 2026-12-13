@@ -12,9 +12,10 @@ decides. The rules for citing that follow are the owner's (2026-12-13,
 ### Videos: a footnote, never an entry
 
 A video is not a primary source and is never a bibliography entry
-(`tex/REFERENCES.md` §1). In dreamfly a relevant video is noted in a
-footnote written by hand, outside `bibtool` (owner, Q10: "A footnote
-bypassing bibtool is fine, at least for this project."):
+(`tex/REFERENCES.md` §1). In dreamfly a relevant video may be noted in
+a footnote written by hand, outside `bibtool` (owner, Q10: "A footnote
+bypassing bibtool is fine, at least for this project."). When one is,
+it takes this form:
 
 ```latex
 \footnote{Video: \emph{I painted a Landscape with Mathematics}, Inigo
@@ -40,19 +41,19 @@ bypassing bibtool is fine, at least for this project."):
 
 A Shadertoy shader is cited as a web page whose author is the Shadertoy
 user name, braced (`AUTHOR='{lerrain}'`, key `lerrain<year><word>`). The
-one exception is iq, whose shaders are cited under his real name,
-`AUTHOR='Quilez, Inigo'` (the form `<meta name="author">` gives on
-iquilezles.org), so that his shaders, articles and talks share one author
-(owner, Q6: "Shader author, prefer shadertoy author in most examples.
-Really only iq I think we should tie to his real name."). Any other user
-is tied to a real name only if the owner says so; record it here when
-they do.
+one exception is iq, whose shaders are cited under his real name (owner,
+Q6: "Shader author, prefer shadertoy author in most examples. Really only
+iq I think we should tie to his real name."). Any other user is tied to a
+real name only if the owner says so; record it here when they do.
 
-Not decided: his talks' slides print "Iñigo" (the NVSCENE 2008 title
-slide), and a talk's author is written as its slides show it, so the
-bibliography would hold both spellings. Whether every iq entry takes one
-spelling is the owner's to decide (asked at item 3.1's sync,
-`citing-web-sources.md`, Step notes).
+### iq's name: one spelling, his own
+
+Every entry by iq (shaders, articles, talks) is written
+`AUTHOR='Quilez, Iñigo'`, his own spelling, as his slides print it, even
+where a page prints "Inigo" (iquilezles.org's headings and
+`<meta name="author">`), so that all his work sorts and prints as one
+author (owner, 2026-12-13: "Let's use his own spelling."). The key is
+unchanged (`quilez<year><word>`).
 
 ## Kept for the templates
 
