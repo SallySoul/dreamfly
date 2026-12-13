@@ -5,6 +5,7 @@
 //! `design_docs/architecture.md`.
 
 mod app;
+mod bench;
 mod camera;
 mod gpu;
 mod scene;
@@ -21,8 +22,26 @@ const DEFAULT_SCREENSHOT: &str = "build/shots/screenshot.png";
 
 const USAGE: &str = "\
 usage: dreamfly [--screenshot [PATH] [--pose X,Z,HEADING]]
+       dreamfly --bench SECONDS [--headless] [--no-vsync] [--disable LIST] [--csv PATH]
 
   (no arguments)        open the window and fly
+  --bench SECONDS       fly a scripted path for SECONDS (after a 1 s
+                        warm-up) with the scene shaded at 1280x720 in a
+                        1280x720 window, print frame-interval and GPU-time
+                        percentiles, PASS when 99% of intervals take at
+                        most 33.3 ms of refreshes (two at 60 Hz), and
+                        write every frame to a CSV
+                        (default build/bench/frametimes.csv)
+    --headless          render offscreen instead, no window or display:
+                        it then prints a cost per frame (encode, submit,
+                        wait; no pass or fail), and
+                        the flight runs in simulated time (1/30 s a
+                        frame), so every run renders the same frames
+    --no-vsync          present without vsync (windowed)
+    --disable LIST      compile features out of the scene shader, to
+                        measure their cost: comma-separated, from
+                        terrain, shading, fog
+    --csv PATH          where to write the CSV
   --screenshot [PATH]   render a pose offscreen at 1280x720, without the
                         panel, and write it as a PNG
                         (default build/shots/screenshot.png)
@@ -39,7 +58,36 @@ type Pose = (f32, f32, f32);
 enum Command {
     Run,
     Screenshot(PathBuf, Pose),
+    Bench(bench::Options),
     Help,
+}
+
+/// `--bench SECONDS` and its options.
+fn parse_bench(seconds: &str, rest: &[String]) -> Result<bench::Options, String> {
+    let seconds: f32 = seconds
+        .parse()
+        .ok()
+        .filter(|s: &f32| s.is_finite() && *s > 0.0)
+        .ok_or_else(|| format!("--bench takes a positive number of seconds, got {seconds}"))?;
+    let mut options = bench::Options::new(seconds);
+    let mut rest = rest.iter();
+    while let Some(flag) = rest.next() {
+        match flag.as_str() {
+            "--headless" => options.headless = true,
+            "--no-vsync" => options.vsync = false,
+            "--disable" => {
+                let list = rest.next().ok_or("--disable takes a list of features")?;
+                for name in list.split(',').map(str::trim) {
+                    options.features.disable(name)?;
+                }
+            }
+            "--csv" => {
+                options.csv = rest.next().ok_or("--csv takes a path")?.into();
+            }
+            _ => return Err(format!("unrecognized --bench option: {flag}")),
+        }
+    }
+    Ok(options)
 }
 
 fn parse_pose(text: &str) -> Result<Pose, String> {
@@ -59,6 +107,9 @@ fn parse_args(args: &[String]) -> Result<Command, String> {
     match args {
         [] => Ok(Command::Run),
         [flag] if flag == "-h" || flag == "--help" => Ok(Command::Help),
+        [flag, seconds, rest @ ..] if flag == "--bench" => {
+            parse_bench(seconds, rest).map(Command::Bench)
+        }
         [flag, rest @ ..] if flag == "--screenshot" => {
             let (path, rest) = match rest {
                 [path, rest @ ..] if !path.starts_with('-') => (PathBuf::from(path), rest),
@@ -84,7 +135,9 @@ fn main() -> ExitCode {
             println!("{USAGE}");
             Ok(())
         }
-        Ok(Command::Run) => app::run(),
+        Ok(Command::Run) => app::run(None),
+        Ok(Command::Bench(options)) if options.headless => bench::run_headless(options),
+        Ok(Command::Bench(options)) => app::run(Some(options)),
         Ok(Command::Screenshot(path, (x, z, heading))) => {
             let camera = camera::Camera::at(x, z, heading.to_radians());
             screenshot::capture(&path, &camera).map(|()| {
@@ -139,6 +192,32 @@ mod tests {
             ))
         );
         assert!(parse_args(&args(&["--bench"])).is_err());
+        assert!(parse_args(&args(&["--bench", "0"])).is_err());
+        assert!(parse_args(&args(&["--bench", "60", "--disable", "trees"])).is_err());
+        assert!(parse_args(&args(&["--bench", "60", "--fast"])).is_err());
+        assert_eq!(
+            parse_args(&args(&["--bench", "60"])),
+            Ok(Command::Bench(bench::Options::new(60.0)))
+        );
+        let mut expected = bench::Options::new(5.0);
+        expected.headless = true;
+        expected.vsync = false;
+        expected.features.disable("fog").unwrap();
+        expected.features.disable("shading").unwrap();
+        expected.csv = "a.csv".into();
+        assert_eq!(
+            parse_args(&args(&[
+                "--bench",
+                "5",
+                "--headless",
+                "--no-vsync",
+                "--disable",
+                "fog,shading",
+                "--csv",
+                "a.csv"
+            ])),
+            Ok(Command::Bench(expected))
+        );
         assert!(parse_args(&args(&["--screenshot", "--help"])).is_err());
         assert!(parse_args(&args(&["--screenshot", "a.png", "--pose", "1,2"])).is_err());
         assert!(parse_args(&args(&["--screenshot", "a.png", "--pose", "1,x,2"])).is_err());

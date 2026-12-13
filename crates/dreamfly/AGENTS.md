@@ -12,8 +12,11 @@ and WGSL (proposal first: `workflow/AGENTS.md`, rule 2).
 From app-mvp.md, Design, "Invariants". If a change needs to break one,
 stop and ask.
 
-- **No mesh geometry:** the scene is drawn by fragment shaders over
-  full-screen triangles.
+- **Shadertoy-style rendering:** the scene is drawn by fragment shaders
+  that ray-march implicit surfaces over full-screen triangles. A coarse
+  CPU-generated mesh is allowed (owner, 2026-12-13), e.g. to bound or
+  start the march; it does not replace the implicit surfaces as what is
+  drawn.
 - **No copied shader code:** no code is copied from the reference shaders
   (`prompts/example_*`) or from any shader whose license we do not hold;
   techniques come from their articles and papers, in our own code.
@@ -28,6 +31,11 @@ stop and ask.
   order of operations.
 - **The camera never goes below the terrain**
   (`ten_minutes_at_top_speed_stay_above_the_terrain`).
+- **The march does not tunnel more:** at the three screenshot poses it
+  passes through terrain on fewer than 0.03% of rays
+  (`the_march_matches_a_fine_reference_march`; step 2's march: 0.019% at
+  worst; the bound was set after seeing step 3a's results). Its step factor rests on the terrain's slope
+  (`slopes_are_as_documented`).
 - **Output:** benchmark CSVs and screenshots go to the repo-root
   `build/`; Cargo's output stays in `target/`.
 
@@ -40,6 +48,17 @@ stop and ask.
 - Dependencies are pinned exactly (`=x.y.z`) and `Cargo.lock` is
   committed. egui decides the wgpu and winit versions (egui-wgpu and
   egui-winit depend on them); upgrade the three together.
+- **Measuring performance:** `--bench SECONDS --headless` renders the
+  same frames every run (simulated time), so two builds can be compared;
+  the machine's load moves a run by several percent, so alternate short
+  runs of the two builds and compare the scene pass's GPU time, run by
+  run (app-mvp.md, Step notes, step 3a). The march test's octave
+  evaluations per ray are a noise-free proxy, but not the whole cost
+  (branches and divergence count too). Record each optimisation's before
+  and after in the Step notes.
+- Feature toggles for `--bench --disable` are `override` constants in
+  scene.wgsl (`FEATURE_*`), listed in `scene::Features`; add one per
+  feature step 3b adds (trees, shadows, sky).
 - The steering sign: the mouse left of center (`steer < 0`) turns left,
   which is increasing heading (`mouse_left_of_center_turns_left`).
 - Checks: `python3 tools/workflow/ci.py` runs the `rust` job (fmt, clippy
@@ -55,4 +74,7 @@ stop and ask.
 cargo run --release                                        # the window
 cargo run --release -- --screenshot build/shots/<name>.png # a still, no window
 cargo run --release -- --screenshot build/shots/<name>.png --pose X,Z,HEADING
+cargo run --release -- --bench 60                          # the frame-rate check, in a window (PASS/FAIL)
+cargo run --release -- --bench 60 --headless               # offscreen cost, the same frames every run
+cargo run --release -- --bench 60 --disable shading,fog    # a feature's cost
 ```

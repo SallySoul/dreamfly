@@ -14,12 +14,21 @@ pub struct Gpu {
 }
 
 impl Gpu {
+    /// Whether the device records GPU timestamps at pass boundaries.
+    pub fn has_timestamps(&self) -> bool {
+        self.device
+            .features()
+            .contains(wgpu::Features::TIMESTAMP_QUERY)
+    }
+
     pub fn instance() -> wgpu::Instance {
         wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env())
     }
 
     /// Picks a high-performance adapter (one that can present to `surface`
-    /// when given) and opens a device with the default limits.
+    /// when given) and opens a device with the default limits, and with
+    /// `TIMESTAMP_QUERY` (GPU time per pass, for `--bench`) when the adapter
+    /// has it.
     pub async fn new(
         instance: wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
@@ -37,6 +46,7 @@ impl Gpu {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("dreamfly device"),
+                required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
                 ..Default::default()
             })
             .await
@@ -72,10 +82,13 @@ impl WindowSurface {
             .map_err(|e| format!("could not create the window surface: {e}"))
     }
 
+    /// `vsync` false asks for no vsync (`AutoNoVsync`), for `--bench
+    /// --no-vsync`; the app itself always uses `Fifo`.
     pub fn configure(
         gpu: &Gpu,
         surface: wgpu::Surface<'static>,
         size: (u32, u32),
+        vsync: bool,
     ) -> Result<Self, String> {
         let caps = surface.get_capabilities(&gpu.adapter);
         let format = caps
@@ -91,7 +104,11 @@ impl WindowSurface {
             .ok_or("the surface is not supported by this adapter")?;
         config.format = format;
         config.view_formats = vec![format.add_srgb_suffix()];
-        config.present_mode = wgpu::PresentMode::Fifo;
+        config.present_mode = if vsync {
+            wgpu::PresentMode::Fifo
+        } else {
+            wgpu::PresentMode::AutoNoVsync
+        };
         surface.configure(&gpu.device, &config);
         Ok(Self { surface, config })
     }

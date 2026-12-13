@@ -6,10 +6,98 @@
 use crate::camera::Camera;
 use bytemuck::{Pod, Zeroable};
 
-/// The offscreen target's size as a fraction of the output's, per axis.
-/// A constant in the MVP; step 3 chooses it to meet the frame budget
-/// (app-mvp.md, Performance). 1.0 until then.
-pub const RENDER_SCALE: f32 = 1.0;
+/// The offscreen target's size as a fraction of the output's, per axis,
+/// for a window: one shaded pixel per logical pixel, so `1 / scale_factor`
+/// (0.5 on a Retina display, where a 1280×720 logical window is 2560×1440
+/// physical). The benchmark's 1280×720 is the shaded resolution (owner,
+/// 2026-12-13; app-mvp.md, Decisions), which this gives in a 1280×720
+/// window on any display. Not a lever for the frame budget: going below
+/// it needs an owner decision (Step notes, step 3a).
+pub fn render_scale(scale_factor: f64) -> f32 {
+    if scale_factor > 0.0 {
+        (1.0 / scale_factor) as f32
+    } else {
+        1.0
+    }
+}
+
+/// Scene features that `--bench --disable` can turn off, so the frame time
+/// of each can be measured (app-mvp.md, Decisions, 2026-12-13; Validation,
+/// "Frame rate"). They are pipeline-overridable constants in scene.wgsl
+/// (`FEATURE_*`): a disabled feature is compiled out of the pipeline, not
+/// skipped by a branch, so what is measured is the shader without it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Features {
+    /// The terrain march; off, every ray sees the sky.
+    pub terrain: bool,
+    /// Normals, materials and lighting of the terrain; off, a flat grey.
+    pub shading: bool,
+    /// Height fog (and the fade to the background at `FAR`).
+    pub fog: bool,
+}
+
+impl Default for Features {
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
+impl Features {
+    pub const ALL: Self = Self {
+        terrain: true,
+        shading: true,
+        fog: true,
+    };
+
+    /// The names `--disable` takes, in order.
+    pub const NAMES: [&'static str; 3] = ["terrain", "shading", "fog"];
+
+    /// Turns off the named feature; `Err` for an unknown name.
+    pub fn disable(&mut self, name: &str) -> Result<(), String> {
+        match name {
+            "terrain" => self.terrain = false,
+            "shading" => self.shading = false,
+            "fog" => self.fog = false,
+            _ => {
+                return Err(format!(
+                    "unknown feature {name:?} (features: {})",
+                    Self::NAMES.join(", ")
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The disabled features' names, comma-separated, or "none".
+    pub fn disabled_list(&self) -> String {
+        let off: Vec<&str> = [self.terrain, self.shading, self.fog]
+            .iter()
+            .zip(Self::NAMES)
+            .filter(|(on, _)| !**on)
+            .map(|(_, name)| name)
+            .collect();
+        if off.is_empty() {
+            "none".into()
+        } else {
+            off.join(",")
+        }
+    }
+
+    /// The pipeline-overridable constants of scene.wgsl.
+    fn constants(&self) -> [(&'static str, f64); 3] {
+        let b = |on: bool| if on { 1.0 } else { 0.0 };
+        [
+            ("FEATURE_TERRAIN", b(self.terrain)),
+            ("FEATURE_SHADING", b(self.shading)),
+            ("FEATURE_FOG", b(self.fog)),
+        ]
+    }
+}
+
+/// GPU timestamps of a frame's passes, where the adapter supports
+/// `TIMESTAMP_QUERY`: the scene pass writes queries 0 (start) and 1 (end),
+/// the blit pass 2 and 3 (`bench.rs` says which spans it reports).
+pub const TIMESTAMP_QUERIES: u32 = 4;
 
 /// The offscreen color format. The scene shader writes linear color and
 /// the hardware encodes it as sRGB; the blit samples it back as linear,
@@ -70,8 +158,8 @@ impl SceneUniforms {
 }
 
 /// The offscreen target's size for an output of `size` pixels.
-pub fn offscreen_size(size: (u32, u32)) -> (u32, u32) {
-    let scale = |n: u32| ((n as f32 * RENDER_SCALE).round() as u32).max(1);
+pub fn offscreen_size(size: (u32, u32), render_scale: f32) -> (u32, u32) {
+    let scale = |n: u32| ((n as f32 * render_scale).round() as u32).max(1);
     (scale(size.0), scale(size.1))
 }
 
@@ -87,14 +175,20 @@ pub struct ScenePasses {
     sampler: wgpu::Sampler,
     offscreen: wgpu::TextureView,
     offscreen_size: (u32, u32),
+    render_scale: f32,
     blit_bind_group: wgpu::BindGroup,
 }
 
 impl ScenePasses {
+    /// `render_scale` is the offscreen target's size over the output's
+    /// (`render_scale()` for a window, 1.0 for a screenshot); `features`
+    /// are compiled into the scene pipeline.
     pub fn new(
         device: &wgpu::Device,
         output_format: wgpu::TextureFormat,
         output_size: (u32, u32),
+        render_scale: f32,
+        features: Features,
     ) -> Self {
         let scene_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("scene.wgsl"),
@@ -135,6 +229,7 @@ impl ScenePasses {
             &scene_shader,
             &scene_layout,
             OFFSCREEN_FORMAT,
+            &features.constants(),
         );
 
         let blit_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -158,8 +253,14 @@ impl ScenePasses {
                 },
             ],
         });
-        let blit_pipeline =
-            fullscreen_pipeline(device, "blit", &blit_shader, &blit_layout, output_format);
+        let blit_pipeline = fullscreen_pipeline(
+            device,
+            "blit",
+            &blit_shader,
+            &blit_layout,
+            output_format,
+            &[],
+        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("blit sampler (bilinear)"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -169,7 +270,7 @@ impl ScenePasses {
             ..Default::default()
         });
 
-        let size = offscreen_size(output_size);
+        let size = offscreen_size(output_size, render_scale);
         let offscreen = create_offscreen(device, size);
         let blit_bind_group = blit_bind_group(device, &blit_layout, &offscreen, &sampler);
         Self {
@@ -181,6 +282,7 @@ impl ScenePasses {
             sampler,
             offscreen,
             offscreen_size: size,
+            render_scale,
             blit_bind_group,
         }
     }
@@ -190,9 +292,11 @@ impl ScenePasses {
         self.offscreen_size
     }
 
-    /// Re-creates the offscreen target when the output's size changes.
-    pub fn resize(&mut self, device: &wgpu::Device, output_size: (u32, u32)) {
-        let size = offscreen_size(output_size);
+    /// Re-creates the offscreen target when the output's size or the
+    /// render scale (the window moved to another display) changes.
+    pub fn resize(&mut self, device: &wgpu::Device, output_size: (u32, u32), render_scale: f32) {
+        self.render_scale = render_scale;
+        let size = offscreen_size(output_size, render_scale);
         if size == self.offscreen_size {
             return;
         }
@@ -206,9 +310,16 @@ impl ScenePasses {
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(uniforms));
     }
 
-    /// Records the scene pass and the blit pass onto `output`.
-    pub fn encode(&self, encoder: &mut wgpu::CommandEncoder, output: &wgpu::TextureView) {
-        for (label, target, pipeline, bind_group) in [
+    /// Records the scene pass and the blit pass onto `output`, with their
+    /// start and end timestamps in `timestamps` when given
+    /// (`TIMESTAMP_QUERIES`).
+    pub fn encode(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        output: &wgpu::TextureView,
+        timestamps: Option<&wgpu::QuerySet>,
+    ) {
+        for (index, (label, target, pipeline, bind_group)) in [
             (
                 "scene pass",
                 &self.offscreen,
@@ -221,7 +332,15 @@ impl ScenePasses {
                 &self.blit_pipeline,
                 &self.blit_bind_group,
             ),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let timestamp_writes = timestamps.map(|query_set| wgpu::RenderPassTimestampWrites {
+                query_set,
+                beginning_of_pass_write_index: Some(2 * index as u32),
+                end_of_pass_write_index: Some(2 * index as u32 + 1),
+            });
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some(label),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -234,6 +353,7 @@ impl ScenePasses {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
+                timestamp_writes,
                 ..Default::default()
             });
             pass.set_pipeline(pipeline);
@@ -245,13 +365,15 @@ impl ScenePasses {
 
 /// A pipeline that draws one full-screen triangle (no vertex buffers; the
 /// vertex shader makes the corners from the vertex index) with one color
-/// target and no blending.
+/// target and no blending; `constants` are the fragment shader's
+/// pipeline-overridable constants.
 fn fullscreen_pipeline(
     device: &wgpu::Device,
     name: &str,
     shader: &wgpu::ShaderModule,
     layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
+    constants: &[(&str, f64)],
 ) -> wgpu::RenderPipeline {
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(name),
@@ -273,7 +395,10 @@ fn fullscreen_pipeline(
         fragment: Some(wgpu::FragmentState {
             module: shader,
             entry_point: Some("fs_main"),
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants,
+                ..Default::default()
+            },
             targets: &[Some(wgpu::ColorTargetState {
                 format,
                 blend: None,
@@ -340,14 +465,34 @@ mod tests {
 
     #[test]
     fn offscreen_size_is_never_zero() {
-        assert_eq!(offscreen_size((0, 0)), (1, 1));
-        assert_eq!(
-            offscreen_size((1280, 720)),
-            (
-                (1280.0 * RENDER_SCALE).round() as u32,
-                (720.0 * RENDER_SCALE).round() as u32
-            )
-        );
+        assert_eq!(offscreen_size((0, 0), 1.0), (1, 1));
+        assert_eq!(offscreen_size((1280, 720), 1.0), (1280, 720));
+    }
+
+    #[test]
+    fn a_retina_window_shades_its_logical_pixels() {
+        // The benchmark's window: 1280×720 logical, 2560×1440 physical on
+        // the owner's Retina display; 1280×720 shaded either way.
+        assert_eq!(render_scale(2.0), 0.5);
+        assert_eq!(offscreen_size((2560, 1440), render_scale(2.0)), (1280, 720));
+        assert_eq!(offscreen_size((1280, 720), render_scale(1.0)), (1280, 720));
+    }
+
+    #[test]
+    fn features_are_named() {
+        let mut f = Features::ALL;
+        assert_eq!(f.disabled_list(), "none");
+        f.disable("fog").unwrap();
+        f.disable("terrain").unwrap();
+        assert_eq!(f.disabled_list(), "terrain,fog");
+        assert!(f.disable("trees").is_err());
+        // Every name is an override in the shader.
+        for (name, _) in Features::ALL.constants() {
+            assert!(
+                SCENE_WGSL.contains(&format!("override {name}: bool")),
+                "{name}"
+            );
+        }
     }
 
     #[test]
@@ -363,6 +508,196 @@ mod tests {
             wgpu::naga::valid::Validator::new(Default::default(), Default::default())
                 .validate(&module)
                 .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        }
+    }
+
+    /// The march test's compute shader: the scene shader, plus an entry
+    /// point that marches every `STRIDE`-th pixel's ray with `march` and
+    /// with a reference march whose steps are `0.05 ×` the height above
+    /// the terrain (safe for slopes up to 20; the terrain's steepest is
+    /// about 6), on the same geometry (`terrain_height` at `lod_octaves`).
+    /// Per ray: `(march t, march steps, march octaves, reference t)`.
+    fn march_test_shader() -> String {
+        format!(
+            "{SCENE_WGSL}\n{}",
+            r#"
+@group(0) @binding(1) var<storage, read_write> out: array<vec4<f32>>;
+const STRIDE: u32 = 4u;
+
+fn reference_march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
+    var t = NEAR;
+    if (ro.y > TERRAIN_TOP) {
+        if (rd.y >= 0.0) {
+            return -1.0;
+        }
+        t = max(t, (ro.y - TERRAIN_TOP) / -rd.y);
+    }
+    for (var i = 0; i < 60000; i++) {
+        if (t > FAR) {
+            return -1.0;
+        }
+        let p = ro + rd * t;
+        if (p.y > TERRAIN_TOP && rd.y >= 0.0) {
+            return -1.0;
+        }
+        let dy = p.y - terrain_height(p.xz, lod_octaves(t));
+        if (dy < HIT_PER_METER * t) {
+            return t;
+        }
+        t += max(0.05 * dy, 0.01);
+    }
+    return -2.0;
+}
+
+@compute @workgroup_size(8, 8)
+fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
+    let cols = u32(u.resolution.x) / STRIDE;
+    let rows = u32(u.resolution.y) / STRIDE;
+    if (id.x >= cols || id.y >= rows) {
+        return;
+    }
+    let frag = vec2<f32>(id.xy * STRIDE) + vec2<f32>(0.5);
+    let ro = u.cam_pos;
+    let rd = camera_ray(frag);
+    let t = march(ro, rd);
+    let steps = f32(march_steps);
+    let octaves = march_octaves;
+    out[id.y * cols + id.x] = vec4<f32>(t, steps, octaves, reference_march(ro, rd));
+}
+"#
+        )
+    }
+
+    /// Runs `march_test_shader` for `camera` at 1280×720: one `[march t,
+    /// steps, octaves, reference t]` per ray, every fourth pixel each way.
+    fn march_rays(gpu: &crate::gpu::Gpu, camera: &Camera) -> Vec<[f32; 4]> {
+        use wgpu::util::DeviceExt;
+        let device = &gpu.device;
+        let (w, h) = (1280u32, 720u32);
+        let (cols, rows) = (w / 4, h / 4);
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("march test"),
+            source: wgpu::ShaderSource::Wgsl(march_test_shader().into()),
+        });
+        let uniforms = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("march test uniforms"),
+            contents: bytemuck::bytes_of(&SceneUniforms::new(camera, (w, h), 0.0)),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let size = u64::from(cols * rows) * 16;
+        let output = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("march test output"),
+            size,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("march test readback"),
+            size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("march test"),
+            layout: None,
+            module: &module,
+            entry_point: Some("march_main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("march test"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniforms.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: output.as_entire_binding(),
+                },
+            ],
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &bind_group, &[]);
+            pass.dispatch_workgroups(cols.div_ceil(8), rows.div_ceil(8), 1);
+        }
+        encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, size);
+        gpu.queue.submit([encoder.finish()]);
+        let slice = readback.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |r| r.expect("map the readback"));
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("wait for the GPU");
+        let mapped = slice.get_mapped_range().expect("read the readback");
+        bytemuck::cast_slice(&mapped).to_vec()
+    }
+
+    /// The march against the reference march at the owner's three poses
+    /// (app-mvp.md, Step notes, step 2): how often it **tunnels** (the
+    /// reference hits the terrain and the march misses it or stops more
+    /// than 1% + 1 m beyond; the thin-ridge pinholes of step 2's notes),
+    /// how often it stops **short** (more than 1% + 1 m before the
+    /// reference: out of steps, or a hit too early), and its cost in steps
+    /// and octave evaluations per ray. Prints the numbers app-mvp.md's
+    /// Step notes quote, and pins the tunnelling (step 3a: the
+    /// optimisations must not make it noticeably worse).
+    #[test]
+    fn the_march_matches_a_fine_reference_march() {
+        let gpu = pollster::block_on(crate::gpu::Gpu::new(crate::gpu::Gpu::instance(), None))
+            .expect("this test needs a GPU (the owner's Mac has one)");
+        let poses = [
+            ("start", 0.0, 0.0),
+            ("ridge", 0.0, 5000.0),
+            ("peaks", -5000.0, 11000.0),
+        ];
+        for (name, x, z) in poses {
+            let rays = march_rays(&gpu, &Camera::at(x, z, 0.0));
+            let n = rays.len() as f64;
+            let tol = |r: f32| 1.0 + 0.01 * r;
+            let (mut tunnel, mut short, mut undecided) = (0usize, 0usize, 0usize);
+            let mut steps: Vec<f64> = Vec::new();
+            let mut octaves = 0.0f64;
+            for &[t, s, o, r] in &rays {
+                steps.push(f64::from(s));
+                octaves += f64::from(o);
+                if r == -2.0 {
+                    undecided += 1;
+                } else if r > 0.0 && (t < 0.0 || t > r + tol(r)) {
+                    tunnel += 1;
+                } else if t > 0.0 && (r < 0.0 || t < r - tol(r)) {
+                    short += 1;
+                }
+            }
+            let pct = |k: usize| 100.0 * k as f64 / n;
+            println!(
+                "march at {name}: {} rays; steps mean {:.1}, p50 {}, p99 {}, max {}; \
+                 octaves per ray mean {:.0}; tunnelled {} ({:.3}%), short {} ({:.3}%), \
+                 reference undecided {}",
+                rays.len(),
+                steps.iter().sum::<f64>() / n,
+                crate::bench::percentile(&steps, 0.5),
+                crate::bench::percentile(&steps, 0.99),
+                crate::bench::percentile(&steps, 1.0),
+                octaves / n,
+                tunnel,
+                pct(tunnel),
+                short,
+                pct(short),
+                undecided,
+            );
+            // Step 2's march tunnelled 3, 11 and 5 of these 57,600 rays
+            // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10. More than
+            // 0.03% would be noticeably worse.
+            assert!(
+                pct(tunnel) < 0.03,
+                "{name}: {:.3}% of rays tunnelled",
+                pct(tunnel)
+            );
         }
     }
 }

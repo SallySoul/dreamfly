@@ -4,7 +4,7 @@
 
 use crate::camera::Camera;
 use crate::gpu::Gpu;
-use crate::scene::{ScenePasses, SceneUniforms};
+use crate::scene::{Features, ScenePasses, SceneUniforms};
 use std::path::Path;
 
 /// The screenshot size, the same as the benchmark's window (app-mvp.md,
@@ -43,7 +43,7 @@ fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let passes = ScenePasses::new(&gpu.device, FORMAT, SIZE);
+    let passes = ScenePasses::new(&gpu.device, FORMAT, SIZE, 1.0, Features::ALL);
     passes.write_uniforms(
         &gpu.queue,
         &SceneUniforms::new(camera, passes.render_size(), time),
@@ -65,7 +65,7 @@ fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
         .create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("screenshot"),
         });
-    passes.encode(&mut encoder, &view);
+    passes.encode(&mut encoder, &view, None);
     encoder.copy_texture_to_buffer(
         wgpu::TexelCopyTextureInfo {
             texture: &target,
