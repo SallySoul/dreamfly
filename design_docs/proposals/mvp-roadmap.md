@@ -138,7 +138,7 @@ octave, the tree layer, frame time by feature.
 | # | Item | Kind, file | Settles or builds | Needs | Serves |
 |---|---|---|---|---|---|
 | 4.1 | References | `tex/shards/procedural-landscape/references.tex` (stage 1, `/tex-topic … refs`) | The annotated reference list: papers, software and the web sources 3.1 made citable | 3.1, 3.3 | 4.2, 5.1 |
-| 4.2 | The application, scene and budget | [app-mvp.md](app-mvp.md) steps 2–3 | Terrain, flight, forest, lighting; the 30 fps benchmark | 3.2 | 5.1 |
+| 4.2 | The application, scene and budget | [app-mvp.md](app-mvp.md) steps 2, 3a, 3b | Terrain, flight, forest, lighting; the 30 fps benchmark | 3.2 | 5.1 |
 
 Code written before 4.1 names its sources by link alone; once 4.1 adds
 their keys, the next code change names them by key too
@@ -175,7 +175,7 @@ their keys, the next code change names them by key too
 
 Each step ends in at least one PR, and may end in more: one per item,
 or one per step where an item has its own proposal (4.2 is
-[app-mvp.md](app-mvp.md) steps 2 and 3, two PRs; 3.1 is a PR in
+[app-mvp.md](app-mvp.md) steps 2, 3a and 3b, three PRs; 3.1 is a PR in
 sally_workflow and a sync PR here). Each PR ends at the owner's gate.
 Items of one step may run in parallel, each in its own session and
 worktree (Decisions, 2026-12-13).
@@ -191,7 +191,7 @@ worktree (Decisions, 2026-12-13).
   proposal accepted. *Check:* `ci.py`; `sync.py --check`. *Owner reads:*
   each item's own gate.
 - [ ] **4. References in, application working** (4.1, 4.2). *Done:* the
-  reference list approved; app-mvp.md's steps 2–3 merged and its
+  reference list approved; app-mvp.md's steps 2, 3a and 3b merged and its
   frame-rate goal met. *Owner reads:* the reference list PDF; screenshots
   and the benchmark.
 - [ ] **5. Long form** (5.1). *Done:* approved. *Owner reads:* its PDF.
@@ -282,3 +282,6 @@ under Changes.
   3.3's proposal builds `tex/docs/report/main.tex` (item 6.1's entry).
 - 2026-12-13 (owner, item 3.3): the report uses `sigconf`, superseding
   `acmtog` (Decisions); Target table and item 6.1 updated.
+- 2026-12-13 (owner, app-mvp step 2's review): app-mvp.md's step 3 is
+  split into 3a and 3b (its Decisions); item 4.2 and step 4 now name
+  steps 2, 3a and 3b, three PRs.

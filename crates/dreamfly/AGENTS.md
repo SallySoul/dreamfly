@@ -43,7 +43,9 @@ stop and ask.
 - The steering sign: the mouse left of center (`steer < 0`) turns left,
   which is increasing heading (`mouse_left_of_center_turns_left`).
 - Checks: `python3 tools/workflow/ci.py` runs the `rust` job (fmt, clippy
-  with `-D warnings`, tests, `check_sources.py`); the tests need a GPU.
+  with `-D warnings`, tests, `check_sources.py`). `cargo test` assumes a
+  GPU (Metal on the owner's Mac; owner, 2026-12-13): the CPU-reference
+  test fails when there is none.
   Opening the window and judging screenshots need the owner's Mac and are
   not part of `ci.py`.
 

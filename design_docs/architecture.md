@@ -82,8 +82,9 @@ their form and that every key is in the bibliography.
 **Checks.** `python3 tools/workflow/ci.py` runs the `rust` job
 (`workflow.json`) when `Cargo.*`, `crates/` or the source checker change:
 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
-`cargo test`, the checker's tests and the checker. `cargo test` needs a
-GPU (the CPU-reference test). Opening the window needs the owner's Mac
+`cargo test`, the checker's tests and the checker. `cargo test` assumes a
+GPU, Metal on the owner's Mac (owner, 2026-12-13; app-mvp.md, Decisions):
+the CPU-reference test runs a compute pass and fails without one. Opening the window needs the owner's Mac
 and a display; it is not part of `ci.py`.
 
 ## The deliverables

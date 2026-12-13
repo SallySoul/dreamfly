@@ -29,6 +29,8 @@
 | 2026-12-13 | "You recommendations looked good" (owner, 2026-12-13, answering three choices put with recommendations at step 1's review): the sRGB offscreen format does the gamma encoding; the tone map stays in the scene shader. A change after acceptance (Changes). | Design, "Scene shader" ("Color"), "Frame" |
 | 2026-12-13 | "I saw that the camera has padding on top of the CPU height map anyway, so I'm not concerned with the tolerance there." (owner, at step 2's review, asked about the test's `1e-3 m + 2e-6·r` against Validation's 1e-3 m): the CPU-reference tolerance stays as step 2 wrote it. A change after acceptance (Changes). | Validation, "CPU reference of the shader terrain" |
 | 2026-12-13 | "This laptop has an M1 Max." (owner, at step 2's review): the target machine. Its display's refresh rate is still unknown (Open questions). | Context, "Constraints"; Goals, "Frame rate" |
+| 2026-12-13 | "And yes cargo test can assume we have a GPU." (owner, asked whether `cargo test` may keep needing a GPU, with the recommendation to keep it failing loudly): the CPU-reference test runs on the GPU (Metal on the owner's Mac) and fails when there is none. | Validation; Open questions |
+| 2026-12-13 | "Yes let's split it." (owner, asked to split step 3): step 3 becomes **3a** (`--bench`, then the march optimisations until the terrain alone is well under budget on the M1 Max) and **3b** (forest, soft shadows, sky, then tune back to the 30 fps goal), so the forest is added against a measured baseline with headroom. A change after acceptance (Changes). | Implementation steps; Performance; Validation, "Frame rate" |
 
 ## Summary
 
@@ -295,7 +297,7 @@ a non-goal; rebasing the origin is later work.
 - **Camera clearance** (step 2): a test flies the camera model (no GPU)
   10 min at top speed with a scripted mouse and checks that it stays
   above `terrain::h` plus the fine-octave bound at every step.
-- **Frame rate** (step 3): `cargo run --release -- --bench 60` flies a
+- **Frame rate** (steps 3a and 3b): `cargo run --release -- --bench 60` flies a
   scripted path with the scene rendered at 1280×720 pixels
   (`render_scale` × the window's physical size; owner, 2026-12-13), writes `build/bench/frametimes.csv`, prints
   the 50th and 99th percentiles and passes when the 99th is under
@@ -321,12 +323,24 @@ One PR each, run by `/implement-proposal` once this is Accepted.
   derivatives, materials with snow, sun lighting and fog; the flight
   model, steering and height; the CPU-reference and clearance tests.
   *Check:* `ci.py`. *Owner reads:* screenshots from three poses; flies it.
-- [ ] **3. Forest, lighting and the frame budget.** Trees, soft shadows,
-  outdoor lighting, sky; `--bench`, able to run with features toggled
-  (Validation, "Frame rate"); cut or tune until the frame-rate goal
-  holds, recording cuts in Step notes. *Check:* `ci.py`; `--bench 60` on
-  the owner's Mac (owner runs it). *Owner reads:* screenshots against the
-  references; the benchmark's percentiles and CSV.
+Step 3 is split in two (owner, 2026-12-13; Decisions), so the forest is
+added against a measured baseline with headroom.
+
+- [ ] **3a. Benchmark and the march's budget.** `--bench`, as
+  Validation, "Frame rate" describes, able to run with features toggled;
+  then the march optimisations (fewer octaves while marching, with a bound
+  and refinement near the hit; cheaper hashing; and the other levers of
+  Performance and step 2's Step notes) until the terrain alone is well
+  under the budget on the owner's M1 Max, each recorded in Step notes
+  with frame times before and after. *Check:* `ci.py`; `--bench 60` on
+  the owner's Mac (owner runs it). *Owner reads:* the benchmark's
+  percentiles and CSV, before and after.
+- [ ] **3b. Forest, lighting and the frame budget.** Trees, soft shadows,
+  outdoor lighting, sky with the sun; cut or tune until the frame-rate
+  goal holds, recording cuts in Step notes. *Check:* `ci.py`;
+  `--bench 60` on the owner's Mac (owner runs it). *Owner reads:*
+  screenshots against the references; the benchmark's percentiles and
+  CSV.
 
 ## Outcome
 
@@ -541,10 +555,10 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 - [ ] **The owner's machine:** an M1 Max (owner, 2026-12-13; Decisions).
   Still open: the display's refresh rate; the frame-rate goal is measured
   there.
-- [ ] **`cargo test` needs a GPU** (since step 2): the CPU-reference test
+- [x] **`cargo test` needs a GPU** (since step 2): the CPU-reference test
   panics when no adapter is found, so `ci.py` fails on a machine without
-  one. Keep it failing loudly (recommended, since testing is local, on
-  the owner's Mac), or skip it there with a message?
+  one. Answered: `cargo test` may assume a GPU (owner, 2026-12-13;
+  Decisions).
 - [ ] **License** of dreamfly's own code.
 
 ## Changes
@@ -574,3 +588,10 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 - 2026-12-13 (step 2, PR #8): the lighting already has the sky and bounce
   terms of "Outdoors lighting", not only the sun that step 2 names; step 3
   keeps soft shadows and tunes the rest (Step notes).
+- 2026-12-13 (owner, step 2's review): `cargo test` may assume a GPU
+  (Decisions; the open question answered).
+- 2026-12-13 (owner, step 2's review): step 3 split into 3a (`--bench`
+  and the march's budget) and 3b (forest, lighting, sky, the frame
+  budget); the old step 3's content divided between them. Earlier text
+  that says "step 3" means 3a for `--bench`, `render_scale` and the
+  march's levers, 3b for the forest, shadows and sky.
