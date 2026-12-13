@@ -120,12 +120,14 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   (screenshot, saved page) when the site refuses scripts.
 - **Found by item 1.1 (2026-12-13,
   `proposals/reference-sources-investigation.md`):** iquilezles.org
-  answers every script request for an HTML page with **404** and its
-  "page not found" page (`https://iquilezles.org/articles/fbm` redirects
-  to `…/articles/fbm/`, which answers 404 to curl, Python's urllib and
-  `bibtool`'s user agent; so does the home page), while the browser pane
-  reads `https://iquilezles.org/articles/fbm/` (200). Its PDFs (the
-  NVSCENE 2008 slides) are served to scripts. A refusal that looks like a
+  answered every script request for an HTML page that was tried with
+  **404** and its "page not found" page. Four pages were tried: the fbm
+  and morenoise articles, the article index and the home page
+  (`https://iquilezles.org/articles/fbm` redirects to `…/articles/fbm/`,
+  which answers 404 to curl, Python's urllib and `bibtool`'s user agent),
+  while the browser pane reads `https://iquilezles.org/articles/fbm/`
+  (200). The one PDF tried on the site (the NVSCENE 2008 slides) is
+  served to scripts. A refusal that looks like a
   missing page defeats a check "by fetching": with the owner's decision
   of 2026-12-13 that a web page is cited from a PDF of it the owner
   saves, `MANUAL=misc PDF=… URL=https://iquilezles.org/articles/fbm/` is

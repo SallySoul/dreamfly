@@ -18,10 +18,10 @@
 
 | Date | Decision | Where it applies |
 |---|---|---|
-| 2026-12-13 | Primary sources first: "A priority when building references is that we have a primary source that's available." A web page is cited from a PDF of it that the owner saves, used as the entry's `--pdf` copy (owner). | Recommendation 1; roadmap item 2.1 |
-| 2026-12-13 | Talks and slides are cited when they are a primary source. Videos are not cited as primary sources; the owner's leaning is that a relevant video may be noted in a footnote ("Maybe we can note relevant videos in a footnote?"). How a video appears in a footnote is left to 2.1 (owner). | Recommendation 3; roadmap item 2.1 |
+| 2026-12-13 | Primary sources first: "A priority when building references is that we have a primary source that's available." A web page is cited from a PDF of it that the owner saves, used as the entry's `--pdf` copy (owner). Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." | Recommendation 1; roadmap item 2.1 |
+| 2026-12-13 | Talks and slides are cited when they are a primary source. Videos are not cited as primary sources; the owner's leaning is that a relevant video may be noted in a footnote ("Maybe we can note relevant videos in a footnote?"). How a video appears in a footnote is left to 2.1 (owner). Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." The footnote stays a leaning. | Recommendation 3; roadmap item 2.1 |
 | 2026-12-13 | Software is cited by its GitHub or GitLab repository by preference, crates.io only where no repository serves: "a rule of thumb more than an absolute" (owner). | Recommendation 4; roadmap item 2.1 |
-| 2026-12-13 | Claude may download PDFs of primary sources (into the gitignored `build/`, never committed), or ask when it needs one (owner). | Method; the talk trial |
+| 2026-12-13 | "You have my permission to download pdfs, or ask for it when you need it." (owner). The project's own rule, not the owner's words: downloaded PDFs go in the gitignored `build/` and are never committed (licences; the roadmap's invariants and `AGENTS.md`, "Conventions"). | Method; the talk trial |
 
 ## Question
 
@@ -126,7 +126,7 @@ outline (listed under "Read"); "app-mvp" counts its dependency list;
 | Books | 1–3 (guess) | Real-Time Rendering 2008 and 2019 | Yes | No abstract anywhere | No `edition` field; the 2019 record's three authors match the publisher's byline, but its "about the authors" has six; `REFERENCES.md` §1 has no rule for a work without an abstract | 12 |
 | Book chapters | 1–3 (guess) | Musgrave, "Procedural fractal terrains", Texturing and Modeling 2003 | Yes | No abstract | Name split `Kenton Musgrave, F.` (key `kentonmusgrave2003procedural`); booktitle without subtitle or edition; no editors | 12 |
 | Book chapters online, no DOI (GPU Gems) | 0–2 (guess) | Geiss 2007, GPU Gems 3 ch. 1 | No | Yes (page 200 to scripts) | Unknown host; `MANUAL=incollection` refused | 6, 12 |
-| Web articles (iquilezles.org) | 12–17 (index: 17 candidates) | fbm, morenoise | No, not even from a saved PDF | Browser only: every HTML page answers scripts 404; PDFs on the site answer 200 | Unknown host; `MANUAL=misc` refused; `MANUAL=` checks the `url` by fetching it and gets the 404 | 6 |
+| Web articles (iquilezles.org) | 12–17 (index: 17 candidates) | fbm, morenoise | No, not even from a saved PDF | Browser only: the four HTML pages tried answer scripts 404; the one PDF tried answers 200 | Unknown host; `MANUAL=misc` refused; `MANUAL=` checks the `url` by fetching it and gets the 404 | 6 |
 | Shadertoy shaders | 3–6 (guess) | `4ttSWf` | No | No: 403 Cloudflare check to scripts, API and browser pane | Unknown host; nimitz's cloud shader cannot even be identified from Shadertoy | 6 |
 | Talks and slides | 1–3 (guess) | iq, NVSCENE 2008 slides | Only as `MANUAL=inproceedings` with the slides PDF | Yes (PDF, downloaded by script) | A talk written as a proceedings paper (`booktitle = {NVSCENE 08}`); no type for a talk | 11 |
 | Videos (not primary sources; footnote at most) | 1–2, outside the totals (the Rainforest making-of, on YouTube and Bilibili, counted once; `tcS3WD`'s Bilibili recording) | YouTube `BFld4EBO2RE`, Bilibili `BV1Da4y1q78H` | No | YouTube: metadata by script (oEmbed, page JSON); Bilibili: browser only (412 to scripts) | Unknown host; title in Chinese on Bilibili | 11 |
@@ -308,19 +308,19 @@ script.
 ### Read
 
 - iquilezles.org's index lists 144 articles. Those on this topic's
-  outline (roadmap, 3.3) are these 17, of which 12–17 are likely cited: FBM, value and gradient noise
-  derivatives, domain warping, raymarching terrains, raymarching SDFs,
-  smooth minimum, domain repetition, soft shadows, normals for SDFs, FBM
-  detail in SDFs, ellipsoid SDF, outdoors lighting, better fog, filtering
-  procedural textures, the 3D SDF index, biplanar mapping.
+  outline (roadmap, 3.3) are these 17, of which 12–17 are likely cited:
+  FBM, value and gradient noise derivatives, domain warping, raymarching
+  terrains, raymarching SDFs, smooth minimum, domain repetition, soft
+  shadows, normals for SDFs, FBM detail in SDFs, ellipsoid SDF, outdoors
+  lighting, better fog, filtering procedural textures, the 3D SDF index,
+  biplanar mapping. The index says the code snippets are MIT and "the
+  mathematical/shader art is protected".
 - Routledge's page for Real-Time Rendering, fourth edition (ISBN
   9781138627000), names Akenine-Möller, Haines and Hoffman in its byline,
   as Crossref does, and has "about the authors" text for six, adding
   Angelo Pesce, Michał Iwanicki and Sébastien Hillaire. Which is right
   was not settled (the book's cover and title page were not seen); it is
-  a question for the owner when the book is cited. The index says
-  the code snippets are MIT and "the mathematical/shader art is
-  protected".
+  a question for the owner when the book is cited.
 - Each article shows its title and a year in its heading, and nothing
   else a citation needs (no author line besides the site, no update
   date). The URL's slug can differ from the title (`morenoise` is "value
@@ -359,7 +359,7 @@ it, and within the owner's decisions of 2026-12-13 (Decisions above):
    primary sources first): an entry type for a web page (`@misc` with
    `url`, `urldate`, and author, title and year as the page shows them),
    read from the PDF, with a `url` check that does not depend on the site
-   answering a script, since iquilezles.org answers every script with 404
+   answering a script, since iquilezles.org answered every page tried with 404
    and today's `MANUAL=` check refuses on it. Today `MANUAL=misc` is
    refused outright (issue 6).
 2. **A Shadertoy source** that never needs Shadertoy to answer a script:
