@@ -33,6 +33,7 @@
 | 2026-12-13 | Primary sources first: "A priority when building references is that we have a primary source that's available." A web page is cited from a PDF of it that the owner saves, used as the entry's `--pdf` copy. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." | Items 2.1, 4.1 |
 | 2026-12-13 | Talks and slides are cited when they are a primary source; videos are not cited as primary sources. The owner leans towards noting a relevant video in a footnote ("Maybe we can note relevant videos in a footnote?"); how is a question for 2.1. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." The footnote stays a leaning. | Items 2.1, 4.1 |
 | 2026-12-13 | Software is cited by its GitHub or GitLab repository by preference, crates.io only where no repository serves ("a rule of thumb more than an absolute"). | Items 2.1, 4.1 |
+| 2026-12-13 | Where item 2.1's proposal lives: "Let's handle those proposals here in dreamfly." (owner). Item 2.1's proposal, and by the owner's words proposals of this kind found here, are written in dreamfly's `design_docs/proposals/`; the code is still made in sally_workflow (item 3.1). | Item 2.1; Open questions |
 
 ## Summary
 
@@ -105,7 +106,7 @@ recommendation names what item 2.1 must design.
 
 | # | Item | Kind, file | Settles or builds | Needs | Serves |
 |---|---|---|---|---|---|
-| 2.1 | Citing web sources | Proposal; where it lives is open (sally_workflow, since `bibtool` and `tex/REFERENCES.md` are managed, or here) | From 1.1's recommendation ([reference-sources-investigation.md](reference-sources-investigation.md)) and the owner's decisions of 2026-12-13: an entry for a web page read from the owner's saved PDF of it (today `MANUAL=misc` is refused, and `bibtool`'s check of the `url` fails on iquilezles.org, which answers scripts with 404); a Shadertoy shader (403 to scripts and the browser), from an owner-supplied copy; a talk or its slides as a kind of its own (today only as `MANUAL=inproceedings`); whether and how a video is noted in a footnote; software by its repository, pinned to the release the build uses; what fields each entry has, how they are checked, and what stands in for the abstract of each kind; the smaller fixes 1.1 found (book and chapter records, Eurographics DOIs as `@misc`, the unknown-host message, a documented scratch `BIB=`; `sally_workflow-issues.md` issues 6, 11–15); the matching changes to `tex/REFERENCES.md` and `tex/AGENTS.md` | 1.1 | 3.1, 4.1 |
+| 2.1 | Citing web sources | Proposal, [citing-web-sources.md](citing-web-sources.md) (here, by the owner's decision of 2026-12-13) | From 1.1's recommendation ([reference-sources-investigation.md](reference-sources-investigation.md)) and the owner's decisions of 2026-12-13: an entry for a web page read from the owner's saved PDF of it (today `MANUAL=misc` is refused, and `bibtool`'s check of the `url` fails on iquilezles.org, which answers scripts with 404); a Shadertoy shader (403 to scripts and the browser), from an owner-supplied copy; a talk or its slides as a kind of its own (today only as `MANUAL=inproceedings`); whether and how a video is noted in a footnote; software by its repository, pinned to the release the build uses; what fields each entry has, how they are checked, and what stands in for the abstract of each kind; the smaller fixes 1.1 found (book and chapter records, Eurographics DOIs as `@misc`, the unknown-host message, a documented scratch `BIB=`; `sally_workflow-issues.md` issues 6, 11–15); the matching changes to `tex/REFERENCES.md` and `tex/AGENTS.md` | 1.1 | 3.1, 4.1 |
 
 ### Step 3: build the tools and start the work
 
@@ -180,7 +181,8 @@ worktree (Decisions, 2026-12-13).
   investigation's findings and recommendation, and the log updated.
   *Check:* `ci.py`. *Owner reads:* the findings table and recommendation.
 - [ ] **2. A design for those references** (2.1). *Done:* the proposal
-  accepted. *Owner reads:* the proposal.
+  accepted. *Owner reads:* the proposal,
+  [citing-web-sources.md](citing-web-sources.md).
 - [ ] **3. Tools and start** (3.1, 3.2, 3.3). *Done:* `bibtool` synced
   with web sources; the application's skeleton merged; the writing
   proposal accepted. *Check:* `ci.py`; `sync.py --check`. *Owner reads:*
@@ -226,12 +228,18 @@ under Changes.
   `build/refs/pdf/`. Item 2.1's entry was rewritten to these findings
   and the owner's decisions of 2026-12-13. Logged: issue 6 updated,
   issues 11–15.
+- **Step 2 / item 2.1** (2026-12-13): proposal written,
+  [citing-web-sources.md](citing-web-sources.md), at Proposed with its
+  open questions; step 2 is done when the owner accepts it. Its home is
+  the owner's decision of 2026-12-13 (Decisions). Logged: issue 7
+  updated, issue 16.
 
 ## Open questions
 
-- [ ] **Where item 2.1's proposal lives:** in sally_workflow (which owns
+- [x] **Where item 2.1's proposal lives:** in sally_workflow (which owns
   `bibtool` and the guides, but has no `design_docs/` of its own) or
-  here, with the code change made there.
+  here, with the code change made there. Decided by the owner,
+  2026-12-13 (Decisions): here.
 - [ ] **Short-form length** of the MVP report (the final report is under
   8 pages); asked at item 3.3.
 - [ ] **License** of the report and of dreamfly's code.
@@ -247,3 +255,5 @@ under Changes.
   1.1's findings; the owner's decisions on primary sources (a web page
   from a saved PDF), talks and videos, and software by repository added
   to Decisions.
+- 2026-12-13 (owner): item 2.1's proposal lives here (Decisions); its
+  entry points to [citing-web-sources.md](citing-web-sources.md).
