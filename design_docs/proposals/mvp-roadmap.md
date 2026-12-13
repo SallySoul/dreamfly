@@ -180,7 +180,7 @@ worktree (Decisions, 2026-12-13).
 - [x] **1. What goes wrong with our references** (1.1; PR #4). *Done:* the
   investigation's findings and recommendation, and the log updated.
   *Check:* `ci.py`. *Owner reads:* the findings table and recommendation.
-- [ ] **2. A design for those references** (2.1). *Done:* the proposal
+- [x] **2. A design for those references** (2.1; PR #5). *Done:* the proposal
   accepted. *Owner reads:* the proposal,
   [citing-web-sources.md](citing-web-sources.md).
 - [ ] **3. Tools and start** (3.1, 3.2, 3.3). *Done:* `bibtool` synced
@@ -230,7 +230,8 @@ under Changes.
   issues 11–15.
 - **Step 2 / item 2.1** (2026-12-13): proposal written,
   [citing-web-sources.md](citing-web-sources.md), at Proposed with its
-  open questions; step 2 is done when the owner accepts it. Its home is
+  open questions, answered by the owner the same day; accepted by the
+  owner, 2026-12-13, which completes step 2 (PR #5). Its home is
   the owner's decision of 2026-12-13 (Decisions). Logged: issue 7
   updated, issue 16.
 

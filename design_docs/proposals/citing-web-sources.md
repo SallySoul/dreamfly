@@ -1,6 +1,6 @@
 # Citing web pages, shaders, talks and pinned software with `bibtool`
 
-- **Status:** Proposed (2026-12-13)
+- **Status:** Accepted (2026-12-13, owner)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
 - **Last updated:** 2026-12-13
@@ -41,6 +41,9 @@ owner's answers to this proposal's open questions (2026-12-13).
 | 2026-12-13 | Q10, videos: "A footnote bypassing bibtool is fine, at least for this project." (owner): a hand-written footnote (V2), as dreamfly's own choice. | V |
 | 2026-12-13 | Q11, the type of a talk: "Lets go with misc." (owner). | T |
 | 2026-12-13 | Q12, Eurographics (DataCite) records: "Also let's go with inproceedings." (owner). | E |
+| 2026-12-13 | Q2b, the new entry types: "Yes I agree to the new entry types." (owner). `MANUAL_TYPES` grows to `webpage`, `talk` and `incollection`. | W, T, B; C |
+| 2026-12-13 | Q13, a URL neither the site nor the Internet Archive confirms: "Yes that recommended approach sounds good." (owner). The owner saves a PDF of it, and the session may add the entry with `OWNER_CHECKED=1`, which `add` prints and the PR names. | U |
+| 2026-12-13 | The proposal is accepted (owner). | Whole proposal |
 
 ## Summary
 
@@ -243,8 +246,7 @@ make -C tex bib-add MANUAL=webpage PDF=<saved page.pdf> \
    as the owner asked (Q1): tell the owner, who opens the URL in their
    own browser and saves a PDF of it (if not already done); the session
    then adds the entry with `OWNER_CHECKED=1` (`--owner-checked`), which
-   `add` prints and the PR names. Q13 asks the owner to agree to this
-   last step.
+   `add` prints and the PR names (owner, Q13).
 
 The check never sends anything to get past a site's refusal of robots
 or agents (owner, Q1): one request to the site, one to the archive's
@@ -425,7 +427,8 @@ make -C tex bib-add URL=https://github.com/gfx-rs/wgpu TAG=v31.0.1
 - **Book chapters online without a DOI** (GPU Gems 3 on
   `developer.nvidia.com`): add `incollection` to `MANUAL_TYPES` (author,
   title, booktitle, publisher, year, url; optional editor, chapter,
-  pages), from a saved PDF of the chapter's page, with the U URL check.
+  pages), from a saved PDF of the chapter's page, with the U URL check
+  (owner, Q2b).
 - **Real-Time Rendering's author count** stays the investigation's open
   question for the owner, when the book is cited.
 
@@ -716,8 +719,9 @@ the roadmap allows.
   `workflow-plainnat.bst` and TeX Live 2025's `ACM-Reference-Format.bst`.
   No `bib-add` was run (nothing new can be added before 3.1);
   `dreamfly.bib` unchanged. The owner answered Q1–Q12 the same day
-  (Decisions); the draft's shader kind was dropped (Q2). Roadmap step 2
-  is done when the owner accepts this.
+  (Decisions); the draft's shader kind was dropped (Q2). The owner then
+  answered Q2b and Q13 and accepted the proposal (Decisions); Q9b stays
+  open as later work.
 
 ## Open questions
 
@@ -726,10 +730,9 @@ the roadmap allows.
   told and saves a PDF.
 - [x] **Q2. A shader kind.** Decided by the owner, 2026-12-13
   (Decisions): none; a web page, or software from GitHub.
-- [ ] **Q2b. `MANUAL_TYPES` grows** to `webpage`, `talk` and
+- [x] **Q2b. `MANUAL_TYPES` grows** to `webpage`, `talk` and
   `incollection`, which by `MANUAL_TYPES`' own rule needs the owner's
-  agreement. The owner did not object to them in answering Q2; accepting
-  this proposal is that agreement.
+  agreement. Decided by the owner, 2026-12-13 (Decisions): agreed.
 - [x] **Q3. The access date.** Decided by the owner, 2026-12-13
   (Decisions): `note`.
 - [x] **Q4. A web page's author** when the saved PDF prints none.
@@ -753,8 +756,7 @@ the roadmap allows.
   (Decisions): `@misc`.
 - [x] **Q12. Eurographics.** Decided by the owner, 2026-12-13
   (Decisions): `@inproceedings`.
-- [ ] **Q13. When neither the site nor the archive confirms a URL**:
+- [x] **Q13. When neither the site nor the archive confirms a URL**:
   after the owner opens it and saves a PDF (Q1), may the session add the
-  entry with `OWNER_CHECKED=1`, printed by `add` and named in the PR
-  (recommended), or should `add` keep refusing and the source be left
-  out?
+  entry with `OWNER_CHECKED=1`, printed by `add` and named in the PR?
+  Decided by the owner, 2026-12-13 (Decisions): yes.
