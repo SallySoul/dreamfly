@@ -186,7 +186,7 @@ worktree (Decisions, 2026-12-13).
 - [x] **2. A design for those references** (2.1; PR #5). *Done:* the proposal
   accepted. *Owner reads:* the proposal,
   [citing-web-sources.md](citing-web-sources.md).
-- [ ] **3. Tools and start** (3.1; 3.2, PR #7 ✓; 3.3, PR #6 ✓). *Done:* `bibtool` synced
+- [x] **3. Tools and start** (3.1, SallySoul/sally_workflow#6–#8 and PR #9 ✓; 3.2, PR #7 ✓; 3.3, PR #6 ✓). *Done:* `bibtool` synced
   with web sources; the application's skeleton merged; the writing
   proposal accepted. *Check:* `ci.py`; `sync.py --check`. *Owner reads:*
   each item's own gate.
@@ -253,6 +253,16 @@ under Changes.
   `tools/check_sources.py` and the `rust` CI job (that proposal's Step
   notes). Step 3 still waits for item 3.1 (the `bibtool` sync). Logged:
   issue 21.
+- **Item 3.1** (2026-12-13, SallySoul/sally_workflow#6, #7, #8, then PR
+  #9 here): [citing-web-sources.md](citing-web-sources.md) built in
+  sally_workflow and synced at `a9952fa`; dreamfly's video footnote and
+  iq rules in `tex/STYLE-project.md`; trials G1–G5 hold on a scratch
+  copy (G1 from the owner's saved PDF), both styles built (`sigconf`).
+  The proposal is Implemented. This completes
+  step 3, so item 4.1 can start. Settled for 4.1 by the owner (that
+  proposal's Decisions): wgpu cited at `v30.0.2` as `{gfx-rs
+  contributors}`; iq as `Quilez, Iñigo` everywhere. Logged: issues 22–25;
+  6, 11, 13–15 fixed, 12, 16, 19, 20 partly fixed.
 
 ## Open questions
 

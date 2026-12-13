@@ -179,6 +179,8 @@ writes it because `workflow.json` sets `bibtool.bst`.
 make -C tex bib-add DOI=10.1007/PL00009321 SURNAME=shewchuk  # SURNAME optional
 make -C tex bib-add ARXIV=0901.4107       # uses the DOI version if arXiv names one
 make -C tex bib-add URL=https://github.com/<owner>/<repo>   # software (code) entry
+make -C tex bib-add URL=https://github.com/gfx-rs/wgpu TAG=v31.0.1 \
+  CARGO_TOML=wgpu/Cargo.toml   # a crate, pinned to the release the build uses
 make -C tex bib-add URL=https://i10git.cs.fau.de/<group>/<project>   # GitLab, allowed hosts
 make -C tex bib-add URL=https://proceedings.mlr.press/v306/afshani26a.html   # PMLR paper
 make -C tex bib-refresh KEY=devillers2002walking   # re-fetch an entry in place
@@ -195,7 +197,12 @@ conversions of source HTML to LaTeX (`&amp;` to `\&`, `<i>` to `\emph`,
 punctuation (`\textsc{VORO++}: A`), month names such as Crossref's `June`
 to BibTeX's `jun`, the primes U+2032 and U+2033 (ACM's `ICS′15`) to `'`
 and `''`, which pdfLaTeX can set, `@inbook` with a `booktitle` to
-`@incollection` (the styles print no venue for `@inbook`), a series
+`@incollection` (the styles print no venue for `@inbook`), a
+Eurographics paper's DataCite record (`@misc` with the conference as
+`journal`, publisher The Eurographics Association, which neither style
+prints) to `@inproceedings` with that `booktitle` and, when it has none,
+`pages` from its handle's suffix (`…stag.20141233.001-008` to `1--8`;
+owner, 2026-12-13), a series
 repeated at the end of its booktitle (`… - SODA ’06`) dropped, initials
 cut off by a comma (`Vitter, Jeffrey,S.`) rejoined, venue names in one
 form (owner, 2026-12-09: every `booktitle`, mixed case too, in title case,
@@ -223,7 +230,16 @@ Chowdhury") goes in the project's corrections table, the JSON file that
 `bibtool.corrections` in `workflow.json` names (the project's own, such as
 `tex/bib/corrections.json`; sync never writes it), with the source that
 shows the right value; adding a row, or the table, needs the owner's
-agreement. To pick up later
+agreement. **Books and chapters with a DOI** (owner, 2026-12-13) go
+through `DOI=`, and what their record lacks or splits wrongly goes in
+that table, each row naming the publisher's page or the book's front
+matter as its source: a row with `"fetched": null` adds a missing
+`edition` (Crossref gives some books none, so editions differ only by
+year) or `editor`; a row on `author` re-splits a name (Crossref gives
+Musgrave's chapter `10.1016/b978-155860848-1/50045-0` as `Kenton
+Musgrave, F.`; the row writes `Musgrave, F. Kenton`). Rows apply before
+the key is derived, so the key follows the corrected name. Not
+`AUTHOR=`, which needs a PDF of the book. To pick up later
 conversions in an entry already in `dreamfly.bib`, run `bib-refresh KEY=…`
 (DOI, arXiv and PMLR entries; it takes `TITLE=` and `SURNAME=` too, keeps a
 longer current title over a cut-short fetched one, and prints every
@@ -235,22 +251,43 @@ Use `SURNAME=` only when the source splits the family name wrongly
 instance (`gitlab.com` and FAU's `i10git.cs.fau.de`, home of pystencils
 and lbmpy, built into `bibtool`, and the hosts in `workflow.json`'s
 `bibtool.gitlab_hosts`; nested groups allowed). Other hosts, forges and
-Subversion are refused; adding a GitLab host is a one-line change to
+Subversion are refused, with what to do instead (a Shadertoy page is a
+`MANUAL=webpage`, a video is not cited, a crate is cited by its
+repository, with `TAG=`); adding a GitLab host is a one-line change to
 `bibtool.gitlab_hosts` and needs the owner's agreement. It writes a
 `@misc` entry pinned to the default branch's latest commit
-(`note = {Commit <sha>, <date>}`, the commit's UTC date), from the
-repository's `CITATION.cff` when it has one, else from the forge's metadata
-(GitHub: owner's display name as author; GitLab: the namespace's name,
-braced for a group such as `{pycodegen}`; repository name as title). When
-the `CITATION.cff`'s `preferred-citation` is a paper already in
-`dreamfly.bib`, the forge's metadata is used instead; when it gives the software a DOI, `bib-add` refuses and
-names the `bib-add DOI=…` to run. Check the author it prints: a
-repository's owner may be a maintainer, a group or a mirror, not the
-code's authors;
+(`note = {Commit <sha>, <date>}`, the commit's UTC date), or, with
+`TAG=<tag>`, to the commit of that release tag (`note = {Version <tag>,
+commit <sha>, <date>}`; the year, and so the key, is the tagged
+commit's). **A crate the build uses is pinned to its release** (owner,
+2026-12-13): read its version in `Cargo.lock`, find the matching tag in
+the repository's tag list (`v31.0.1`; workspaces often tag
+`<crate>-v<version>`), and pass `TAG=`; `bib-add` refuses a tag the
+repository does not have (a branch name included) and, without `TAG=`,
+prints a reminder. `bib-check` does not compare pins with `Cargo.lock`: when
+a dependency bump changes a cited crate's version, add it again with the
+new tag. The authors come from the repository's `CITATION.cff` when it
+has one; else from the crate's `Cargo.toml` at the pin (`CARGO_TOML=<path
+in the repository>`, default the root's `Cargo.toml`;
+`authors.workspace = true` is followed to the root's
+`[workspace.package]`, and a workspace root with no `[package]` gives its
+`[workspace.package]` authors; each name as given, its `<email>` dropped, a name
+with "developers", "contributors", "team", "authors" or "project" braced as
+an organisation; the root's `Cargo.toml` is read for any repository, Rust
+or not, and one that is missing or that `bibtool` cannot use is skipped,
+with a line saying why, while a `CARGO_TOML=` file must be readable); else from the forge's metadata (GitHub: owner's display
+name as author; GitLab: the namespace's name, braced for a group such as
+`{pycodegen}`). The title is the repository's name. When the
+`CITATION.cff`'s `preferred-citation` is a paper already in
+`dreamfly.bib`, it is skipped; when it gives the software a DOI, `bib-add` refuses and
+names the `bib-add DOI=…` to run. Check the author it prints, and where it
+came from: a repository's owner may be a maintainer, a group or a mirror,
+not the code's authors, and `Cargo.toml` may name one maintainer of a
+large project, an organisation for a personal crate, or no one;
 if so, stop and ask the owner for the author list and pass it as
 `AUTHOR='Last, First and Last, First'` (BibTeX names, written as given;
-only with `URL=` and no usable `CITATION.cff`). Never fill `AUTHOR=` from
-memory. **PDF-backed overrides** (owner, 2026-12-05; split names,
+only with `URL=` and no usable `CITATION.cff`; it replaces `Cargo.toml`'s
+authors). Never fill `AUTHOR=` from memory. **PDF-backed overrides** (owner, 2026-12-05; split names,
 2026-12-08): when a DOI record has no authors or title, a title pdfLaTeX
 cannot set (Unicode maths), or a name split wrongly in a way `SURNAME=`
 cannot fix (Crossref gives Hong Jia-Wei as `Jia-Wei, Hong`), and a local
@@ -272,33 +309,131 @@ Make expands `$`, so write `$$` for maths in `TITLE=` (or run
 (`proceedings.mlr.press/v<N>/<id>.html`; PMLR has no DOIs) takes PMLR's own
 BibTeX from the page, drops `abstract` and `pdf`, and turns its month
 (`06--11 Jul`) into `jul`, printing each change; `TITLE=` works as for
-arXiv, `AUTHOR=` is refused. **Manual entries** (owner, 2026-12-08): for a
-work with no record any source serves (a SODA paper with no DOI, a thesis
-in a repository that refuses scripts), and only with a local PDF:
+arXiv, `AUTHOR=` is refused. **Manual entries** (owner, 2026-12-08; web
+pages and talks, 2026-12-13): for a work with no record any source serves
+(a SODA paper with no DOI, a thesis in a repository that refuses scripts,
+a web page, a talk's slides), and only with a local PDF of it (for a web
+page, one the owner saved from their browser):
 
 ```sh
 make -C tex bib-add MANUAL=inproceedings PDF=… AUTHOR='…' TITLE='…' \
   BOOKTITLE='…' YEAR=2008 PAGES=501--510 URL=<authors' copy or landing page>
 make -C tex bib-add MANUAL=phdthesis PDF=… AUTHOR='…' TITLE='…' \
   SCHOOL='…' YEAR=2007 URL=https://hdl.handle.net/<prefix>/<suffix>
+make -C tex bib-add MANUAL=webpage PDF="$PWD/build/refs/pdf/page.pdf" \
+  AUTHOR='…' TITLE='…' YEAR=2019 ACCESSED=2026-12-13 URL=https://example.org/page/
+make -C tex bib-add MANUAL=talk PDF="$PWD/build/refs/pdf/slides.pdf" \
+  AUTHOR='…' TITLE='…' EVENT='…' YEAR=2008 MONTH=aug ACCESSED=2026-12-13 URL=<slides>
+make -C tex bib-add MANUAL=webpage NOTES=<path/to/NOTES.md> AUTHOR='{<user>}' \
+  TITLE='…' YEAR=2016 ACCESSED=… URL=https://www.shadertoy.com/view/<id>
+make -C tex bib-add MANUAL=incollection PDF="$PWD/build/refs/pdf/chapter.pdf" \
+  AUTHOR='…' TITLE='…' BOOKTITLE='…' EDITORS='…' PUBLISHER='…' YEAR=2007 \
+  CHAPTER=1 URL=<the chapter's page>
 ```
 
-(`MANUAL=mastersthesis` like `phdthesis`; no other types.) Nothing is
-fetched except a check that `URL=` exists (a handle through the Handle
-System's API). Read every value from the PDF's own text; what the PDF does
+(`MANUAL=mastersthesis` like `phdthesis`; no other kinds.
+`MANUAL=incollection` is a book chapter online with no DOI, such as a
+chapter of an online book on a vendor's site (owner, 2026-12-13), from a
+PDF of the chapter's page the owner saved; `EDITORS=`, `CHAPTER=` and
+`PAGES=` are optional, and `EDITORS=` is not `EDITOR=` because Make
+reads the environment's `EDITOR`. A chapter with a DOI goes through
+`DOI=`. `PDF=` is read
+from `tex/`, so give an absolute path.) A web page or a talk is a `@misc`
+entry whose `howpublished`, written by `bibtool` and never given, says
+what it is (`Web page`, `Slides of a talk at <EVENT>`), with
+`note = {Accessed <ACCESSED>}`, the day the owner saved or read it: both
+styles print `howpublished`, `url` and `note`. Its fields:
+
+- `AUTHOR=` as the page or slides show it; if the saved PDF prints none,
+  from the site's about page, preferred when there is one, else the page's
+  `<meta name="author">`, named in the hand-over. A page that answers
+  scripts with an error (iquilezles.org answers 404) is read by the owner
+  in their own browser, who saves a PDF of it (and of its about page, if
+  needed); never send the browser pane or a script past such a site. A site with no personal
+  author takes a braced organisation name (`{The Khronos Group}`).
+- `TITLE=` as the page's heading or the title slide shows it; a title
+  spread over several lines of a slide is joined, its words and their
+  order kept.
+- `YEAR=` the year the page or slides show. A web page that shows none
+  takes the access year (`bib-add` says so); whether such a page is fit to
+  cite as a primary source is the owner's decision, so the hand-over names
+  every such entry.
+- `URL=` the page's canonical URL as the browser showed it when saved
+  (with its trailing slash, if any), or the slides' URL.
+- A Shadertoy shader is a web page (there is no shader kind), with
+  `URL=https://www.shadertoy.com/view/<id>` (other forms are rewritten or
+  refused), its author the Shadertoy user name, braced (`{<user>}`),
+  unless the owner ties the user to a real name, and its year the page's
+  "Created on" date. Shadertoy refuses scripts and the browser pane, so
+  the source is the owner's: a PDF saved from their browser (`PDF=`), or
+  their `NOTES.md` for the shader (`NOTES=`, a path from the project
+  root, recorded as `notessource`; Shadertoy pages only). If the shader's
+  source lives on GitHub, cite that repository with `URL=` instead.
+- A talk with a DOI (some conference courses) goes through `DOI=`, not
+  `MANUAL=talk`.
+- A talk is cited from its slides or published notes only; one known only
+  as a recording is a video, never a bibliography entry (the project's
+  `STYLE-project.md` says how, if at all, one is noted).
+
+Nothing is fetched except a check that `URL=` exists (a handle through the
+Handle System's API). For every manual kind, theses and papers included,
+the site is asked once; if it answers an HTTP error
+(many refuse scripts), the Internet Archive's availability API is asked
+whether it holds a snapshot with status 200, and `bib-add` prints its date
+and address. **Never try to get past a site that refuses robots or
+agents** (owner, 2026-12-13). If neither confirms the URL, `bib-add`
+refuses: tell the owner, who opens it in their own browser and saves a PDF
+of it; then add the entry with `OWNER_CHECKED=1` (any manual kind), which
+`bib-add` prints, and name it in the hand-over. Read every value from the PDF's own text (or the
+owner's notes); what the PDF does
 not print (an authors' copy may not name its venue, year or pages) may come
 from a web page such as an author's publication list, named in the hand-over with
 what was read there. Never from memory. `bib-add` prints every field:
 check each, and say in the hand-over where each came from. `bib-refresh` refuses
-manual entries. Never change a key once a document cites it. `make -C tex bib-check` (part of
+manual entries. Never change a key once a document cites it.
+
+**What is committed.** The `.bib` entry and the owner's notes (facts and
+the owner's own words, short quotes at most) are committed. A saved PDF
+never is: keep it in `build/refs/pdf/` or the owner's own folder
+(`pdfsource` keeps only its basename). A shader's code, frames or
+recording enter the repository only if its stated licence lets a public
+repository redistribute them and the owner agrees for that shader; one
+that states no licence is treated as one we do not hold.
+
+`make -C tex bib-check` (part of
 `make check`) requires a `doi`, `eprint` or `url` on every entry, keys that
 follow the convention (or are listed in `bib/grandfathered-keys.txt`),
 sorted keys, no repeated DOI, arXiv id or `url`, a bare `month` that is one of
 BibTeX's macros (`jan` … `dec`), no HTML left in fields, a `pdfsource`
-that is a `.pdf` basename, and, on a manual entry (`pdfsource` with no
-`doi`, `eprint` or PMLR `url`), type `@inproceedings`, `@phdthesis` or
-`@mastersthesis` with exactly its fields (`author`, `title`, `year`, `url`,
-and `booktitle` [+ `pages`] or `school`).
+that is a `.pdf` basename, and, on a manual entry (`pdfsource` or
+`notessource` with no `doi`, `eprint` or PMLR `url`), exactly one of
+`pdfsource` and `notessource` and type `@inproceedings`, `@incollection`,
+`@phdthesis` or `@mastersthesis` with exactly its fields (`author`,
+`title`, `year`, `url`, and `booktitle` [+ `pages`], `booktitle` and
+`publisher` [+ `editor`, `chapter`, `pages`], or `school`), or `@misc` with `howpublished`
+`Web page` or `Slides of a talk at <event>`, `author`, `title`, `year`,
+`url` and `note = {Accessed YYYY-MM-DD}` (a real date, not after today nor
+before `year`), and `month` on a talk only. A `notessource` must name an
+existing `NOTES.md` from the project root, on a Shadertoy web page only; a
+Shadertoy `url` must be `https://www.shadertoy.com/view/<id>`; a software
+entry's `note` must be `Commit <40-hex sha>, <date>` or `Version <tag>,
+commit <40-hex sha>, <date>`; and no `@misc` has a `journal` (neither
+style prints it). `bib-add` and
+`bib-refresh` apply the same rules to the file with the new entry in
+place, before writing, and write nothing if it fails.
+
+**Trying an entry** without touching `dreamfly.bib`: copy it (and
+`bib/grandfathered-keys.txt`, if the project has one, which `bibtool`
+reads beside the `.bib`) to a scratch file and pass its absolute path
+(a relative `BIB=` is read from `tex/`):
+
+```sh
+mkdir -p build/refs && cp tex/bib/dreamfly.bib build/refs/scratch.bib
+make -C tex bib-add BIB="$PWD/build/refs/scratch.bib" …
+python3 tools/bibtool/bibtool.py check --bib "$PWD/build/refs/scratch.bib"
+git diff --quiet tex/bib/dreamfly.bib   # unchanged
+```
+
 Tool tests: `/usr/bin/python3 -m unittest discover tools/bibtool`.
 
 ## Build
