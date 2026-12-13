@@ -186,7 +186,7 @@ worktree (Decisions, 2026-12-13).
 - [x] **2. A design for those references** (2.1; PR #5). *Done:* the proposal
   accepted. *Owner reads:* the proposal,
   [citing-web-sources.md](citing-web-sources.md).
-- [ ] **3. Tools and start** (3.1; 3.2, PR #7 ✓; 3.3, PR #6 ✓). *Done:* `bibtool` synced
+- [x] **3. Tools and start** (3.1, SallySoul/sally_workflow#6–#8 and PR #9 ✓; 3.2, PR #7 ✓; 3.3, PR #6 ✓). *Done:* `bibtool` synced
   with web sources; the application's skeleton merged; the writing
   proposal accepted. *Check:* `ci.py`; `sync.py --check`. *Owner reads:*
   each item's own gate.
@@ -253,6 +253,17 @@ under Changes.
   `tools/check_sources.py` and the `rust` CI job (that proposal's Step
   notes). Step 3 still waits for item 3.1 (the `bibtool` sync). Logged:
   issue 21.
+- **Item 3.1** (2026-12-13, SallySoul/sally_workflow#6, #7, #8, then PR
+  #9 here): [citing-web-sources.md](citing-web-sources.md) built in
+  sally_workflow and synced at `a9952fa`; dreamfly's video footnote and
+  iq rules in `tex/STYLE-project.md`; trials G2–G5 hold on a scratch
+  copy, both styles built (`sigconf`). The proposal is Implemented; its
+  trial G1 waits on the owner's saved PDF of iq's fbm article. This
+  completes step 3, so item 4.1 can start. Found for 4.1 (that
+  proposal's Step notes): `Cargo.lock` pins wgpu 30.0.2 (`TAG=v30.0.2`),
+  wgpu's author needs the owner, iq's name has two spellings, and the
+  owner's `NOTES.md` has no date read. Logged: issues 22, 23; 6, 11–15
+  fixed, 16, 19, 20 partly fixed.
 
 ## Open questions
 

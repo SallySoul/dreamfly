@@ -160,6 +160,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   no link (`tcS3WD`'s "the method of @nimitz") cannot even be resolved to
   a shader while Shadertoy refuses. The topic likely needs 12–17 of
   iq's articles (17 candidates in its index) and 3–6 shaders.
+- **Fixed** in sally_workflow `88b6f59` (#6), synced by dreamfly #9 (2026-12-13): `MANUAL=webpage` from the owner's saved PDF, Shadertoy pages from the owner's `NOTES.md` (`NOTES=`), a URL check that falls back to the Internet Archive, and an unknown-host message that says what to do by host. Trial G2 added `4ttSWf` while Shadertoy answered 403 (`citing-web-sources.md`, Step notes). Shadertoy itself stays unreadable to scripts; the owner's copy stands in, by design.
 
 ### 7. sally_workflow has nowhere to put its own proposals
 
@@ -257,6 +258,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   PDF; a §1 rule that the slides stand in for an abstract; a footnote
   form for a video (title, channel, platform, date, URL) that is not a
   bibliography entry, if the owner keeps that leaning.
+- **Fixed** in sally_workflow `88b6f59` (#6): `MANUAL=talk` writes `@misc` with `howpublished = {Slides of a talk at <event>}`, and `REFERENCES.md` §1 says the slides stand in for an abstract and that a video is never an entry. The video footnote is dreamfly's own rule, in `tex/STYLE-project.md` (#9). Trial G3 printed "Slides of a talk at NVSCENE 08" in both styles. Bilibili still refuses scripts (read in the owner's browser).
 
 ### 12. Book and chapter records arrive incomplete, and a book has no abstract
 
@@ -285,6 +287,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   read by the owner) for book records; `--manual incollection`; a §1
   rule for what a book's annotation is read from (publisher's
   description, table of contents, the chapter itself).
+- **Fixed** in sally_workflow `a9952fa` (#8): books and chapters with a DOI go through the corrections table (guide), `MANUAL=incollection` adds a chapter online without a DOI, and `REFERENCES.md` §1 says what stands in for a book's abstract. Not exercised here (no book cited yet). Real-Time Rendering's author count stays the owner's question for when it is cited.
 
 ### 13. Eurographics (DataCite) DOIs arrive as `@misc` and lose their venue
 
@@ -304,6 +307,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   `diglib.eg.org` records to `@inproceedings` with `booktitle` (and
   pages from the handle's `…001-008` suffix or the page), or refuse
   `@misc` with a `journal` and say why.
+- **Fixed** in sally_workflow `a9952fa` (#8): the record becomes `@inproceedings` with the venue as `booktitle` and `pages = {1--8}` from the handle, each conversion printed, and `check` refuses a `@misc` with a `journal`. Trial G5 confirmed it in both styles (#9).
 
 ### 14. Software is pinned to the default branch's head, not to the version the build uses
 
@@ -324,6 +328,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** a `TAG=` (or `VERSION=`) option that pins a release
   tag; or read the version from crates.io only to find the repository's
   tag, and cite the repository.
+- **Fixed** in sally_workflow `da8a549` (#7): `TAG=` pins a release tag, authors come from `Cargo.toml` (`CARGO_TOML=`) before the forge's owner. Trial G4 pinned `v31.0.1` to `c1581b3…` (#9). Remaining by design: when `Cargo.toml` gives no authors (wgpu at `v31.0.1`) the owner gives `AUTHOR=`; and `check` does not compare pins with `Cargo.lock` (Q9b, later work). Note dreamfly's `Cargo.lock` pins wgpu 30.0.2, so the tag it cites is `v30.0.2`.
 
 ### 15. Pointing `bib-add` at a scratch bibliography is not documented
 
@@ -339,6 +344,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** document a trial run (`BIB=` with a copy under
   `build/`) in `tex/AGENTS.md`, or a `bib-try` target that copies the
   bibliography to `build/` and adds there.
+- **Fixed** in sally_workflow `88b6f59` (#6): `tex/AGENTS.md` "Trying an entry" and the Makefile's `BIB` comment. Followed as written for the trials (#9).
 
 ### 16. One `.bib`, two styles that print different fields
 
@@ -361,6 +367,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   prints under both styles; `check` refusing fields that neither prints
   (`journal` in `@misc`); or an `acmart` build of the templates' entries
   (see issue 4).
+- **Partly fixed** in sally_workflow `88b6f59` and `a9952fa` (#6, #8): the new kinds use only fields both styles print, and `check` refuses `journal` on a `@misc`. Remaining: no table of what each type prints under both styles, and the styles still differ in how they print a `note` after a URL (issue 22).
 
 ### 17. Stage 0 hands over at Draft, though its gate is a review
 
@@ -413,6 +420,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** resolve `PDF=` (and `BIB=`, `NOTES=`) against the
   directory Make was called from, or refuse a relative path with a
   message naming the absolute one.
+- **Partly fixed** in sally_workflow `88b6f59` (#6): `tex/AGENTS.md` says `PDF=` is read from `tex/` and to give an absolute path; the trials did (#9). Remaining: the tool still takes a relative `PDF=` (and `BIB=`) from `tex/`, while `NOTES=` is a path from the project root, so the three path options read differently.
 
 ### 20. A scratch `BIB=` copy needs `grandfathered-keys.txt` beside it
 
@@ -428,6 +436,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** read the list from the project's `tex/bib/` (or a
   `workflow.json` setting) whatever `--bib` is, or document the copy
   with issue 15's trial run.
+- **Partly fixed** in sally_workflow `88b6f59` (#6): the "Trying an entry" paragraph says to copy `grandfathered-keys.txt` beside the scratch copy. Remaining: the tool still reads it beside the `.bib`. Not exercised here: dreamfly has no such list.
 
 ### 21. A proposal can be merged at Proposed, and nothing asks for acceptance first
 
@@ -451,6 +460,40 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   Proposed (or when `main` holds a proposal at Proposed that other
   proposals' steps depend on).
 
+### 22. ACM's reference format runs a `note` straight after the URL
+
+- **Where:** `tex/AGENTS.md` ("Manual entries", the `note` of web pages,
+  talks and software), TeX Live's `ACM-Reference-Format.bst`;
+  issue 16.
+- **What:** met at the sync of item 3.1 (2026-12-13, #9, two-style
+  build under `sigconf`). `ACM-Reference-Format` prints a `@misc`'s URL
+  with no final punctuation and then its `note`, so the report reads
+  "…/view/4ttSWf Accessed 2026-12-12." and "…/gfx-rs/wgpu Version
+  v31.0.1, commit …". `workflow-plainnat` puts the note in its own block
+  after "URL …." and reads well. Every web page, talk and software entry
+  is affected.
+- **Meanwhile:** recorded in `citing-web-sources.md` (Step notes, step 4);
+  nothing cited yet.
+- **Possible fix:** say in `tex/AGENTS.md` how a project using `acmart`
+  separates them (for example a `\showURL` that adds a full stop, in the
+  project's preamble), or start the `note` with a word that reads after a
+  URL; decided upstream.
+
+### 23. The owner's `NOTES.md` has no date read, which `NOTES=` needs
+
+- **Where:** `tex/AGENTS.md` ("Manual entries": `ACCESSED=` is "the day
+  the owner saved or read it"; `NOTES=`).
+- **What:** met at the sync of item 3.1 (2026-12-13, #9, trial G2).
+  A Shadertoy entry from `NOTES=` needs `ACCESSED=`, but nothing tells
+  the owner to record the day they read the page in the notes file, and
+  dreamfly's `prompts/example_2/NOTES.md` has none. The trial used the
+  day the file was committed as a stand-in.
+- **Meanwhile:** the trial's date is named as a stand-in; at item 4.1 the
+  owner gives the date (or adds it to the notes).
+- **Possible fix:** say in `tex/AGENTS.md` that an owner's notes file for
+  `NOTES=` records the date read (a "Read on:" line), and have `bib-add`
+  print where `ACCESSED=` came from.
+
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1
@@ -459,4 +502,8 @@ are issues 11 and 12.
 
 ## Fixed
 
-None yet.
+Marked in place above, each with its sally_workflow commit:
+
+- Fixed: 6, 11, 12, 13, 14, 15 (sally_workflow `88b6f59`, `da8a549`,
+  `a9952fa`; synced by dreamfly #9, 2026-12-13).
+- Partly fixed: 16, 19, 20 (what remains is said in each).

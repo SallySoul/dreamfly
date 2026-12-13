@@ -1,6 +1,6 @@
 # Citing web pages, shaders, talks and pinned software with `bibtool`
 
-- **Status:** Accepted (2026-12-13, owner)
+- **Status:** Implemented (2026-12-13)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
 - **Last updated:** 2026-12-13
@@ -44,6 +44,7 @@ owner's answers to this proposal's open questions (2026-12-13).
 | 2026-12-13 | Q2b, the new entry types: "Yes I agree to the new entry types." (owner). `MANUAL_TYPES` grows to `webpage`, `talk` and `incollection`. | W, T, B; C |
 | 2026-12-13 | Q13, a URL neither the site nor the Internet Archive confirms: "Yes that recommended approach sounds good." (owner). The owner saves a PDF of it, and the session may add the entry with `OWNER_CHECKED=1`, which `add` prints and the PR names. | U |
 | 2026-12-13 | The proposal is accepted (owner). | Whole proposal |
+| 2026-12-13 | The report's format: "Let's lockin `sigconf`." (owner; roadmap, Decisions), superseding the `acmtog` of the first row. The two-style build of Validation uses `[sigconf,nonacm]` (Step notes, step 4). | Validation; item 6.1 |
 
 ## Summary
 
@@ -674,7 +675,7 @@ that repository's PRs (`SallySoul/sally_workflow#n`). Step 4 is the sync
 PR here. A step may be split into more PRs, or 1–3 joined into one, as
 the roadmap allows.
 
-- [ ] **1. Web pages (Shadertoy included) and talks** (W, S, T, U, C, X,
+- [x] **1. Web pages (Shadertoy included) and talks** (W, S, T, U, C, X,
   D, and the guides for them). *Done:* the two kinds, `--notes` and the
   URL check in `bibtool.py` with their tests; `check`'s rules, applied by
   `add` too, and a selftest case; `manifest.json` entries for every new
@@ -682,15 +683,17 @@ the roadmap allows.
   example re-rendered. *Check:* sally_workflow's unit tests and `ci.py
   tex` in `example/`. *Owner reads:* the guide sections changed, and the
   `bib-add` output of each kind from the tests.
-- [ ] **2. Software pinned to a tag, authors from `Cargo.toml`** (P).
+  (SallySoul/sally_workflow#6, merged as `88b6f59`.)
+- [x] **2. Software pinned to a tag, authors from `Cargo.toml`** (P).
   *Done:* `TAG=` and the `Cargo.toml` reader with GitHub and GitLab
   fixtures; guides; manifest entries. *Check:* as step 1. *Owner reads:*
   the guide paragraph and the printed pin and author source.
-- [ ] **3. Smaller fixes** (E; B: the corrections-table guidance and
+  (SallySoul/sally_workflow#7, merged as `da8a549`.)
+- [x] **3. Smaller fixes** (E; B: the corrections-table guidance and
   `incollection`). *Done:* the Eurographics conversion and `check` rule
   with the Keinert fixture; the guide. *Check:* as step 1. *Owner reads:*
-  the converted entry.
-- [ ] **4. Sync and trial here.** *Done:* `sync.py --from …` PR in
+  the converted entry. (SallySoul/sally_workflow#8, `a9952fa`.)
+- [x] **4. Sync and trial here.** *Done:* `sync.py --from …` PR in
   dreamfly; the video footnote rule in `tex/STYLE-project.md`; the
   Validation trials run against `build/refs/scratch.bib`, each asserted
   as the table in Validation says, with the two-style build; `dreamfly.bib`
@@ -699,11 +702,36 @@ the roadmap allows.
   sally_workflow commit where they are). *Check:* `python3
   tools/workflow/ci.py`; the scratch `check`; the assertions; `git diff
   --quiet tex/bib/dreamfly.bib`. *Owner reads:* the printed entries in
-  both styles.
+  both styles. (#9; G1 waits on the owner's saved PDF, Step notes.)
 
 ## Outcome
 
-<!-- Filled in by step 4. -->
+All of the design is in dreamfly as of the sync to sally_workflow
+`a9952fa` (#9): W, S, T, U, C, X, D in step 1, P in step 2, E and B in
+step 3, V in dreamfly's `tex/STYLE-project.md` (#9). Against the Goals:
+
+- **G1** (fbm web page): **not yet run.** It needs the owner's PDF of
+  `https://iquilezles.org/articles/fbm/` saved from their browser, which
+  no session may fetch (owner, Q1). The code path (404, then the
+  archive's snapshot) is covered by step 1's tests with the
+  `wayback-available-iquilezles-fbm.json` fixture. Command once the PDF
+  is saved, in Step notes.
+- **G2** (`4ttSWf` from `NOTES.md`): met; key `quilez2016rainforest`,
+  the site's 403 answered by the archive's snapshot of 2025-08-30.
+- **G3** (NVSCENE 2008 slides): met; both `.bbl` files hold "Slides of a
+  talk at NVSCENE 08" and "Accessed 2026-12-13".
+- **G4** (wgpu `TAG=v31.0.1`): met as written (commit `c1581b33…`,
+  2026-12-05). Found: `Cargo.lock` pins wgpu 30.0.2, so by S1 the tag
+  dreamfly cites is `v30.0.2` (tried too); and the author needs the
+  owner (Step notes).
+- **G5** (Keinert): met; `@inproceedings`, the venue as `booktitle` and
+  `pages = {1--8}`, printed by both styles.
+- **G6**: sally_workflow's unit tests ran offline in steps 1–3 (their
+  PRs); here `python3 tools/workflow/ci.py` passes after the sync (#9),
+  which runs `bibtool`'s tests and the tex self-test.
+
+Left as later work: Q9b (`check --cargo-lock`); which spelling of iq's
+name every entry takes (owner, Step notes, step 4).
 
 ## Step notes
 
@@ -722,6 +750,103 @@ the roadmap allows.
   (Decisions); the draft's shader kind was dropped (Q2). The owner then
   answered Q2b and Q13 and accepted the proposal (Decisions); Q9b stays
   open as later work.
+- **Step 1** (SallySoul/sally_workflow#6, merged as `88b6f59`; written
+  here from the merged code and guides): `MANUAL=webpage` and
+  `MANUAL=talk` (`@misc`, `howpublished` written by `bibtool`),
+  `NOTES=` for Shadertoy pages (recorded as `notessource`), `ACCESSED=`,
+  `EVENT=`, `MONTH=`; the URL check (site, then the Internet Archive's
+  availability API, then `OWNER_CHECKED=1`) for every manual kind,
+  theses and papers included; `check`'s per-kind rules, which `add` and
+  `refresh` apply to the file with the new entry before writing; the
+  unknown-host message as a table by host; the "Trying an entry"
+  paragraph in `tex/AGENTS.md`; the selftest `manual-webpage-bad.bib`.
+  That session reported issues 19 and 20, and its guide says to give
+  `PDF=` and `BIB=` as absolute paths and to copy
+  `grandfathered-keys.txt` beside a scratch copy.
+- **Step 2** (SallySoul/sally_workflow#7, `da8a549`): `TAG=` on GitHub
+  and GitLab (a branch name is refused, with the tag list's address);
+  authors from `CITATION.cff`, then `Cargo.toml` (`CARGO_TOML=`,
+  following `authors.workspace = true`), then the forge's owner, each
+  source printed; without `TAG=`, a reminder to pin a crate the build
+  uses. Its trial outputs (wgpu, bytemuck, rug) are the ones this step
+  reproduced for wgpu.
+- **Step 3** (SallySoul/sally_workflow#8, `a9952fa`): Eurographics
+  DataCite records become `@inproceedings` with `booktitle` and pages from
+  the handle's suffix, each conversion printed; `check` refuses a `@misc`
+  with `journal`; `MANUAL=incollection` (`EDITORS=`, not `EDITOR=`,
+  because Make reads the environment's `EDITOR`); books and chapters
+  through the corrections table (guide only, as designed); follow-ups to
+  the tag and `Cargo.toml` messages.
+- **Step 4** (2026-12-13, #9). The sync from a clean clone of
+  sally_workflow at `a9952fa` is the PR's first commit, alone (28 files
+  written; `sync.py --check` passes); the second commit holds the rest,
+  so sally_workflow's "a sync PR holds only sync output" is kept per
+  commit, not per PR. `tex/STYLE-project.md` gains the video footnote
+  rule (Q10) and the Shadertoy-author rule with iq by his real name (Q6).
+  Trials on `build/refs/scratch.bib` (a copy of `dreamfly.bib`; dreamfly
+  has no `grandfathered-keys.txt`; `PDF=` absolute), then `bibtool check
+  --bib` on it: `ok (5 entries)`; `git diff --quiet tex/bib/dreamfly.bib`
+  holds. The slides PDF was downloaded to `build/refs/pdf/rwwtt.pdf`
+  (owner's permission; HTTP 200, 6.1 MB, not committed).
+
+  | Trial | Key | Asserted | Result |
+  |---|---|---|---|
+  | G1 fbm | `quilez2019fbm` | Table, Validation | Not run: waits on the owner's saved PDF |
+  | G2 `4ttSWf` | `quilez2016rainforest` | `@misc`, `Web page`, 2016, Shadertoy URL, `notessource = {prompts/example_2/NOTES.md}` | Holds; the site answered 403, the archive's snapshot of 2025-08-30 was printed |
+  | G3 slides | `quilez2008rendering` | `@misc`, `Slides of a talk at NVSCENE 08`, `month = aug`; both `.bbl` | Holds; the site serves the PDF (no archive asked) |
+  | G4 wgpu | `rustgraphicsmages2026wgpu` | `note = {Version v31.0.1, commit c1581b33f57e9fa48a2fa9dcaa2f7d367abd4951, 2026-12-05}` | Holds; author not settled (finding 2) |
+  | G5 Keinert | `keinert2014enhanced` | `@inproceedings`, `booktitle` the venue, `pages = {1--8}`; both `.bbl` | Holds; type, venue and pages conversions printed |
+
+  **Two styles.** The Validation build ran with
+  `\documentclass[sigconf,nonacm]{acmart}` in place of `acmtog` (owner,
+  2026-12-13, Decisions), under `build/refs/print/` (`plain.bbl`,
+  `acm.bbl` kept): both pdfLaTeX and both BibTeX runs succeed; ACM's
+  warns `empty address in keinert2014enhanced` (its `inproceedings` wants
+  an address; harmless). UTF-8 names (Schäfer, Iñigo) set without
+  error.
+
+  Findings:
+
+  1. **G4's tag.** `Cargo.lock` (app-mvp step 1, #7) pins wgpu
+     **30.0.2**, not the 31.0.1 the investigation saw on crates.io, so by
+     S1 dreamfly cites `TAG=v30.0.2`. Tried on a second scratch copy with
+     `CARGO_TOML=wgpu/Cargo.toml`: commit `2b38d994b38dd001157d31fd3321111103a8dd80`
+     (2026-11-12), author `{gfx-rs developers}` from the root's
+     `[workspace.package]`, key `gfxrsdevelopers2026wgpu`. Item 4.1 takes
+     the version `Cargo.lock` names then.
+  2. **G4's author.** At `v31.0.1` the root `Cargo.toml` gives no
+     authors, so `bib-add` falls back to the GitHub organization's name,
+     `{Rust Graphics Mages}`, and says to ask the owner (Q8). At
+     `v30.0.2`, `wgpu/Cargo.toml` gives `{gfx-rs developers}`. The owner
+     decides the author (or confirms one of these) at item 4.1.
+  3. **iq's name has two spellings.** G2 is `Quilez, Inigo` (Q6, the
+     site's `<meta name="author">`); G3 is `Quilez, Iñigo`, as the slides
+     print it and as this proposal's T command gives it. Both keys are
+     `quilez…`; `workflow-plainnat` sorts them as two names. Owner's
+     question (`tex/STYLE-project.md`).
+  4. **G2's access date.** The owner's `NOTES.md` records no date read;
+     `ACCESSED=2026-12-12` is the day it was committed (`b878864`), a
+     stand-in. Logged as issue 23; at item 4.1 the owner gives the date.
+  5. **ACM prints the note straight after the URL**: "…/view/4ttSWf
+     Accessed 2026-12-12." and "…/gfx-rs/wgpu Version v31.0.1, …", with
+     no punctuation between, while `workflow-plainnat` separates them
+     with a block. Logged as issue 22.
+  6. G3's title: the title slide's three lines ("Rendering Worlds with
+     Two Triangles / with raytracing on the GPU / in 4096 bytes") joined
+     in the T command's title case; words and order kept. G5's
+     `booktitle` is as fetched (already in title case); its `doi` keeps
+     DataCite's upper case (`10.2312/STAG.20141233`).
+
+  **G1, once the owner has saved the PDF** (the owner reads the author
+  and the access date from it and the about page):
+
+  ```sh
+  S="$PWD/build/refs/scratch.bib"
+  make -C tex bib-add BIB="$S" MANUAL=webpage PDF=<absolute path to the saved fbm.pdf> \
+    AUTHOR='Quilez, Inigo' TITLE='{fBM}' YEAR=2019 ACCESSED=<day saved> \
+    URL=https://iquilezles.org/articles/fbm/
+  python3 tools/bibtool/bibtool.py check --bib "$S"
+  ```
 
 ## Open questions
 
