@@ -11,12 +11,20 @@ library only and Python 3.9 compatible, so it runs with macOS's
     make -C tex bib-add DOI=10.1007/PL00009321 [SURNAME=shewchuk] [TITLE=...]
     make -C tex bib-add DOI=... PDF=<paper.pdf> [AUTHOR=...] [TITLE=...]
     make -C tex bib-add ARXIV=0901.4107
-    make -C tex bib-add URL=https://github.com/<owner>/<repo>
+    make -C tex bib-add URL=https://github.com/<owner>/<repo> [TAG=<tag>]
+                        [CARGO_TOML=<path in the repository>] [AUTHOR=...]
     make -C tex bib-add URL=https://<gitlab host>/<group>/.../<project>
     make -C tex bib-add URL=https://proceedings.mlr.press/v<N>/<id>.html
     make -C tex bib-add MANUAL=inproceedings|phdthesis|mastersthesis PDF=<paper.pdf>
                         AUTHOR=... TITLE=... YEAR=... URL=<the work's url>
-                        BOOKTITLE=... [PAGES=N--M] | SCHOOL=...
+                        BOOKTITLE=... [PAGES=N--M] | SCHOOL=... [OWNER_CHECKED=1]
+    make -C tex bib-add MANUAL=webpage PDF=<saved page.pdf> | NOTES=<NOTES.md>
+                        AUTHOR=... TITLE=... [YEAR=...] ACCESSED=YYYY-MM-DD URL=...
+    make -C tex bib-add MANUAL=talk PDF=<slides.pdf> AUTHOR=... TITLE=... EVENT=...
+                        YEAR=... [MONTH=aug] ACCESSED=YYYY-MM-DD URL=...
+    make -C tex bib-add MANUAL=incollection PDF=<saved chapter.pdf> AUTHOR=... TITLE=...
+                        BOOKTITLE=... PUBLISHER=... YEAR=... URL=...
+                        [EDITORS=...] [CHAPTER=N] [PAGES=N--M]
     make -C tex bib-refresh KEY=<key> [TITLE=...] [SURNAME=...] [REKEY=1]
                                       [PDF=... AUTHOR=...]
     make -C tex bib-check
@@ -24,10 +32,14 @@ library only and Python 3.9 compatible, so it runs with macOS's
 or directly:
 
     python3 tools/bibtool/bibtool.py add --doi DOI | --arxiv ID | --url URL [--author A]
+                                         [--tag TAG] [--cargo-toml PATH]
                                          [--title T] [--pdf PDF] [--surname S] [--bib FILE]
-    python3 tools/bibtool/bibtool.py add --manual TYPE --pdf PDF --author A --title T
-                                         --year Y --url URL [--booktitle B [--pages P]]
-                                         [--school S] [--surname S] [--bib FILE]
+    python3 tools/bibtool/bibtool.py add --manual KIND --pdf PDF | --notes NOTES
+                                         --author A --title T [--year Y] --url URL
+                                         [--booktitle B [--pages P]] [--school S]
+                                         [--publisher P] [--editor E] [--chapter N]
+                                         [--accessed D] [--event E] [--month M]
+                                         [--owner-checked] [--surname S] [--bib FILE]
     python3 tools/bibtool/bibtool.py refresh KEY [--title T] [--author A] [--pdf PDF]
                                              [--surname S] [--rekey] [--bib FILE]
     python3 tools/bibtool/bibtool.py check [--bib FILE]
@@ -48,8 +60,11 @@ Sources, never memory
 - URL: a PMLR paper page, https://proceedings.mlr.press/v<N>/<id>.html,
   through PMLR's own BibTeX on that page. See "PMLR entries".
 
-A work with none of these (a thesis, or a paper with no DOI) is added by
-hand from a local PDF, with nothing fetched: see "Manual entries".
+A work with none of these (a thesis, a paper with no DOI, a web page, a
+talk's slides) is added by hand from a local PDF, with nothing fetched: see
+"Manual entries". URL= on any other host is refused with what to do
+instead (UNKNOWN_HOST_ADVICE: a Shadertoy page is a web page, a video is
+not cited, a crate is cited by its repository).
 
 Fetched fields are kept as fetched, except for one fixed set of mechanical
 conversions from source markup to LaTeX, applied to every field except the
@@ -83,6 +98,14 @@ each field it changes:
     @inbook with a booktitle @incollection (Crossref's BibTeX for a book
                              chapter; the styles drop @inbook's booktitle,
                              so the entry printed no venue)
+    @misc with a doi, a      @inproceedings with booktitle = the journal
+    journal and publisher    (DataCite's record of a paper in the
+    The Eurographics         Eurographics Digital Library: neither style
+    Association              prints a @misc's journal, so the venue was
+                             lost; owner, 2026-12-13); with no pages,
+                             pages from the url's handle suffix
+                             (.../10.2312/stag.20141233.001-008 -> 1--8);
+                             keywords and language kept as fetched
     booktitle "... - SODA '06", series SODA '06
                              the repeated series is dropped from the booktitle
     booktitle (any case)     title case: each all-lower-case word
@@ -146,6 +169,15 @@ fetched, the value written and the source that shows it. `add` and
 the record no longer holds the wrong value, both refuse: the source has
 changed, so check it and update the table. Adding a row needs the owner's
 agreement: each row is a decision about the project's sources.
+
+Book and chapter records are the usual case (owner, 2026-12-13): Crossref
+gives some books no edition, so editions differ only by year (a row with
+"fetched": null adds edition), some chapters no editors (adds editor),
+and some names split wrongly (10.1016/b978-155860848-1/50045-0 gives
+"Kenton Musgrave, F.": a row on author writes "Musgrave, F. Kenton").
+Rows apply before the key is derived, so that chapter's key is
+musgrave<year><word>. Each row's source is the publisher's page or the
+book's front matter.
 
 Owner-given title
 -----------------
@@ -244,7 +276,30 @@ URL shape (a branch, a file, a query) is refused.
 
 with the repository URL as the forge gives it (GitHub's html_url,
 GitLab's web_url) and the commit's committer date in UTC (GitLab gives it
-with the committer's offset). Source order:
+with the committer's offset).
+
+`add --url URL --tag TAG` (TAG=) pins the commit of a release tag instead,
+and writes note = {Version <tag>, commit <sha>, <commit date>} (the tag
+LaTeX-escaped: v1_0 is v1\\_0); the year, and so the key, is the tagged
+commit's (or date-released of the CITATION.cff at it). The tag must exist:
+on GitHub, /repos/<owner>/<repo>/git/ref/tags/<tag> must answer (so a
+branch name is refused) before /commits/refs/tags/<tag> gives the tagged
+commit (a branch of the same name cannot answer instead; a tag's / stay
+unencoded, as GitHub answered for googleapis/google-cloud-go's
+storage/v1.30.0, 2026-12-13); on GitLab, /projects/<path>/repository/
+tags/<tag> gives it (the tag URL-encoded, / as %2F, as GitLab's API
+documents; not measured with such a tag). An unknown tag is refused
+with the address of the repository's tag list. Which tag: whoever runs the
+tool reads the crate's version in Cargo.lock (the release the build uses),
+finds the matching tag in the repository's tag list (v31.0.1; workspaces
+often tag <crate>-v<version>) and passes it; bibtool only checks that it
+exists. Without --tag, `add` prints a reminder that a crate the build
+uses is pinned to its release. `check` stays offline and does not compare
+the pin with Cargo.lock; a dependency bump that changes a cited crate's
+version needs a new `add` with the new tag (`refresh` re-fetches no
+software entry).
+
+Source order for the authors, all read at the pinned commit:
 
 1. The repository's CITATION.cff at the pinned commit, if it has one:
    authors (family-names / given-names / name-particle / name-suffix, or
@@ -253,19 +308,46 @@ with the committer's offset). Source order:
    bibliography, the file describes a paper we cite, not the code: go to 2.
    If it gives the software a DOI (doi, or an identifiers item of type
    doi), `add` refuses and names the `bib-add DOI=...` to run instead.
-2. Otherwise the forge's metadata: on GitHub the owner's display name
+2. Otherwise the authors of the crate's Cargo.toml: --cargo-toml PATH
+   (CARGO_TOML=, a path in the repository, such as wgpu/Cargo.toml;
+   default Cargo.toml at its root), following authors.workspace = true (or
+   authors = { workspace = true }) to the root Cargo.toml's
+   [workspace.package]; a workspace root with no [package] gives its
+   [workspace.package] authors, and `add` says so (pass CARGO_TOML= for a
+   member crate's own). The root Cargo.toml is read for every repository
+   without a usable CITATION.cff, Rust or not: when it is missing, not
+   UTF-8 text, written in a way bibtool does not read, or gives no authors
+   or authors it refuses, `add` prints why and goes on to 3 (only a failed
+   request, such as a rate limit, stops it). A file named with
+   --cargo-toml is refused instead in those cases: it was asked for.
+   Each author is written as given with its <email> dropped, joined by
+   "and"; a name with developers, contributors, team, authors or project
+   in it is braced as an organisation, and one with a comma or the word
+   "and" is refused. `add` prints the file and table it used. Cargo.toml
+   is TOML, which Python 3.9's standard library cannot read (tomllib is
+   3.11+): cargo_authors reads only the authors array (one-line basic or
+   literal strings) of [package] and [workspace.package], skipping other
+   tables, comments and multi-line strings, and refuses any other way of
+   writing those authors rather than guess. When Cargo.toml gives no
+   authors, or they are doubtful (a single maintainer for a large
+   project, an organisation for a personal crate), ask the owner for
+   --author (AUTHOR=).
+3. Otherwise the forge's metadata: on GitHub the owner's display name
    as author (braced for an organization; refused if the owner has none),
    on GitLab the project namespace's name (braced for a group, as
    pycodegen is for pystencils and lbmpy); the repository name as title,
    the commit's year. The description is only printed. The owner may be
    a maintainer, a group or a mirror's owner rather than
    the code's authors; then `add --author 'Last, First and ...'` writes
-   that BibTeX author field instead. It is the one field not fetched: the
+   that BibTeX author field instead (it also replaces Cargo.toml's
+   authors, and then no Cargo.toml is read; --cargo-toml with it is
+   refused). It is the one field not fetched: the
    owner gives it, never memory. It is refused with arXiv sources (and
    with DOI sources unless --pdf backs it; see "PDF-backed author and
    title"),
-   when a CITATION.cff is used, and when it is not one line with balanced
-   braces and no HTML. It is written as given (BibTeX, not escaped).
+   when a CITATION.cff is used (as --cargo-toml is), and when it is not one
+   line with balanced braces and no HTML. It is written as given (BibTeX,
+   not escaped).
 
 These fields come from JSON or YAML, not BibTeX, so instead of the HTML
 conversions they get LaTeX specials escaped (\\ { } $ & % # _ ~ ^) and
@@ -310,13 +392,23 @@ not resolve at doi.org), a thesis in a repository that refuses scripts
     add --manual phdthesis|mastersthesis --pdf P --author A --title T
         --year Y --school S --url U
 
-Nothing is fetched but a check that U exists: a handle
+Nothing is fetched but a check that U exists (check_manual_url): a handle
 (https://hdl.handle.net/<prefix>/<suffix>) through the Handle System's
-REST API (https://hdl.handle.net/api/handles/...), any other URL by a GET
-that must succeed. U is the work's landing page, handle or the authors'
-copy. Every other value is read from the PDF's own text or, for what the
+REST API (https://hdl.handle.net/api/handles/...); any other URL by a GET
+that must succeed or, if the site answers an HTTP error status (many
+refuse scripts), by the Internet Archive's availability API
+(https://archive.org/wayback/available?url=U), which must name a snapshot
+with status 200 (owner, 2026-12-13). That shows only that the archive once
+received U, not that the page exists now: the PDF, read by the owner, ties
+the entry to the page. Failing both (or on a network error, which is not
+sent to the archive), `add` refuses, printing both answers: the owner
+opens U in their own browser and saves a PDF of it, and the entry is then
+added with --owner-checked (OWNER_CHECKED=1), which `add` prints and the
+hand-over names. This holds for every manual kind. One request to the site and one to the archive: nothing tries to
+get past a site's refusal of robots or agents. U is the work's landing
+page, handle or the authors' copy. Every other value is read from the PDF's own text or, for what the
 PDF does not print (an authors' copy may not name its venue, year or
-pages), from a web page the PR names, such as an author's publication
+pages), from a web page the hand-over names, such as an author's publication
 list: never from memory. `add` prints every field to check against its
 source; the PR says where each was read. The entry is written
 
@@ -331,7 +423,53 @@ source; the PR says where each was read. The entry is written
 
 (booktitle, year, pages for @inproceedings; pdfsource after the title, as
 in every entry with one), with the usual
-conversions (& escaped, whitespace). Only these three types are allowed
+conversions (& escaped, whitespace).
+
+Web pages and talks (owner, 2026-12-13) are @misc entries whose
+howpublished, written by bibtool and never given, names the kind; the
+access date goes in note, since both styles a project uses print
+howpublished, url and note (neither prints urldate):
+
+    add --manual webpage --pdf P --author A --title T [--year Y]
+        --accessed YYYY-MM-DD --url U
+    add --manual talk --pdf P --author A --title T --event E --year Y
+        [--month M] --accessed YYYY-MM-DD --url U
+
+    @misc{<key>,
+      author       = {...},
+      title        = {...},
+      pdfsource    = {<basename>.pdf},
+      howpublished = {Web page},            or {Slides of a talk at <E>}
+      year         = {...},
+      month        = aug,                   (a talk, if --month)
+      url          = {...},
+      note         = {Accessed YYYY-MM-DD},
+    }
+
+P is a PDF of the page saved from the owner's browser (or the slides). A
+page that shows no year takes the access year, and `add` says so: the
+owner decides whether such a page is fit to cite. --accessed is the day
+the owner saved or read the page: a real date, not after today, not
+before the year. A Shadertoy shader is cited as a web page: its url must
+be https://www.shadertoy.com/view/<id> (www. added; any other path
+refused), and instead of --pdf it may be backed by the owner's notes on
+it, --notes <path from the project root to a file named NOTES.md>,
+recorded as notessource = {<path>} (BibTeX ignores it; unlike a PDF, the
+notes are committed, so the path is kept).
+
+A book chapter online with no DOI (owner, 2026-12-13; a chapter of an
+online book on a publisher's or vendor's site) is @incollection, from a
+PDF of the chapter's page saved by the owner, with the same url check:
+
+    add --manual incollection --pdf P --author A --title T --booktitle B
+        --publisher P --year Y --url U [--editor E] [--chapter N] [--pages N--M]
+
+written author, title, pdfsource, booktitle, editor, publisher, year,
+chapter, pages, url; the book's title, editors, publisher and year as the
+chapter's page or the book's front matter shows them. A book or chapter
+with a DOI goes through --doi; what its record lacks or gets wrong (no
+edition or editors, a name split wrongly) goes in the corrections table
+(see "Corrections"), not in a manual entry. Only these kinds are allowed
 (MANUAL_TYPES): another needs a test and the owner's agreement. Keys follow
 the convention. `refresh` refuses a manual entry: there is nothing to
 re-fetch, so changes go through the owner.
@@ -360,10 +498,22 @@ convention or are grandfathered; keys are unique and sorted; no two entries
 share a DOI, arXiv id or url (compared without scheme, www. or trailing
 slash; on GitHub and GITLAB_HOSTS also without .git and case); a bare month is one of
 BibTeX's macros (jan ... dec); no HTML is left in any field; a pdfsource
-field is a .pdf basename; a manual entry (pdfsource, no doi, eprint or
-PMLR url) is one of MANUAL_TYPES with its required fields, year and url and
-no other fields; no text stands between entries (comments go in the header,
-before the first entry).
+field is a .pdf basename; a manual entry (pdfsource or notessource, no
+doi, eprint or PMLR url) is a kind of MANUAL_TYPES (@inproceedings,
+@incollection, @phdthesis, @mastersthesis, or @misc told by its
+howpublished, Web page or Slides of a talk at <event>) with exactly one of
+pdfsource and notessource, its required fields, year and url and no other
+fields, and on a @misc one note = {Accessed YYYY-MM-DD}, a real date not
+after today nor before the year; a notessource is a path from the project
+root to an existing NOTES.md, on a web page at www.shadertoy.com only; a
+url on shadertoy.com is https://www.shadertoy.com/view/<id>; a software
+entry (@misc with a forge url) has note = {Commit <40-hex sha>, <date>}
+or {Version <tag>, commit <40-hex sha>, <date>}; no @misc has a journal
+(neither style prints it; a conference paper is @inproceedings); no text
+stands between entries (comments go in the header, before the first
+entry). `add` and `refresh` run the same check on the file with the
+new entry in place, before writing, and refuse (writing nothing) if it
+fails: they never write what `check` rejects.
 
 Configuration
 -------------
@@ -490,6 +640,10 @@ ARXIV_VERSION_RE = re.compile(r"v[0-9]+$")
 
 class BibError(Exception):
     """A problem the user must fix; printed without a traceback."""
+
+
+class NotText(BibError):
+    """A response that is not UTF-8 text (raised by `fetch`)."""
 
 
 class NotFound(BibError):
@@ -1057,9 +1211,51 @@ def venue_case(raw):
     return raw[0] + " ".join(out) + raw[-1]
 
 
+# Eurographics (DataCite) records (module docstring, the conversions table):
+# DataCite's BibTeX for a paper in the Eurographics Digital Library is a
+# @misc whose journal is the conference, which no style prints for @misc
+# (owner, 2026-12-13: written as @inproceedings).
+EG_PUBLISHER = "The Eurographics Association"
+EG_HANDLE_RE = re.compile(r"^https?://diglib\.eg\.org/handle/(10\.2312/[^/?#\s]+?)"
+                          r"\.([0-9]+)-([0-9]+)/?$", re.IGNORECASE)
+
+
+def eurographics_inproceedings(entry):
+    """A @misc with a DOI, publisher The Eurographics Association and a
+    journal (DataCite's record of a paper in the Eurographics Digital
+    Library) becomes @inproceedings with that journal as booktitle, and,
+    when it has no pages, pages from the handle's suffix of its url
+    (.../handle/10.2312/stag.20141233.001-008 -> 1--8). Changes `entry` in
+    place; returns [(field, old, new)]."""
+    if (entry.entry_type.lower() != "misc" or not entry_doi(entry)
+            or (entry.value("publisher") or "").strip() != EG_PUBLISHER
+            or not (entry.value("journal") or "").strip()):
+        return []
+    changes = [("type", "@" + entry.entry_type, "@inproceedings")]
+    entry.entry_type = "inproceedings"
+    journal = entry.get("journal")
+    changes.append(("journal", "journal = " + journal, "booktitle = " + journal))
+    fields = []
+    for n, v in entry.fields:
+        if n.lower() == "journal":
+            fields.append(("booktitle", v))
+            m = EG_HANDLE_RE.match((entry.value("url") or "").strip())
+            if entry.get("pages") is None and m and normalize_doi(m.group(1)) == entry_doi(entry):
+                first, last = int(m.group(2)), int(m.group(3))
+                if 0 < first <= last:
+                    pages = "{%d--%d}" % (first, last)
+                    fields.append(("pages", pages))
+                    changes.append(("pages", "(none; the url's handle ends .%s-%s)"
+                                    % (m.group(2), m.group(3)), pages))
+        else:
+            fields.append((n, v))
+    entry.fields = fields
+    return changes
+
+
 def convert_entry(entry):
     """Convert an entry's fields in place; return [(field, old, new)]."""
-    changes = []
+    changes = eurographics_inproceedings(entry)
     new_fields = []
     if entry.entry_type.lower() == "inbook" and entry.value("booktitle"):
         changes.append(("type", "@" + entry.entry_type, "@incollection"))
@@ -1116,19 +1312,75 @@ def load_grandfathered(bib_path):
 
 
 def manual_problems(e):
-    """What a manual entry (is_manual) lacks: one of MANUAL_TYPES, with its
-    required fields, a year and a url; no fields beyond those."""
+    """What a manual entry (is_manual) lacks: a kind of MANUAL_TYPES (for
+    @misc, told by its howpublished), with its required fields, a year and
+    a url; no fields beyond those; exactly one of pdfsource and
+    notessource; on a web page or talk, note = {Accessed YYYY-MM-DD}."""
     t = e.entry_type.lower()
-    if t not in MANUAL_TYPES:
-        return ["a manual entry (%s, no doi or eprint) must be @%s, not @%s"
-                % (PDF_FIELD, " / @".join(sorted(MANUAL_TYPES)), e.entry_type)]
-    required, optional = MANUAL_TYPES[t]
-    out = ["a manual @%s entry needs a %s field" % (t, n)
+    kind = manual_kind(e)
+    if kind is None:
+        if t == "misc":
+            return ["a manual @misc entry's howpublished must be {%s} or {%s<event>} (written by "
+                    "bibtool add), got %r" % (WEBPAGE_MARKER, TALK_MARKER, e.value("howpublished"))]
+        types = sorted(set(v[0] for v in MANUAL_TYPES.values()))
+        return ["a manual entry (%s or %s, no doi or eprint) must be @%s, not @%s"
+                % (PDF_FIELD, NOTES_FIELD, " / @".join(types), e.entry_type)]
+    _, required, optional = MANUAL_TYPES[kind]
+    what = "manual @%s entry" % t if t != "misc" else "manual @misc entry (%s)" % kind
+    out = ["a %s needs a %s field" % (what, n)
            for n in ("author", "title", "year", "url") + required if not e.value(n)]
-    allowed = set(("author", "title", "year", "url", PDF_FIELD) + required + optional)
-    out += ["field %s is not one of a manual @%s entry's (%s)"
-            % (n, t, ", ".join(sorted(allowed))) for n, _ in e.fields if n.lower() not in allowed]
+    allowed = set(("author", "title", "year", "url", PDF_FIELD, NOTES_FIELD) + required + optional)
+    out += ["field %s is not one of a %s's (%s)"
+            % (n, what, ", ".join(sorted(allowed))) for n, _ in e.fields if n.lower() not in allowed]
+    if (e.value(PDF_FIELD) is None) == (e.value(NOTES_FIELD) is None):
+        out.append("a manual entry needs exactly one of %s and %s" % (PDF_FIELD, NOTES_FIELD))
+    if t == "misc" and e.value("note") is not None:
+        p = accessed_problem(e.value("note"), e.value("year"))
+        if p:
+            out.append(p)
     return out
+
+
+def notessource_problems(e):
+    """A notessource field is allowed only on a manual web page whose url
+    is a Shadertoy page, and must name the owner's NOTES.md."""
+    notes = e.value(NOTES_FIELD)
+    if notes is None:
+        return []
+    out = []
+    try:
+        shader = shadertoy_url(e.value("url"))
+    except BibError:
+        shader = None  # reported by the url rule
+    if not is_manual(e) or manual_kind(e) != "webpage" or shader is None:
+        out.append("%s is only for a manual web page on www.shadertoy.com" % NOTES_FIELD)
+    p = notes_problem(notes)
+    if p:
+        out.append(p)
+    return out
+
+
+SOFTWARE_NOTE_RE = re.compile(r"^(Commit|Version (?:[A-Za-z0-9.+/-]|\\_)+, commit) [0-9a-f]{40}, "
+                              r"[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+
+
+def software_problem(e):
+    """A software entry (@misc with a repository url on GitHub or an allowed
+    GitLab host, no doi, eprint, pdfsource or notessource) must pin a
+    commit: note = {Commit <sha>, <YYYY-MM-DD>}, or with --tag
+    {Version <tag>, commit <sha>, <YYYY-MM-DD>}."""
+    if (e.entry_type.lower() != "misc" or e.value("doi") or e.value("eprint")
+            or e.value(PDF_FIELD) is not None or e.value(NOTES_FIELD) is not None):
+        return None
+    try:
+        parse_forge_url(e.value("url"))
+    except BibError:
+        return None
+    if not SOFTWARE_NOTE_RE.match((e.value("note") or "").strip()):
+        return ("a software entry's note must be `Commit <40-hex sha>, <YYYY-MM-DD>` or `Version "
+                "<tag>, commit <40-hex sha>, <YYYY-MM-DD>` (written by bibtool add), got %r"
+                % e.value("note"))
+    return None
 
 
 def check_bib(bib, grandfathered=frozenset()):
@@ -1179,12 +1431,30 @@ def check_bib(bib, grandfathered=frozenset()):
         if m:
             bad(e, m)
         pdf = e.value(PDF_FIELD)
-        if pdf is not None:
-            if not PDF_NAME_RE.match(pdf.strip()):
-                bad(e, "%s must be the basename of a .pdf file, got %r" % (PDF_FIELD, pdf))
-            if is_manual(e):
-                for p in manual_problems(e):
-                    bad(e, p)
+        if pdf is not None and not PDF_NAME_RE.match(pdf.strip()):
+            bad(e, "%s must be the basename of a .pdf file, got %r" % (PDF_FIELD, pdf))
+        if is_manual(e):
+            for p in manual_problems(e):
+                bad(e, p)
+        for p in notessource_problems(e):
+            bad(e, p)
+        try:
+            shader = shadertoy_url(e.value("url"))
+            if shader is not None and shader != e.value("url").strip():
+                raise BibError("a Shadertoy url must be https://www.shadertoy.com/view/<id>, "
+                               "got %r" % e.value("url"))
+        except BibError as err:
+            bad(e, str(err))
+        m = software_problem(e)
+        if m:
+            bad(e, m)
+        if e.entry_type.lower() == "misc" and e.get("journal") is not None:
+            bad(e, "a @misc entry has a journal field, which no style prints for @misc; the "
+                "record was not recognised as a Eurographics paper (publisher The Eurographics "
+                "Association), the one kind bibtool writes as @inproceedings. Stop and ask the "
+                "owner: the corrections table changes fields, not the type, so such a record "
+                "needs another source for the work or a conversion added to bibtool in "
+                "sally_workflow")
         for p in markup_problems(e):
             bad(e, p)
     return problems
@@ -1202,12 +1472,16 @@ def fetch(url, accept=None):
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-            return resp.read().decode("utf-8")
+            body = resp.read()
     except urllib.error.HTTPError as err:
         msg = "fetching %s failed: HTTP %d %s" % (url, err.code, err.reason)
         raise (NotFound if err.code == 404 else BibError)(msg)
     except (urllib.error.URLError, OSError) as err:
         raise BibError("fetching %s failed: %s" % (url, err))
+    try:
+        return body.decode("utf-8")
+    except UnicodeDecodeError as err:
+        raise NotText("fetching %s: the response is not UTF-8 text (%s)" % (url, err))
 
 
 def doi_url(doi):
@@ -1634,6 +1908,42 @@ def entry_url(entry):
     return normalize_url(entry.value("url"))
 
 
+# What to do instead, for a URL= on a host that is neither a forge bibtool
+# reads nor PMLR: (hosts, advice). Any other host gets UNKNOWN_HOST_OTHER.
+UNKNOWN_HOST_ADVICE = (
+    (("shadertoy.com", "www.shadertoy.com"),
+     "a Shadertoy shader is cited as a web page: MANUAL=webpage with a PDF of the page saved "
+     "from the owner's browser (PDF=) or the owner's NOTES.md for the shader (NOTES=), and "
+     "URL=https://www.shadertoy.com/view/<id>; or, if the shader's source lives on GitHub, "
+     "URL=<that repository>"),
+    (("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "bilibili.com",
+      "www.bilibili.com"),
+     "videos are not cited as sources and are never bibliography entries; see the project's "
+     "own rule for noting one (tex/STYLE-project.md), if it has one"),
+    (("crates.io", "www.crates.io"),
+     "cite the crate's repository, pinned to the release the build uses: URL=<repository> "
+     "TAG=<tag> (crates.io's page for the crate names the repository; the version is in "
+     "Cargo.lock, its tag in the repository's tag list)"),
+)
+UNKNOWN_HOST_OTHER = (
+    "for a web page or a talk's slides, MANUAL=webpage or MANUAL=talk, and for a book chapter "
+    "online with no DOI, MANUAL=incollection, with a PDF of it (PDF=; tex/AGENTS.md, "
+    "\"Manual entries\"); a GitLab instance is added to bibtool.gitlab_hosts in "
+    "workflow.json, with the owner's agreement")
+
+
+def unknown_host_message(host):
+    """The refusal of URL= on a host bibtool does not fetch, saying what
+    URL= takes and what to do instead (UNKNOWN_HOST_ADVICE)."""
+    advice = UNKNOWN_HOST_OTHER
+    for hosts, text in UNKNOWN_HOST_ADVICE:
+        if host in hosts:
+            advice = text
+    return ("unknown host %s: URL= fetches software from GitHub and these GitLab instances "
+            "(GITLAB_HOSTS): %s, and PMLR paper pages (%s). Instead: %s"
+            % (host, ", ".join(GITLAB_HOSTS), ", ".join(PMLR_HOSTS), advice))
+
+
 def parse_forge_url(url):
     """(forge, host, path) of a repository URL on an allowed forge:
     ("github", "github.com", "<owner>/<repo>") or
@@ -1648,10 +1958,7 @@ def parse_forge_url(url):
     elif host in GITLAB_HOSTS:
         forge, shape = "gitlab", "https://%s/<group>/.../<project>" % host
     else:
-        raise BibError("unknown host %s: bibtool fetches software entries from GitHub and from "
-                       "these GitLab instances only: %s (GITLAB_HOSTS; a new GitLab instance is "
-                       "added to bibtool.gitlab_hosts in workflow.json, with the owner's "
-                       "agreement)" % (host, ", ".join(GITLAB_HOSTS)))
+        raise BibError(unknown_host_message(host))
     parts = [p for p in u.path.split("/") if p]
     if parts:
         parts[-1] = re.sub(r"\.git$", "", parts[-1])
@@ -1702,15 +2009,230 @@ def cff_author(a):
     raise BibError("CITATION.cff: an author has neither family-names nor name")
 
 
-def software_entry(author, title, year, repo_url, sha, date):
+def software_entry(author, title, year, repo_url, sha, date, tag=None):
+    note = ("Version %s, commit %s, %s" % (latex_escape(tag), sha, date) if tag
+            else "Commit %s, %s" % (sha, date))
     fields = [
         ("author", "{%s}" % author),
         ("title", "{%s}" % title),
         ("year", "{%s}" % year),
         ("url", "{%s}" % repo_url),
-        ("note", "{Commit %s, %s}" % (sha, date)),
+        ("note", "{%s}" % note),
     ]
     return Entry("misc", "new", fields)
+
+
+# Release tags (--tag) and Cargo.toml (see "Software entries").
+
+FORGE_TAG_RE = re.compile(r"^[A-Za-z0-9_.+-]+(/[A-Za-z0-9_.+-]+)*$")
+CARGO_TOML = "Cargo.toml"
+CARGO_PATH_RE = re.compile(r"^([A-Za-z0-9_.+-]+/)*Cargo\.toml$")
+# A Cargo.toml author with one of these words is an organisation, braced.
+CARGO_ORG_RE = re.compile(r"\b(developers|contributors|team|authors|project)\b", re.IGNORECASE)
+CARGO_WORKSPACE = "workspace"  # cargo_authors: authors.workspace = true
+
+
+def check_tag(tag):
+    """--tag as given: a tag name of letters, digits and . _ + - (with /
+    between parts). Raises BibError."""
+    t = (tag or "").strip()
+    if not FORGE_TAG_RE.match(t) or any(p in (".", "..") for p in t.split("/")):
+        raise BibError("--tag %r is not a tag name bibtool takes (letters, digits and . _ + -, "
+                       "parts joined by /)" % tag)
+    return t
+
+
+def check_cargo_toml(path):
+    """--cargo-toml as given: a path in the repository, from its root, to a
+    file named Cargo.toml. Raises BibError."""
+    p = (path or "").strip()
+    if not CARGO_PATH_RE.match(p) or any(x in (".", "..") for x in p.split("/")):
+        raise BibError("--cargo-toml %r is not a path from the repository's root to a "
+                       "Cargo.toml (e.g. wgpu/Cargo.toml)" % path)
+    return p
+
+
+def _toml_statements(text, where):
+    """The statements of a TOML text, as (line, text) pairs: a table header
+    or a key = value, with comments dropped and a value that spans lines
+    (an array) joined. Strings are kept as written. Raises BibError."""
+    def fail(line, msg):
+        raise BibError("%s line %d: %s (bibtool reads only the authors of [package] and "
+                       "[workspace.package]; ask the owner for AUTHOR=)" % (where, line, msg))
+
+    out, cur, depth, line, start, i, n = [], [], 0, 1, 1, 0, len(text)
+    while i < n:
+        c = text[i]
+        if not "".join(cur).strip():
+            start = line
+        if text.startswith('"""', i) or text.startswith("'''", i):
+            j = text.find(text[i:i + 3], i + 3)
+            if j < 0:
+                fail(line, "an unterminated multi-line string")
+            while text.startswith(text[i], j + 3) and j + 3 < n:
+                j += 1  # up to two quotes before the closing three belong to the string
+            cur.append(text[i:j + 3])
+            line += text.count("\n", i, j + 3)
+            i = j + 3
+            continue
+        if c in "\"'":
+            j = i + 1
+            while j < n and text[j] != c and text[j] != "\n":
+                j += 2 if c == '"' and text[j] == "\\" else 1
+            if j >= n or text[j] != c:
+                fail(line, "an unterminated string")
+            cur.append(text[i:j + 1])
+            i = j + 1
+            continue
+        if c == "#":
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if c in "[{":
+            depth += 1
+        elif c in "]}":
+            depth -= 1
+            if depth < 0:
+                fail(line, "an unmatched %s" % c)
+        if c == "\n":
+            line += 1
+            if depth == 0:
+                if "".join(cur).strip():
+                    out.append((start, "".join(cur).strip()))
+                cur = []
+                i += 1
+                continue
+        cur.append(c)
+        i += 1
+    if depth != 0:
+        fail(line, "an unclosed [ or {")
+    if "".join(cur).strip():
+        out.append((start, "".join(cur).strip()))
+    return out
+
+
+TOML_ESCAPES = {"b": "\b", "t": "\t", "n": "\n", "f": "\f", "r": "\r", '"': '"', "\\": "\\"}
+TOML_STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"|\'([^\']*)\'')
+TOML_ESCAPE_RE = re.compile(r"\\(u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)")
+
+
+def _toml_string_array(value, fail):
+    """A TOML array of one-line strings, as a list. Anything else: fail(msg)."""
+    v = value.strip()
+    if not (v.startswith("[") and v.endswith("]")):
+        fail("authors is not an array")
+    items, i, body = [], 0, v[1:-1]
+    while True:
+        while i < len(body) and body[i] in " \t\r\n":
+            i += 1
+        if i >= len(body):
+            break
+        if body.startswith('"""', i) or body.startswith("'''", i):
+            fail("a multi-line string in authors")
+        m = TOML_STRING_RE.match(body, i)
+        if not m:
+            fail("authors holds something other than strings")
+        if m.group(1) is not None:
+            def esc(e):
+                k = e.group(1)
+                if k[0] in "uU":
+                    return chr(int(k[1:], 16))
+                if k not in TOML_ESCAPES:
+                    fail("an unknown escape \\%s in authors" % k)
+                return TOML_ESCAPES[k]
+            items.append(TOML_ESCAPE_RE.sub(esc, m.group(1)))
+        else:
+            items.append(m.group(2))
+        i = m.end()
+        while i < len(body) and body[i] in " \t\r\n":
+            i += 1
+        if i < len(body):
+            if body[i] != ",":
+                fail("authors holds something other than strings")
+            i += 1
+    return items
+
+
+def _toml_key(raw):
+    return re.sub(r"\s*\.\s*", ".", raw.strip())
+
+
+def cargo_authors(text, where="Cargo.toml"):
+    """The authors that a Cargo.toml gives, read from the subset of TOML
+    bibtool understands: {"package": a list, CARGO_WORKSPACE (authors.workspace
+    = true) or None, "has_package": whether it has a [package] table,
+    "workspace": [workspace.package]'s list or None}. Any other way of
+    writing authors in those tables (or the tables as dotted keys or inline
+    tables) is refused rather than guessed. Raises BibError."""
+    found = {"package": None, "has_package": False, "workspace": None}
+    table = None
+    for line, st in _toml_statements(text, where):
+        def fail(msg):
+            raise BibError("%s line %d: %s (bibtool reads only the authors of [package] and "
+                           "[workspace.package]; ask the owner for AUTHOR=)" % (where, line, msg))
+        if st.startswith("["):
+            inner = st[2:-2] if st.startswith("[[") and st.endswith("]]") else st[1:-1]
+            if not st.endswith("]"):
+                fail("a table header with text after it")
+            table = _toml_key(inner)
+            if table in ("package.authors", "workspace.package.authors"):
+                fail("authors written as a table")
+            if table == "package":
+                found["has_package"] = True
+            continue
+        k = -1
+        for m in re.finditer(r'"(?:[^"\\]|\\.)*"|\'[^\']*\'|=', st):
+            if m.group(0) == "=":
+                k = m.start()
+                break
+        if k < 0:
+            fail("a line that is neither a table header nor key = value")
+        key, value = _toml_key(st[:k]), st[k + 1:].strip()
+        full = (table + "." + key) if table else key
+        if full.startswith("package.authors") or full.startswith("workspace.package.authors"):
+            slot = "package" if full.startswith("package.") else "workspace"
+            rest = full[len("package.authors" if slot == "package"
+                            else "workspace.package.authors"):]
+            if table not in ("package", "workspace.package"):
+                fail("authors given as a dotted key outside its table")
+            if found[slot] is not None:
+                fail("authors given twice")
+            if rest == "" and value.startswith("["):
+                found[slot] = _toml_string_array(value, fail)
+            elif slot == "package" and ((rest == ".workspace" and value == "true") or (
+                    rest == "" and re.match(r"^\{\s*workspace\s*=\s*true\s*\}$", value))):
+                found[slot] = CARGO_WORKSPACE
+            else:
+                fail("authors written in a form bibtool does not read: %s" % st)
+        elif table is None and (key in ("package", "workspace") or key.startswith("package.")
+                                or key.startswith("workspace.package")):
+            fail("the %s table written as a key, not as [%s]" % (key.split(".")[0], key))
+        elif table == "workspace" and key.startswith("package"):
+            fail("[workspace.package] written as a key of [workspace]")
+    return found
+
+
+def cargo_author_field(names, where):
+    """Cargo.toml's authors as a BibTeX author field: each name as given,
+    its <email> dropped, joined by "and"; a name with developers,
+    contributors, team, authors or project in it is braced as an
+    organisation. A name BibTeX would misread (a comma, the word "and")
+    is refused. Raises BibError."""
+    out = []
+    for raw in names:
+        name = re.sub(r"\s*<[^<>]*>\s*$", "", raw).strip()
+        if not name or "<" in name or ">" in name:
+            raise BibError("%s: author %r is not a name (with an optional <email>); ask the "
+                           "owner for AUTHOR=" % (where, raw))
+        name = latex_escape(name)
+        if CARGO_ORG_RE.search(name):
+            out.append("{" + name + "}")
+        elif "," in name or re.search(r"\band\b", name, re.IGNORECASE) or "{" in name:
+            raise BibError("%s: author %r would be misread by BibTeX; ask the owner for "
+                           "AUTHOR=" % (where, raw))
+        else:
+            out.append(name)
+    return " and ".join(out)
 
 
 def _check_owner_field(option, value, example):
@@ -1930,16 +2452,20 @@ def utc_date(stamp, url):
 
 class ForgeRepo(object):
     """What fetch_url needs from a forge, for one repository pinned to the
-    head of its default branch."""
+    head of its default branch, or to a tag."""
 
     def __init__(self, forge, repo_url, branch, sha, date, name, description, fork,
-                 cff, owner_author):
+                 read_file, owner_author, tag=None):
         self.forge = forge              # "GitHub" or "GitLab (<host>)", for messages
         self.repo_url = repo_url        # the repository's web URL, as the forge gives it
         self.branch, self.sha, self.date = branch, sha, date
+        self.tag = tag                  # the tag pinned (--tag), or None for the branch head
         self.name, self.description, self.fork = name, description, fork
-        self.cff = cff                  # () -> CITATION.cff text at sha, or None
+        self.read_file = read_file      # (path) -> the file's text at sha, or None
         self.owner_author = owner_author  # (log) -> the owner's name as a BibTeX author
+
+    def cff(self):
+        return self.read_file("CITATION.cff")
 
 
 def _check_sha(sha, url):
@@ -1948,19 +2474,40 @@ def _check_sha(sha, url):
     return sha
 
 
-def _github_repo(path, fetcher):
+def _no_tag(tag, repo_url):
+    return BibError("the repository has no tag %r (its tags: %s/tags); find the tag of the "
+                    "version Cargo.lock names in that list (workspaces often tag "
+                    "<crate>-v<version>)" % (tag, repo_url.rstrip("/")))
+
+
+def _github_repo(path, fetcher, tag=None):
+    """GitHub's REST API, unauthenticated: the repository, the head commit of
+    its default branch (or the commit of the tag `tag`: /git/ref/tags/<tag>
+    must answer, so an unknown tag or a branch name is refused, then
+    /commits/refs/tags/<tag> gives the tagged commit, never a branch of the
+    same name; the tag's / are kept, measured 2026-12-13 for
+    googleapis/google-cloud-go's storage/v1.30.0), and files at that commit."""
     base = "%s/repos/%s" % (GITHUB_API, path)
     info = _json(fetcher(base, GITHUB_JSON), base)
     branch = _need(info, ["default_branch"], base)
     repo_url = _need(info, ["html_url"], base)
-    commit_api = "%s/commits/%s" % (base, urllib.parse.quote(branch, safe=""))
+    if tag is not None:
+        quoted = urllib.parse.quote(tag, safe="/")
+        try:
+            fetcher("%s/git/ref/tags/%s" % (base, quoted), GITHUB_JSON)
+        except NotFound:
+            raise _no_tag(tag, repo_url)
+        commit_api = "%s/commits/refs/tags/%s" % (base, quoted)
+    else:
+        commit_api = "%s/commits/%s" % (base, urllib.parse.quote(branch, safe=""))
     commit = _json(fetcher(commit_api, GITHUB_JSON), commit_api)
     sha = _check_sha(_need(commit, ["sha"], commit_api), commit_api)
     date = utc_date(_need(commit, ["commit", "committer", "date"], commit_api), commit_api)
 
-    def cff():
+    def read_file(name):
         try:
-            return fetcher("%s/contents/CITATION.cff?ref=%s" % (base, sha), GITHUB_RAW)
+            return fetcher("%s/contents/%s?ref=%s" % (base, urllib.parse.quote(name, safe="/"),
+                                                      sha), GITHUB_RAW)
         except NotFound:
             return None
 
@@ -1968,7 +2515,8 @@ def _github_repo(path, fetcher):
         return _github_owner_author(info, base, fetcher, log)
 
     return ForgeRepo("GitHub", repo_url, branch, sha, date, _need(info, ["name"], base),
-                     info.get("description"), bool(info.get("fork")), cff, owner_author)
+                     info.get("description"), bool(info.get("fork")), read_file, owner_author,
+                     tag)
 
 
 def _github_owner_author(info, base, fetcher, log):
@@ -1988,9 +2536,10 @@ def _github_owner_author(info, base, fetcher, log):
     return author
 
 
-def _gitlab_repo(host, path, fetcher):
+def _gitlab_repo(host, path, fetcher, tag=None):
     """GitLab's REST API (v4), unauthenticated: the project, the head commit
-    of its default branch, and CITATION.cff at that commit."""
+    of its default branch (or the commit of `tag`, from
+    /repository/tags/<tag>), and files at that commit."""
     base = "https://%s/api/v4/projects/%s" % (host, urllib.parse.quote(path, safe=""))
     info = _json(fetcher(base, None), base)
     branch = _need(info, ["default_branch"], base)
@@ -1998,14 +2547,24 @@ def _gitlab_repo(host, path, fetcher):
     if urllib.parse.urlsplit(repo_url).hostname != host:
         raise BibError("unexpected response from %s: web_url %r is not on %s"
                        % (base, repo_url, host))
-    commit_api = "%s/repository/commits/%s" % (base, urllib.parse.quote(branch, safe=""))
-    commit = _json(fetcher(commit_api, None), commit_api)
+    if tag is not None:
+        tag_api = "%s/repository/tags/%s" % (base, urllib.parse.quote(tag, safe=""))
+        try:
+            commit_api, commit = tag_api, _json(fetcher(tag_api, None), tag_api).get("commit")
+        except NotFound:
+            raise _no_tag(tag, repo_url + "/-")
+        if not isinstance(commit, dict):
+            raise BibError("unexpected response from %s: no commit" % tag_api)
+    else:
+        commit_api = "%s/repository/commits/%s" % (base, urllib.parse.quote(branch, safe=""))
+        commit = _json(fetcher(commit_api, None), commit_api)
     sha = _check_sha(_need(commit, ["id"], commit_api), commit_api)
     date = utc_date(_need(commit, ["committed_date"], commit_api), commit_api)
 
-    def cff():
+    def read_file(name):
         try:
-            return fetcher("%s/repository/files/CITATION.cff/raw?ref=%s" % (base, sha), None)
+            return fetcher("%s/repository/files/%s/raw?ref=%s"
+                           % (base, urllib.parse.quote(name, safe=""), sha), None)
         except NotFound:
             return None
 
@@ -2023,26 +2582,109 @@ def _gitlab_repo(host, path, fetcher):
 
     return ForgeRepo("GitLab (%s)" % host, repo_url, branch, sha, date,
                      _need(info, ["name"], base), info.get("description"),
-                     bool(info.get("forked_from_project")), cff, owner_author)
+                     bool(info.get("forked_from_project")), read_file, owner_author, tag)
 
 
-def fetch_url(url, bib, fetcher=fetch, log=None, author=None):
+def _cargo_author(repo, cargo_toml, log):
+    """The BibTeX author from the crate's Cargo.toml at the pinned commit
+    (`cargo_toml`, a path in the repository, or None for the root's
+    Cargo.toml), following authors.workspace = true to the root's
+    [workspace.package]; None when it gives no authors. Without
+    `cargo_toml`, the root's Cargo.toml is read for every repository
+    without a usable CITATION.cff, Rust or not: when it is missing, not
+    text, or written in a way bibtool does not read (or gives authors it
+    refuses), `add` says why and goes on to the forge owner (None). A file
+    named with `cargo_toml` that is missing or unreadable is refused
+    (BibError), since it was asked for."""
+    if cargo_toml is not None:
+        return _cargo_author_from(repo, cargo_toml, repo.read_file(cargo_toml), log)
+    try:
+        text = repo.read_file(CARGO_TOML)
+    except NotText as err:  # any other failed fetch (a rate limit) still stops `add`
+        log("the root %s is not used: %s" % (CARGO_TOML, err))
+        return None
+    try:
+        # Reads no other file: every BibError here is about the text.
+        return _cargo_author_from(repo, None, text, log)
+    except BibError as err:
+        log("the root %s at commit %s is not used: %s" % (CARGO_TOML, repo.sha, err))
+    return None
+
+
+def _cargo_author_from(repo, cargo_toml, text, log):
+    """_cargo_author for the file `cargo_toml` (None: the root's), whose
+    text at the pinned commit is `text` (None: missing)."""
+    path = cargo_toml or CARGO_TOML
+    if text is None:
+        if cargo_toml:
+            raise BibError("the repository has no %s at commit %s" % (path, repo.sha))
+        log("the repository has no %s at its root" % CARGO_TOML)
+        return None
+    found = cargo_authors(text, path)
+    names, source = found["package"], "%s's [package]" % path
+    if names == CARGO_WORKSPACE:
+        if path == CARGO_TOML:
+            ws = found
+        else:
+            root = repo.read_file(CARGO_TOML)
+            if root is None:
+                raise BibError("%s has authors.workspace = true, but the repository has no %s "
+                               "at its root; ask the owner for AUTHOR=" % (path, CARGO_TOML))
+            ws = cargo_authors(root, CARGO_TOML)
+        names = ws["workspace"]
+        source = "%s's [workspace.package], which %s's authors.workspace = true names" % (
+            CARGO_TOML, path)
+        if not names:
+            raise BibError("%s has authors.workspace = true, but %s's [workspace.package] has "
+                           "no authors; ask the owner for AUTHOR=" % (path, CARGO_TOML))
+    elif names is None and not found["has_package"] and found["workspace"]:
+        names = found["workspace"]
+        source = ("%s's [workspace.package] (a workspace root, no [package]: pass "
+                  "CARGO_TOML=<crate>/Cargo.toml for the crate's own)" % path)
+    if not names:
+        log("%s at commit %s gives no authors" % (path, repo.sha))
+        return None
+    author = cargo_author_field(names, path)
+    log("author: from %s at commit %s, emails dropped: %s" % (source, repo.sha, author))
+    log("  if it is doubtful for this crate (one maintainer of a large project, an organisation "
+        "for a personal crate), ask the owner and add again with AUTHOR=")
+    return author
+
+
+def fetch_url(url, bib, fetcher=fetch, log=None, author=None, tag=None, cargo_toml=None):
     """A software entry for a repository on GitHub or an allowed GitLab
-    instance, pinned to the latest commit of its default branch. Source
-    order: the repository's CITATION.cff at that commit, unless its
-    preferred-citation DOI is already in `bib`; then (or without a
-    CITATION.cff) the forge's repository and owner metadata. A CITATION.cff
-    that gives the software a DOI is refused: add the DOI. `author`
-    (--author, given by the owner) replaces the owner's name when forge
-    metadata is used; with a CITATION.cff it is refused."""
+    instance, pinned to `tag` (--tag) or else to the latest commit of its
+    default branch. Source order for the authors: the repository's
+    CITATION.cff at that commit, unless its preferred-citation DOI is
+    already in `bib`; then (or without a CITATION.cff) the authors of the
+    crate's Cargo.toml (`cargo_toml`, default the root's); then the forge's
+    owner metadata. A CITATION.cff that gives the software a DOI is
+    refused: add the DOI. `author` (--author, given by the owner) replaces
+    Cargo.toml's authors and the owner's name; with a CITATION.cff it is
+    refused, and so is `cargo_toml`."""
     log = log or (lambda msg: None)
     if author is not None:
         author = check_author(author)
+    if tag is not None:
+        tag = check_tag(tag)
+    if cargo_toml is not None:
+        cargo_toml = check_cargo_toml(cargo_toml)
+        if author is not None:
+            raise BibError("--cargo-toml names where the authors are read, and --author gives "
+                           "them: give one")
     forge, host, path = parse_forge_url(url)
-    repo = _github_repo(path, fetcher) if forge == "github" else _gitlab_repo(host, path, fetcher)
+    if forge == "github":
+        repo = _github_repo(path, fetcher, tag)
+    else:
+        repo = _gitlab_repo(host, path, fetcher, tag)
     sha, date = repo.sha, repo.date
-    log("pinned %s at commit %s (%s), the head of its default branch %s"
-        % (repo.repo_url, sha, date, repo.branch))
+    if tag is not None:
+        log("pinned %s at tag %s: commit %s (%s)" % (repo.repo_url, tag, sha, date))
+    else:
+        log("pinned %s at commit %s (%s), the head of its default branch %s"
+            % (repo.repo_url, sha, date, repo.branch))
+        log("  no TAG= given: a crate the build uses is pinned to its release instead: its "
+            "version in Cargo.lock, the matching tag in the repository's tag list, then TAG=")
 
     cff_text = repo.cff()
     if cff_text is not None:
@@ -2056,32 +2698,42 @@ def fetch_url(url, bib, fetcher=fetch, log=None, author=None):
         cited = [e.key for e in bib.entries if pref and entry_doi(e) == pref]
         if cited:
             log("CITATION.cff's preferred-citation (DOI %s) is already in the bibliography as %s, "
-                "so it describes a paper we cite, not the code; using %s metadata instead"
+                "so it describes a paper we cite, not the code; using Cargo.toml's authors, else %s "
+                "metadata, instead"
                 % (pref, cited[0], repo.forge))
         else:
             if author is not None:
                 raise BibError("the repository's CITATION.cff names the authors; --author is "
                                "only for entries built from forge metadata")
+            if cargo_toml is not None:
+                raise BibError("the repository's CITATION.cff names the authors; --cargo-toml "
+                               "is only for entries without one")
             if not cff["title"] or not cff["authors"]:
                 raise BibError("the repository's CITATION.cff has no title or no authors")
             log("using the repository's CITATION.cff at commit %s" % sha)
             year = (cff["date_released"] or date)[:4]
             authors = " and ".join(cff_author(a) for a in cff["authors"])
             return software_entry(authors, latex_escape(cff["title"]), year, repo.repo_url,
-                                  sha, date)
+                                  sha, date, tag)
     else:
-        log("the repository has no CITATION.cff; using %s metadata" % repo.forge)
+        log("the repository has no CITATION.cff; using Cargo.toml's authors, else %s metadata"
+            % repo.forge)
 
     if author is not None:
-        log("author: %s (given with --author; the owner's name on %s is not used)"
-            % (author, repo.forge))
+        log("author: %s (given with --author; Cargo.toml and the owner's name on %s are not "
+            "used)" % (author, repo.forge))
     else:
-        author = repo.owner_author(log)
+        author = _cargo_author(repo, cargo_toml, log)
+        if author is None:
+            author = repo.owner_author(log)
+            log("  the owner may be a maintainer, a group or a mirror's owner rather than the "
+                "code's authors: ask the owner, and add again with AUTHOR= if it is not right")
     if repo.description:
         log("repository description (not written): %s" % repo.description)
     if repo.fork:
         log("note: %s marks this repository as a fork" % repo.forge)
-    return software_entry(author, latex_escape(repo.name), date[:4], repo.repo_url, sha, date)
+    return software_entry(author, latex_escape(repo.name), date[:4], repo.repo_url, sha, date,
+                          tag)
 
 
 # ---------------------------------------------------------------------------
@@ -2154,38 +2806,114 @@ def fetch_pmlr(url, fetcher=fetch, log=None):
 
 
 # ---------------------------------------------------------------------------
-# Manual entries backed by a PDF (see "Manual entries").
+# Manual entries backed by a PDF or, for a Shadertoy page, the owner's notes
+# (see "Manual entries").
 
-# Entry type -> (required fields beyond author, title, year, url; optional).
+# --manual kind -> (entry type, required fields beyond author, title, year
+# and url, optional fields). Another kind needs a test and the owner's
+# agreement (webpage, talk and incollection: owner, 2026-12-13).
 MANUAL_TYPES = {
-    "inproceedings": (("booktitle",), ("pages",)),
-    "phdthesis": (("school",), ()),
-    "mastersthesis": (("school",), ()),
+    "inproceedings": ("inproceedings", ("booktitle",), ("pages",)),
+    "incollection": ("incollection", ("booktitle", "publisher"), ("editor", "chapter", "pages")),
+    "phdthesis": ("phdthesis", ("school",), ()),
+    "mastersthesis": ("mastersthesis", ("school",), ()),
+    "webpage": ("misc", ("howpublished", "note"), ()),
+    "talk": ("misc", ("howpublished", "note"), ("month",)),
 }
+# The kind marker of a manual @misc entry: its howpublished, written by
+# bibtool and never given, so `check` can tell the kinds apart. Both styles
+# a project uses print howpublished (and note, url), so the reader sees it.
+WEBPAGE_MARKER = "Web page"
+TALK_MARKER = "Slides of a talk at "
+NOTES_FIELD = "notessource"  # the owner's NOTES.md, from the project root
+NOTES_NAME = "NOTES.md"
+NOTES_PATH_RE = re.compile(r"^[A-Za-z0-9._+-]+(/[A-Za-z0-9._+-]+)*$")
+ACCESSED_RE = re.compile(r"^Accessed ([0-9]{4}-[0-9]{2}-[0-9]{2})$")
 HANDLE_HOSTS = ("hdl.handle.net",)
 HANDLE_PATH_RE = re.compile(r"^/([0-9][0-9.]*/[^/?#\s]+)$")
+SHADERTOY_HOSTS = ("shadertoy.com", "www.shadertoy.com")
+SHADERTOY_PATH_RE = re.compile(r"^/view/([A-Za-z0-9]+)$")
+WAYBACK_API = "https://archive.org/wayback/available?url="
+
+
+class HttpStatus(BibError):
+    """A site answered with an HTTP error status (raised by `probe`), as
+    opposed to a network error: only this sends a url to the archive."""
 
 
 def probe(url):
     """GET `url` and discard the body: BibError unless it answers (after
-    redirects) with a 2xx status. For a manual entry's url, which may be a
-    PDF."""
+    redirects) with a 2xx status; HttpStatus for an HTTP error status. For
+    a manual entry's url, which may be a PDF."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
             resp.read(1)
     except urllib.error.HTTPError as err:
-        raise BibError("fetching %s failed: HTTP %d %s" % (url, err.code, err.reason))
+        raise HttpStatus("fetching %s failed: HTTP %d %s" % (url, err.code, err.reason))
     except (urllib.error.URLError, OSError) as err:
         raise BibError("fetching %s failed: %s" % (url, err))
 
 
-def check_manual_url(url, fetcher=fetch, prober=probe, log=None):
-    """Confirm a manual entry's url exists; return it stripped. A handle
+def shadertoy_url(url):
+    """The one form of a Shadertoy url, https://www.shadertoy.com/view/<id>,
+    for a url on shadertoy.com (www. added when missing), so `check`'s
+    duplicate rule sees the same shader added twice; None for another host.
+    Raises BibError for any other path on shadertoy.com."""
+    u = urllib.parse.urlsplit((url or "").strip())
+    if (u.hostname or "").lower() not in SHADERTOY_HOSTS:
+        return None
+    m = SHADERTOY_PATH_RE.match(u.path.rstrip("/"))
+    try:
+        port = u.port
+    except ValueError:  # a malformed port, shadertoy.com:abc
+        port = True
+    if u.scheme not in ("http", "https") or not m or u.query or u.fragment or port:
+        raise BibError("a Shadertoy url must be https://www.shadertoy.com/view/<id>, got %r"
+                       % url)
+    return "https://www.shadertoy.com/view/" + m.group(1)
+
+
+def archive_snapshot(url, fetcher=fetch):
+    """The Internet Archive's closest snapshot of `url` with status 200, as
+    (YYYY-MM-DD, snapshot url), or None, from its availability API. Only
+    asks whether a snapshot exists; never archives. Raises BibError if the
+    API does not answer."""
+    api = WAYBACK_API + urllib.parse.quote(url, safe="")
+    data = _json(fetcher(api, None), api)
+    closest = (data.get("archived_snapshots") or {}).get("closest") if isinstance(data, dict) else None
+    if not isinstance(closest, dict) or not closest.get("available") \
+            or str(closest.get("status")) != "200":
+        return None
+    stamp = closest.get("timestamp") or ""
+    if not re.match(r"^[0-9]{8}", stamp) or not isinstance(closest.get("url"), str):
+        raise BibError("unexpected response from %s: %r" % (api, closest))
+    return "%s-%s-%s" % (stamp[:4], stamp[4:6], stamp[6:8]), closest["url"]
+
+
+def check_manual_url(url, fetcher=fetch, prober=probe, log=None, owner_checked=False):
+    """Confirm a manual entry's url exists; return it stripped (a Shadertoy
+    url in its one form, shadertoy_url). A handle
     (https://hdl.handle.net/<prefix>/<suffix>) is looked up through the
     Handle System's REST API, since repositories behind handles (DSpace)
-    often refuse scripts; any other url must answer a GET. Raises
-    BibError."""
+    often refuse scripts. Any other url (owner, 2026-12-13):
+
+    1. a GET that answers 2xx is accepted;
+    2. if the site answers an HTTP error status (not a network error), the
+       Internet Archive's availability API is asked, and a snapshot with
+       status 200 is accepted and printed. It shows only that the archive
+       once received the url with status 200; the saved PDF, read by the
+       owner, ties the entry to the page;
+    3. otherwise the url is refused, naming both answers and the owner's
+       step: the owner opens it in their own browser and saves a PDF, then
+       the entry is added with `owner_checked` (--owner-checked,
+       OWNER_CHECKED=1), which is printed and named in the hand-over.
+
+    This applies to every manual kind (owner, 2026-12-13).
+
+    One request to the site and one to the archive's API: nothing tries to
+    get past a site's refusal of robots or agents. Raises BibError."""
+    log = log or (lambda msg: None)
     url = (url or "").strip()
     u = urllib.parse.urlsplit(url)
     if u.scheme not in ("http", "https") or not u.hostname or re.search(r"[\s{}\\]", url):
@@ -2204,68 +2932,250 @@ def check_manual_url(url, fetcher=fetch, prober=probe, log=None):
                    if isinstance(v, dict) and v.get("type") == "URL"]
         if data.get("responseCode") != 1 or not targets:
             raise BibError("unexpected response from %s: the handle names no URL" % api)
-        if log:
-            log("url: the handle %s exists and points to %s" % (m.group(1), targets[0]))
+        log("url: the handle %s exists and points to %s" % (m.group(1), targets[0]))
         return url
-    prober(url)
-    if log:
+    shader = shadertoy_url(url)
+    if shader is not None and shader != url:
+        log("url: %s written in Shadertoy's one form, %s" % (url, shader))
+        url = shader
+    try:
+        prober(url)
+    except HttpStatus as err:
+        site = str(err)
+        api = WAYBACK_API + urllib.parse.quote(url, safe="")
+        try:
+            snap = archive_snapshot(url, fetcher)
+            archive = ("no snapshot with status 200 (%s)" % api) if snap is None else None
+        except BibError as aerr:
+            snap, archive = None, str(aerr)
+        if snap is not None:
+            log("url: the site answered: %s\n"
+                "url: the Internet Archive has a snapshot of it with status 200, of %s: %s\n"
+                "     (this shows the archive once received the url, not that the page exists "
+                "today; the saved copy ties the entry to the page)" % (site, snap[0], snap[1]))
+            if owner_checked:
+                log("url: --owner-checked (OWNER_CHECKED=1) was given but not needed")
+            return url
+    except BibError as err:
+        site, archive = str(err), "not asked (a network error, not an answer from the site)"
+    else:
         log("url: %s answers" % url)
-    return url
+        if owner_checked:
+            log("url: --owner-checked (OWNER_CHECKED=1) was given but not needed")
+        return url
+    if owner_checked:
+        log("url: neither the site nor the Internet Archive confirms it:\n"
+            "    the site: %s\n    the Internet Archive: %s\n"
+            "url: OWNER_CHECKED=1 (--owner-checked): accepted because the owner opened it in "
+            "their own browser and saved a copy; name this entry in the hand-over" % (site, archive))
+        return url
+    raise BibError("cannot confirm the url %s:\n    the site: %s\n    the Internet Archive: %s\n"
+                   "bibtool does not try to get past a site that refuses scripts. Tell the "
+                   "owner: they open the url in their own browser and save a PDF of the page "
+                   "(if not done already); then add the entry again with OWNER_CHECKED=1 "
+                   "(--owner-checked), and name it in the hand-over" % (url, site, archive))
+
+
+def check_accessed(value):
+    """Validate --accessed (the day the owner saved or read the page,
+    YYYY-MM-DD, a real date, not after today); return it. Raises
+    BibError."""
+    value = (value or "").strip()
+    problem = accessed_problem("Accessed " + value, None)
+    if problem:
+        raise BibError("--accessed: " + problem)
+    return value
+
+
+def accessed_problem(note, year):
+    """Why a manual @misc entry's note is not `Accessed YYYY-MM-DD` (a real
+    date, not after today and not before `year`), or None."""
+    m = ACCESSED_RE.match((note or "").strip())
+    if not m:
+        return "note must be `Accessed YYYY-MM-DD` (the day the owner saved the page), got %r" % note
+    try:
+        day = datetime.datetime.strptime(m.group(1), "%Y-%m-%d").date()
+    except ValueError:
+        return "note: %s is not a date" % m.group(1)
+    if day > datetime.date.today():
+        return "note: the access date %s is after today" % m.group(1)
+    if year and re.match(r"^[0-9]{4}$", year.strip()) and day.year < int(year):
+        return "note: the access date %s is before the year %s" % (m.group(1), year.strip())
+    return None
+
+
+def project_root():
+    """Where a notessource path starts: the project root (workflow.json's
+    directory), else the current directory."""
+    return ROOT or os.getcwd()
+
+
+def notes_problem(path):
+    """Why `path` is not a notessource: a relative path, from the project
+    root, of an existing file named NOTES.md; or None."""
+    path = (path or "").strip()
+    if not NOTES_PATH_RE.match(path) or ".." in path.split("/") or "." in path.split("/"):
+        return "%s must be a path from the project root (letters, digits, . _ + - and /), got %r" \
+            % (NOTES_FIELD, path)
+    if path.split("/")[-1] != NOTES_NAME:
+        return "%s must name a file called %s, got %r" % (NOTES_FIELD, NOTES_NAME, path)
+    if not os.path.isfile(os.path.join(project_root(), *path.split("/"))):
+        return "%s names no file: %s (from %s)" % (NOTES_FIELD, path, project_root())
+    return None
+
+
+def check_notes(path):
+    """Validate --notes: the owner's NOTES.md for a Shadertoy page, as a
+    path from the project root (an absolute path inside the project is
+    made relative). Returns the path the entry records. Raises BibError."""
+    path = (path or "").strip()
+    root = os.path.realpath(project_root())
+    if os.path.isabs(path):
+        rel = os.path.relpath(os.path.realpath(path), root)
+        if rel == ".." or rel.startswith(".." + os.sep):
+            raise BibError("--notes must be inside the project (%s), got %r" % (root, path))
+        path = rel.replace(os.sep, "/")
+    problem = notes_problem(path)
+    if problem:
+        raise BibError("--notes: " + problem)
+    return path
 
 
 def manual_entry(entry_type, pdf, author, title, year, url, booktitle=None, school=None,
-                 pages=None, fetcher=fetch, prober=probe, log=None):
+                 pages=None, accessed=None, event=None, month=None, notes=None,
+                 publisher=None, editor=None, chapter=None,
+                 owner_checked=False, fetcher=fetch, prober=probe, log=None):
     """An entry for a work with no record to fetch, every field given by the
-    owner from the local PDF `pdf` (a basename, from check_pdf) or from a
-    web page the PR names, never from memory. Only MANUAL_TYPES; `url` must
-    exist (check_manual_url). The PDF_FIELD field is added by add_entry.
-    Raises BibError."""
+    owner from the local PDF `pdf` (a basename, from check_pdf), or for a
+    Shadertoy page from the owner's NOTES.md `notes` (from check_notes), or
+    from a web page the hand-over names, never from memory. `entry_type` is a kind
+    of MANUAL_TYPES; `url` must be confirmed (check_manual_url). A web page
+    or talk is @misc with a howpublished written here, never given (its kind
+    marker), and note = {Accessed <accessed>}; a web page with no `year`
+    takes the access year. The PDF_FIELD field is added by add_entry; the
+    NOTES_FIELD field here. Raises BibError."""
     log = log or (lambda msg: None)
     if entry_type not in MANUAL_TYPES:
-        raise BibError("--manual takes one of %s (another type needs a test and the owner's "
+        raise BibError("--manual takes one of %s (another kind needs a test and the owner's "
                        "agreement)" % ", ".join(sorted(MANUAL_TYPES)))
-    if pdf is None:
-        raise BibError("--manual needs --pdf: the local PDF the fields were read from")
-    given = {"booktitle": booktitle, "school": school, "pages": pages}
-    required, optional = MANUAL_TYPES[entry_type]
-    for name in required:
+    bib_type, required, optional = MANUAL_TYPES[entry_type]
+    misc = bib_type == "misc"
+    if pdf is not None and notes is not None:
+        raise BibError("give --pdf or --notes, not both")
+    if notes is not None and entry_type != "webpage":
+        raise BibError("--notes is only for --manual webpage (a Shadertoy page)")
+    if pdf is None and notes is None:
+        raise BibError("--manual needs --pdf: the local PDF the fields were read from"
+                       + (" (or, for a Shadertoy page, --notes: the owner's NOTES.md)"
+                          if entry_type == "webpage" else ""))
+    given = {"booktitle": booktitle, "school": school, "pages": pages, "month": month,
+             "event": event, "accessed": accessed, "publisher": publisher, "editor": editor,
+             "chapter": chapter}
+    needs = [n for n in required if n not in ("howpublished", "note")]
+    if misc:
+        needs.append("accessed")
+    if entry_type == "talk":
+        needs.append("event")
+    for name in needs:
         if given[name] is None:
             raise BibError("--manual %s needs --%s" % (entry_type, name))
     for name, value in given.items():
-        if value is not None and name not in required + optional:
-            raise BibError("--%s is not a field of a manual @%s entry" % (name, entry_type))
-    for name, value in (("author", author), ("title", title), ("year", year), ("url", url)):
+        if value is not None and name not in needs + list(optional):
+            raise BibError("--%s is not a field of a --manual %s entry" % (name, entry_type))
+    for name, value in (("author", author), ("title", title), ("url", url)):
         if value is None:
             raise BibError("--manual needs --%s" % name)
+    if accessed is not None:
+        accessed = check_accessed(accessed)
+    if year is None and entry_type == "webpage":
+        year = accessed[:4]
+        log("year: none given (the page shows none), so the access year %s is written; whether "
+            "the page is fit to cite as a primary source is the owner's decision: name this "
+            "entry in the hand-over" % year)
+    if year is None:
+        raise BibError("--manual needs --year")
     author = check_author(author)
     title = _check_owner_field("--title", title, "'Cache-Oblivious Algorithms'")
     year = (year or "").strip()
     if not re.match(r"^[0-9]{4}$", year):
         raise BibError("--year must be four digits, got %r" % year)
+    if accessed is not None:
+        problem = accessed_problem("Accessed " + accessed, year)
+        if problem:
+            raise BibError("--accessed: " + problem)
     fields = [("author", author), ("title", title)]
+    if notes is not None:
+        fields.append((NOTES_FIELD, notes))
     for name in ("booktitle", "school"):
         if given[name] is not None:
             fields.append((name, _check_owner_field("--" + name, given[name], "'...'")))
+    if editor is not None:
+        fields.append(("editor", _check_owner_field("--editor", editor,
+                                                    "'Testeditor, Ann and Other, Bob'")))
+    if publisher is not None:
+        fields.append(("publisher", _check_owner_field("--publisher", publisher,
+                                                       "'Addison-Wesley'")))
+    if entry_type == "webpage":
+        fields.append(("howpublished", WEBPAGE_MARKER))
+    elif entry_type == "talk":
+        fields.append(("howpublished", TALK_MARKER
+                       + _check_owner_field("--event", event, "'NVSCENE 08'")))
     fields.append(("year", year))
+    if month is not None:
+        month = month.strip().lower()
+        if month not in MONTH_MACROS:
+            raise BibError("--month must be one of BibTeX's month macros (%s), got %r"
+                           % (", ".join(MONTH_MACROS), month))
+        fields.append(("month", month))
+    if chapter is not None:
+        chapter = chapter.strip()
+        if not re.match(r"^[0-9A-Za-z]+$", chapter):
+            raise BibError("--chapter must be the chapter's number or letter as the book "
+                           "gives it (1, A), got %r" % chapter)
+        fields.append(("chapter", chapter))
     if pages is not None:
         pages = pages.strip()
         if not re.match(r"^[0-9]+(--[0-9]+)?$", pages):
             raise BibError("--pages must be N or N--M, got %r" % pages)
         fields.append(("pages", pages))
-    fields.append(("url", check_manual_url(url, fetcher, prober, log)))
-    log("manual @%s entry: no record is fetched; every field below was given with --%s, read "
-        "from the PDF %s or a page the PR names. Check each against its source:"
-        % (entry_type, "/--".join(n for n, _ in fields), pdf))
+    if notes is not None and shadertoy_url(url) is None:  # before any request
+        raise BibError("--notes is only for a Shadertoy page "
+                       "(https://www.shadertoy.com/view/<id>); give --pdf for any other page")
+    url = check_manual_url(url, fetcher, prober, log, owner_checked)
+    fields.append(("url", url))
+    if misc:
+        fields.append(("note", "Accessed " + accessed))
+    source = ("the owner's notes %s" % notes) if notes is not None else ("the PDF %s" % pdf)
+    log("manual @%s entry (--manual %s): no record is fetched; every field below was given "
+        "with --%s, read from %s or a page the hand-over names%s. Check each against its source:"
+        % (bib_type, entry_type,
+           "/--".join(n for n, _ in fields if n not in ("howpublished", "note", NOTES_FIELD)),
+           source, " (howpublished is written by bibtool; note is --accessed)" if misc else ""))
     for n, v in fields:
-        log("    %s = {%s}" % (n, v))
-    return Entry(entry_type, "new", [(n, "{%s}" % v) for n, v in fields])
+        log("    %s = %s" % (n, v if n == "month" else "{%s}" % v))
+    return Entry(bib_type, "new", [(n, v if n == "month" else "{%s}" % v) for n, v in fields])
+
+
+def manual_kind(entry):
+    """The --manual kind of a manual entry, or None if its type and
+    howpublished match none."""
+    t = entry.entry_type.lower()
+    if t != "misc":
+        return t if t in MANUAL_TYPES else None
+    how = entry.value("howpublished")
+    if how == WEBPAGE_MARKER:
+        return "webpage"
+    if how and how.startswith(TALK_MARKER) and how[len(TALK_MARKER):].strip():
+        return "talk"
+    return None
 
 
 def is_manual(entry):
-    """A manual entry: backed by a PDF, with no doi or arXiv eprint and not
-    from PMLR (whose page can be re-fetched)."""
-    return bool(entry.value(PDF_FIELD) is not None and not entry.value("doi")
-                and not entry.value("eprint") and not is_pmlr_url(entry.value("url")))
+    """A manual entry: backed by a PDF or the owner's notes, with no doi or
+    arXiv eprint and not from PMLR (whose page can be re-fetched)."""
+    return bool((entry.value(PDF_FIELD) is not None or entry.value(NOTES_FIELD) is not None)
+                and not entry.value("doi") and not entry.value("eprint")
+                and not is_pmlr_url(entry.value("url")))
 
 
 def insert_sorted(bib, entry):
@@ -2320,10 +3230,25 @@ def _require_clean(bib, grandfathered):
         raise BibError("the bibliography fails `check`; fix it first:\n  " + "\n  ".join(problems))
 
 
+def _commit_checked(bib, entries, grandfathered, what):
+    """Replace bib's entries by `entries` only if the file they make passes
+    `check` (written and read back, as the next `check` will read it), so
+    `add` and `refresh` never write what `check` rejects. The file passed
+    `check` before (_require_clean), so any problem is the change's. Raises
+    BibError and leaves `bib` unchanged."""
+    text = BibFile(bib.header, entries, bib.stray).text()
+    problems = check_bib(parse(text), grandfathered)
+    if problems:
+        raise BibError("%s would fail `check`, so nothing is written:\n  %s"
+                       % (what, "\n  ".join(problems)))
+    bib.entries = entries
+
+
 def add_entry(bib, entry, surname=None, grandfathered=frozenset(), log=None, convert=True,
               title=None, author=None, pdf=None):
     """Convert, key, de-duplicate and insert a fetched entry into `bib`.
-    Returns the key. Raises BibError (and leaves `bib` unchanged).
+    Returns the key. Raises BibError (and leaves `bib` unchanged), also
+    when the file with the entry inserted would fail `check`.
     `convert=False` skips the HTML conversions, for entries that
     `fetch_url` built from plain text (already LaTeX-escaped). `title` is
     --title (see apply_title); `author` is --author for a DOI entry and
@@ -2331,7 +3256,9 @@ def add_entry(bib, entry, surname=None, grandfathered=frozenset(), log=None, con
     _require_clean(bib, grandfathered)
     _prepare(bib.entries, entry, title, log, convert, author, pdf)
     entry.key = unique_key(derive_key(entry, surname), set(e.key for e in bib.entries))
-    insert_sorted(bib, entry)
+    trial = BibFile(bib.header, list(bib.entries), bib.stray)
+    insert_sorted(trial, entry)
+    _commit_checked(bib, trial.entries, grandfathered, "the new entry %s" % entry.key)
     return entry.key
 
 
@@ -2398,7 +3325,8 @@ def refresh_entry(bib, key, fetcher=fetch, surname=None, title=None, grandfather
         new = Entry(old.entry_type, key,
                     [(n, v) for n, v in old.fields if n.lower() != "howpublished"])
         _log_diff(old, new, log)
-        bib.entries[bib.entries.index(old)] = new
+        _commit_checked(bib, [new if e is old else e for e in bib.entries], grandfathered,
+                        "the refreshed entry %s" % key)
         return key
     else:
         raise BibError("%s has no doi, arXiv eprint or PMLR page; refresh re-fetches only those "
@@ -2445,8 +3373,9 @@ def refresh_entry(bib, key, fetcher=fetch, surname=None, title=None, grandfather
                            % (old.key, new.key, where))
         log("key changed: %s -> %s%s" % (old.key, new.key, where))
     _log_diff(old, new, log)
-    bib.entries = rest
-    insert_sorted(bib, new)
+    trial = BibFile(bib.header, list(rest), bib.stray)
+    insert_sorted(trial, new)
+    _commit_checked(bib, trial.entries, grandfathered, "the refreshed entry %s" % new.key)
     return new.key
 
 
@@ -2490,13 +3419,19 @@ def _log(msg):
 def cmd_add(args):
     if args.manual is not None:
         return cmd_add_manual(args)
-    for opt in ("year", "booktitle", "school", "pages"):
+    for opt in ("year", "booktitle", "school", "pages", "accessed", "event", "month", "notes",
+                "publisher", "editor", "chapter"):
         if getattr(args, opt) is not None:
             raise BibError("--%s is only for --manual" % opt)
+    if args.owner_checked:
+        raise BibError("--owner-checked is only for --manual (its url check)")
     if [bool(args.doi), bool(args.arxiv), bool(args.url)].count(True) != 1:
         raise BibError("give exactly one of --doi, --arxiv, --url and --manual")
     pmlr = bool(args.url) and is_pmlr_url(args.url)
     source = "doi" if args.doi else "arxiv" if args.arxiv else "pmlr" if pmlr else "url"
+    for opt in ("tag", "cargo_toml"):
+        if getattr(args, opt) is not None and source != "url":
+            raise BibError("--%s is only for a software --url" % opt.replace("_", "-"))
     check_overrides(source, args.author, args.title, args.pdf)
     pdf = check_pdf(args.pdf) if args.pdf is not None else None
     bib = read_bib(args.bib)
@@ -2508,7 +3443,8 @@ def cmd_add(args):
     elif pmlr:
         entry = fetch_pmlr(args.url, log=_log)
     else:
-        entry = fetch_url(args.url, bib, log=_log, author=args.author)
+        entry = fetch_url(args.url, bib, log=_log, author=args.author, tag=args.tag,
+                          cargo_toml=args.cargo_toml)
     software = source == "url"
     key = add_entry(bib, entry, args.surname or None, grandfathered, log=_log,
                     convert=not software, title=args.title,
@@ -2519,17 +3455,24 @@ def cmd_add(args):
 
 
 def cmd_add_manual(args):
+    for opt in ("tag", "cargo_toml"):
+        if getattr(args, opt) is not None:
+            raise BibError("--%s is only for a software --url" % opt.replace("_", "-"))
     if args.doi or args.arxiv:
         raise BibError("--manual is for works with no DOI or arXiv id: give --url (the work's "
                        "landing page, handle or the authors' copy) instead")
     if args.url and is_pmlr_url(args.url):
         raise BibError("a PMLR page is fetched: use --url without --manual")
     pdf = check_pdf(args.pdf) if args.pdf is not None else None
+    notes = check_notes(args.notes) if args.notes is not None else None
     bib = read_bib(args.bib)
     grandfathered = load_grandfathered(args.bib)
     _require_clean(bib, grandfathered)
     entry = manual_entry(args.manual, pdf, args.author, args.title, args.year, args.url,
-                         booktitle=args.booktitle, school=args.school, pages=args.pages, log=_log)
+                         booktitle=args.booktitle, school=args.school, pages=args.pages,
+                         accessed=args.accessed, event=args.event, month=args.month,
+                         notes=notes, publisher=args.publisher, editor=args.editor,
+                         chapter=args.chapter, owner_checked=args.owner_checked, log=_log)
     key = add_entry(bib, entry, args.surname or None, grandfathered, log=_log, pdf=pdf)
     write_bib(args.bib, bib)
     print(key)
@@ -2577,15 +3520,37 @@ def main(argv=None):
                    "https://<host>/<group>/.../<project> on a GitLab host in GITLAB_HOSTS; a "
                    "PMLR paper page, https://proceedings.mlr.press/v<N>/<id>.html; with "
                    "--manual, the work's url (not fetched, only checked to exist)")
-    a.add_argument("--manual", metavar="TYPE", help="a work with no record to fetch: %s, every "
-                   "field given from the --pdf (see manual_entry)" % " | ".join(sorted(MANUAL_TYPES)))
-    a.add_argument("--year", help="with --manual")
-    a.add_argument("--booktitle", help="with --manual inproceedings")
-    a.add_argument("--pages", help="with --manual inproceedings (N--M)")
+    a.add_argument("--tag", help="with a software --url: pin the commit of this release tag "
+                   "(the version Cargo.lock names, found in the repository's tag list) instead "
+                   "of the default branch's head; the note names it")
+    a.add_argument("--cargo-toml", metavar="PATH", help="with a software --url: the crate's "
+                   "Cargo.toml, a path in the repository (default: Cargo.toml at its root), "
+                   "whose authors are used when there is no CITATION.cff")
+    a.add_argument("--manual", metavar="KIND", help="a work with no record to fetch: %s, every "
+                   "field given from the --pdf or --notes (see manual_entry)"
+                   % " | ".join(sorted(MANUAL_TYPES)))
+    a.add_argument("--year", help="with --manual (optional for webpage: the access year)")
+    a.add_argument("--accessed", metavar="YYYY-MM-DD", help="with --manual webpage or talk: the "
+                   "day the owner saved or read the page, written as note = {Accessed ...}")
+    a.add_argument("--event", help="with --manual talk: the event, written as howpublished = "
+                   "{%s<event>}" % TALK_MARKER)
+    a.add_argument("--month", help="with --manual talk: a BibTeX month macro (jan ... dec)")
+    a.add_argument("--notes", help="with --manual webpage on www.shadertoy.com, instead of "
+                   "--pdf: the owner's NOTES.md for the shader, a path from the project root")
+    a.add_argument("--owner-checked", action="store_true", help="with --manual: accept a url "
+                   "that neither the site nor the Internet Archive confirms, after the owner "
+                   "opened it in their browser and saved a copy (printed; name it in the hand-over)")
+    a.add_argument("--booktitle", help="with --manual inproceedings or incollection (the book)")
+    a.add_argument("--pages", help="with --manual inproceedings or incollection (N or N--M)")
+    a.add_argument("--publisher", help="with --manual incollection: the book's publisher")
+    a.add_argument("--editor", help="with --manual incollection: the book's editors, a BibTeX "
+                   "name list, as the book names them")
+    a.add_argument("--chapter", help="with --manual incollection: the chapter's number")
     a.add_argument("--school", help="with --manual phdthesis or mastersthesis")
     a.add_argument("--surname", help="override the key's surname part (see the module docstring)")
     a.add_argument("--author", help="with --url and no usable CITATION.cff: the BibTeX author "
-                   "field, given by the owner, instead of the forge owner's name; with "
+                   "field, given by the owner, instead of Cargo.toml's authors or the forge "
+                   "owner's name; with "
                    "--doi and --pdf: the authors as the PDF lists them (see apply_author)")
     a.add_argument("--title", help="with --doi or --arxiv: the title, given by the owner from "
                    "the paper, when the fetched one is cut short or wrongly cased; any title "

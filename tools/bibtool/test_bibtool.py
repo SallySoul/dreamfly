@@ -1,7 +1,7 @@
 # Managed by sally_workflow (https://github.com/SallySoul/sally_workflow):
 # do not edit it here; change it there and run tools/workflow/sync.py.
 """Unit tests for bibtool. No network: fetches go through a stub, and
-nothing here opens a socket.
+nothing here opens a socket (setUpModule makes urlopen fail the test).
 
 Run from a project's root:  /usr/bin/python3 -m unittest discover tools/bibtool
 (in sally_workflow:         /usr/bin/python3 -m unittest discover)
@@ -36,7 +36,18 @@ doi-jiawei1981complexity.bib and csl-jiawei1981complexity.json (Hong and
 Kung's STOC 1981 paper, whose Crossref record swaps Hong Jia-Wei's names),
 pmlr-v306-afshani26a.html (a PMLR paper page, with its BibTeX block) and
 handle-2152-3170.json (the Handle System's REST API answer for a UT Austin
-thesis handle). Entries and CFF text written inline below are made up
+thesis handle). Saved as fetched on 2026-12-13: wayback-available-*.json,
+the Internet Archive's availability API answers for an iquilezles.org
+article and a Shadertoy page (a snapshot with status 200 each) and for a
+made-up page (none); and, for --tag and Cargo.toml, GitHub's answers for
+gfx-rs/wgpu at tag v31.0.1 and Lokathor/bytemuck at tag v1.25.2
+(github-repo-*, github-ref-* for /git/ref/tags/<tag>, github-commit-*-<tag>
+for /commits/<tag>, github-user-gfx-rs.json), gitlab.com's for
+tspiteri/rug at tag v1.30.0 (gitlab-project-*, gitlab-tag-*), and the
+Cargo.toml files at those commits (cargo-wgpu-root.toml, cargo-wgpu.toml
+for wgpu/Cargo.toml, cargo-bytemuck.toml, cargo-rug.toml), saved as
+fetched with bibtool's default user agent. Entries, CFF and TOML text
+written inline below are made up
 (authors "Testauthor" and the like) and exist only to exercise the code.
 """
 
@@ -50,6 +61,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,11 +91,20 @@ def bib_of(*entries):
     return bibtool.parse("\n\n".join(e.text() for e in entries) + "\n")
 
 
+_URLOPEN = urllib.request.urlopen
+
+
+def _no_network(*args, **kwargs):
+    raise AssertionError("a test tried to open a connection: serve it from a stub")
+
+
 def setUpModule():
     bibtool.configure({})
+    urllib.request.urlopen = _no_network  # no test reaches the network
 
 
 def tearDownModule():
+    urllib.request.urlopen = _URLOPEN
     bibtool.configure()
 
 
@@ -545,7 +566,7 @@ class RefreshTest(unittest.TestCase):
         e = bibtool.Entry("misc", "testauthor2020thing", [
             ("author", "{Testauthor, Ann}"), ("title", "{thing}"), ("year", "{2020}"),
             ("howpublished", "{\\url{%s}}" % url), ("url", "{%s}" % url),
-            ("note", "{Commit 0123abc, 2020-01-01}")])
+            ("note", "{Commit %s, 2020-01-01}" % ("0123abcd" * 5))])
         bib = bib_of(e)
         self.assertEqual(self.refresh(bib, e.key), e.key)
         self.assertEqual(bibtool.parse(bib.text()).entries[0].fields,
@@ -1040,6 +1061,7 @@ class SoftwareTest(unittest.TestCase):
             ("note", "{Commit %s, 2020-01-01}" % AREPO_SHA),
         ])
         self.assertEqual([u for u, _ in f.urls], [AREPO, AREPO + "/commits/master", AREPO_CFF,
+                                                  AREPO + "/contents/Cargo.toml?ref=" + AREPO_SHA,
                                                   "https://api.github.com/users/dnelson"])
         self.assertEqual(f.urls[2][1], "application/vnd.github.raw")
         self.assertTrue(any("no CITATION.cff" in m for m in log))
@@ -1222,7 +1244,8 @@ class GitLabTest(unittest.TestCase):
             ("url", "{https://i10git.cs.fau.de/pycodegen/lbmpy}"),
             ("note", "{Commit %s, 2026-07-22}" % LBMPY_SHA),
         ])
-        self.assertTrue(any("no CITATION.cff; using GitLab (i10git.cs.fau.de) metadata" in m
+        self.assertTrue(any("no CITATION.cff; using Cargo.toml's authors, else GitLab (i10git.cs.fau.de) "
+                            "metadata" in m
                             for m in log))
         self.assertTrue(any("namespace's name, 'pycodegen' (GitLab group" in m for m in log))
         self.assertTrue(any("description (not written): Run fluid simulations" in m
@@ -1330,6 +1353,408 @@ class GitLabTest(unittest.TestCase):
         for bad in ("2026-07-22T14:00:55", "2026-07-22", "yesterday", None):
             with self.assertRaises(bibtool.BibError, msg=bad):
                 bibtool.utc_date(bad, "u")
+
+
+WGPU = "https://api.github.com/repos/gfx-rs/wgpu"
+WGPU_SHA = "c1581b33f57e9fa48a2fa9dcaa2f7d367abd4951"
+GCG = "https://api.github.com/repos/googleapis/google-cloud-go"
+GCG_SHA = "25e96227eb30c48c88fa7a2805fdfd98b813b48b"
+BYTEMUCK = "https://api.github.com/repos/Lokathor/bytemuck"
+BYTEMUCK_SHA = "f363643e951a7ac9e4b9921de982f2b0918902e3"
+RUG = "https://gitlab.com/api/v4/projects/tspiteri%2Frug"
+RUG_SHA = "6e410756a18234db98a881637f474e0b2c8fadd2"
+
+
+def wgpu_fetcher(extra=None):
+    """Stub of GitHub's API for gfx-rs/wgpu at tag v31.0.1 (as fetched): no
+    CITATION.cff, a workspace root Cargo.toml and wgpu/Cargo.toml, neither
+    with authors."""
+    responses = {
+        WGPU: fixture("github-repo-gfx-rs-wgpu.json"),
+        WGPU + "/git/ref/tags/v31.0.1": fixture("github-ref-gfx-rs-wgpu-v31.0.1.json"),
+        WGPU + "/commits/refs/tags/v31.0.1": fixture("github-commit-gfx-rs-wgpu-v31.0.1.json"),
+        WGPU + "/contents/Cargo.toml?ref=" + WGPU_SHA: fixture("cargo-wgpu-root.toml"),
+        WGPU + "/contents/wgpu/Cargo.toml?ref=" + WGPU_SHA: fixture("cargo-wgpu.toml"),
+        "https://api.github.com/users/gfx-rs": fixture("github-user-gfx-rs.json"),
+    }
+    responses.update(extra or {})
+    return StubFetcher(responses)
+
+
+def bytemuck_fetcher():
+    """Stub of GitHub's API for Lokathor/bytemuck at tag v1.25.2 (as
+    fetched): no CITATION.cff; Cargo.toml's authors give one name."""
+    return StubFetcher({
+        BYTEMUCK: fixture("github-repo-lokathor-bytemuck.json"),
+        BYTEMUCK + "/git/ref/tags/v1.25.2": fixture("github-ref-lokathor-bytemuck-v1.25.2.json"),
+        BYTEMUCK + "/commits/refs/tags/v1.25.2": fixture("github-commit-lokathor-bytemuck-v1.25.2.json"),
+        BYTEMUCK + "/contents/Cargo.toml?ref=" + BYTEMUCK_SHA: fixture("cargo-bytemuck.toml"),
+    })
+
+
+def rug_fetcher(extra=None):
+    """Stub of gitlab.com's API for tspiteri/rug at tag v1.30.0 (as fetched):
+    no CITATION.cff; a Cargo.toml without authors; a user namespace."""
+    responses = {
+        RUG: fixture("gitlab-project-tspiteri-rug.json"),
+        RUG + "/repository/tags/v1.30.0": fixture("gitlab-tag-tspiteri-rug-v1.30.0.json"),
+        RUG + "/repository/files/Cargo.toml/raw?ref=" + RUG_SHA: fixture("cargo-rug.toml"),
+    }
+    responses.update(extra or {})
+    return StubFetcher(responses)
+
+
+class TagTest(unittest.TestCase):
+    """--tag (TAG=): software pinned to a release tag."""
+
+    def add(self, url, fetcher, **kw):
+        bib = bibtool.BibFile("", [], [])
+        log = []
+        e = bibtool.fetch_url(url, bib, fetcher, log=log.append, **kw)
+        key = bibtool.add_entry(bib, e, log=log.append, convert=False)
+        self.assertEqual(bibtool.check_bib(bibtool.parse(bib.text())), [])
+        return key, e, log
+
+    def test_github_tag_pins_its_commit(self):
+        f = wgpu_fetcher()
+        key, e, log = self.add("https://github.com/gfx-rs/wgpu", f, tag="v31.0.1",
+                               cargo_toml="wgpu/Cargo.toml")
+        self.assertEqual(e.fields, [
+            ("author", "{{Rust Graphics Mages}}"),
+            ("title", "{wgpu}"),
+            ("year", "{2026}"),
+            ("url", "{https://github.com/gfx-rs/wgpu}"),
+            ("note", "{Version v31.0.1, commit %s, 2026-12-05}" % WGPU_SHA),
+        ])
+        self.assertEqual(key, "rustgraphicsmages2026wgpu")
+        self.assertEqual([u for u, _ in f.urls], [
+            WGPU, WGPU + "/git/ref/tags/v31.0.1", WGPU + "/commits/refs/tags/v31.0.1",
+            WGPU + "/contents/CITATION.cff?ref=" + WGPU_SHA,
+            WGPU + "/contents/wgpu/Cargo.toml?ref=" + WGPU_SHA,
+            "https://api.github.com/users/gfx-rs"])
+        self.assertIn("pinned https://github.com/gfx-rs/wgpu at tag v31.0.1: commit %s "
+                      "(2026-12-05)" % WGPU_SHA, log)
+        self.assertIn("wgpu/Cargo.toml at commit %s gives no authors" % WGPU_SHA, log)
+        self.assertTrue(any("ask the owner" in m for m in log))
+        self.assertFalse(any("no TAG= given" in m for m in log))
+
+    def test_github_tag_cargo_authors(self):
+        key, e, log = self.add("https://github.com/Lokathor/bytemuck", bytemuck_fetcher(),
+                               tag="v1.25.2")
+        self.assertEqual(key, "lokathor2026bytemuck")
+        self.assertEqual(e.value("author"), "Lokathor")
+        self.assertEqual(e.value("note"),
+                         "Version v1.25.2, commit %s, 2026-07-19" % BYTEMUCK_SHA)
+        self.assertIn("author: from Cargo.toml's [package] at commit %s, emails dropped: Lokathor"
+                      % BYTEMUCK_SHA, log)
+
+    def test_gitlab_tag(self):
+        f = rug_fetcher()
+        key, e, log = self.add("https://gitlab.com/tspiteri/rug", f, tag="v1.30.0")
+        self.assertEqual(key, "spiteri2026rug")
+        self.assertEqual(e.value("author"), "Trevor Spiteri")
+        # committed 2026-04-27T17:23:01.000+02:00
+        self.assertEqual(e.value("note"), "Version v1.30.0, commit %s, 2026-04-27" % RUG_SHA)
+        self.assertEqual([u for u, _ in f.urls], [
+            RUG, RUG + "/repository/tags/v1.30.0",
+            RUG + "/repository/files/CITATION.cff/raw?ref=" + RUG_SHA,
+            RUG + "/repository/files/Cargo.toml/raw?ref=" + RUG_SHA])
+        self.assertIn("Cargo.toml at commit %s gives no authors" % RUG_SHA, log)
+
+    def test_unknown_tag_refused(self):
+        # GitHub answers 404 for /git/ref/tags/<name> unless the tag exists,
+        # also for the default branch's name (measured for trunk).
+        for tag in ("v99.0.0", "trunk"):
+            f = wgpu_fetcher()
+            with self.assertRaises(bibtool.BibError) as cm:
+                self.add("https://github.com/gfx-rs/wgpu", f, tag=tag)
+            self.assertIn("the repository has no tag %r" % tag, str(cm.exception))
+            self.assertIn("https://github.com/gfx-rs/wgpu/tags", str(cm.exception))
+            self.assertNotIn(WGPU + "/commits/refs/tags/" + tag, [u for u, _ in f.urls])
+        with self.assertRaises(bibtool.BibError) as cm:
+            self.add("https://gitlab.com/tspiteri/rug", rug_fetcher(), tag="v9.9.9")
+        self.assertIn("https://gitlab.com/tspiteri/rug/-/tags", str(cm.exception))
+
+    def test_tag_names(self):
+        self.assertEqual(bibtool.check_tag(" wgpu-v0.19.1 "), "wgpu-v0.19.1")
+        self.assertEqual(bibtool.check_tag("release/1.3_rc+1"), "release/1.3_rc+1")
+        for bad in ("", "v 1", "../v1", "v1/../x", "v1/", "v1?x", "v1#x"):
+            with self.assertRaises(bibtool.BibError, msg=bad):
+                bibtool.check_tag(bad)
+        # A tag with / and _ : its / kept in the API paths, _ escaped in the note.
+        tag = "release/1_0"
+        f = wgpu_fetcher({
+            WGPU + "/git/ref/tags/release/1_0": "{}",
+            WGPU + "/commits/refs/tags/release/1_0":
+                fixture("github-commit-gfx-rs-wgpu-v31.0.1.json")})
+        _, e, _ = self.add("https://github.com/gfx-rs/wgpu", f, tag=tag)
+        self.assertEqual(e.value("note"), r"Version release/1\_0, commit %s, 2026-12-05" % WGPU_SHA)
+
+    def test_tag_with_slash_real(self):
+        # googleapis/google-cloud-go tags its modules <module>/v<version>;
+        # GitHub's answers for storage/v1.30.0 are as fetched (2026-12-13),
+        # with the / unencoded. A Go repository: no CITATION.cff, no
+        # Cargo.toml (both 404), so the author is the forge owner's name.
+        f = StubFetcher({
+            GCG: fixture("github-repo-googleapis-google-cloud-go.json"),
+            GCG + "/git/ref/tags/storage/v1.30.0":
+                fixture("github-ref-googleapis-google-cloud-go-storage-v1.30.0.json"),
+            GCG + "/commits/refs/tags/storage/v1.30.0":
+                fixture("github-commit-googleapis-google-cloud-go-storage-v1.30.0.json"),
+            "https://api.github.com/users/googleapis": fixture("github-user-googleapis.json")})
+        key, e, log = self.add("https://github.com/googleapis/google-cloud-go", f,
+                               tag="storage/v1.30.0")
+        self.assertEqual(key, "googleapis2023google")
+        self.assertEqual(e.fields, [
+            ("author", "{{Google APIs}}"),
+            ("title", "{google-cloud-go}"),
+            ("year", "{2023}"),
+            ("url", "{https://github.com/googleapis/google-cloud-go}"),
+            ("note", "{Version storage/v1.30.0, commit %s, 2023-03-15}" % GCG_SHA)])
+        self.assertEqual([u for u, _ in f.urls], [
+            GCG, GCG + "/git/ref/tags/storage/v1.30.0",
+            GCG + "/commits/refs/tags/storage/v1.30.0",
+            GCG + "/contents/CITATION.cff?ref=" + GCG_SHA,
+            GCG + "/contents/Cargo.toml?ref=" + GCG_SHA,
+            "https://api.github.com/users/googleapis"])
+        self.assertIn("the repository has no Cargo.toml at its root", log)
+        self.assertTrue(any("ask the owner" in m for m in log))
+
+    def test_tag_not_taken_for_a_branch(self):
+        # A name that is a tag and a branch: /commits/<name> would be
+        # ambiguous; the commit comes from /commits/refs/tags/<name> only.
+        f = wgpu_fetcher({WGPU + "/commits/v31.0.1": "not asked for"})
+        _, e, _ = self.add("https://github.com/gfx-rs/wgpu", f, tag="v31.0.1")
+        self.assertIn(WGPU_SHA, e.value("note"))
+        self.assertNotIn(WGPU + "/commits/v31.0.1", [u for u, _ in f.urls])
+
+    def test_cff_read_at_the_tag(self):
+        f = wgpu_fetcher({WGPU + "/contents/CITATION.cff?ref=" + WGPU_SHA:
+                          fixture("cff-matplotlib.cff")})
+        _, e, log = self.add("https://github.com/gfx-rs/wgpu", f, tag="v31.0.1")
+        self.assertEqual(e.value("author"), "{The Matplotlib Development Team}")
+        self.assertEqual(e.value("note"), "Version v31.0.1, commit %s, 2026-12-05" % WGPU_SHA)
+        self.assertNotIn(WGPU + "/contents/Cargo.toml?ref=" + WGPU_SHA, [u for u, _ in f.urls])
+        with self.assertRaises(bibtool.BibError) as cm:
+            self.add("https://github.com/gfx-rs/wgpu", f, tag="v31.0.1",
+                     cargo_toml="wgpu/Cargo.toml")
+        self.assertIn("--cargo-toml is only for entries without one", str(cm.exception))
+
+    def test_untagged_prints_reminder(self):
+        _, _, log = self.add("https://github.com/Lokathor/bytemuck", StubFetcher({
+            BYTEMUCK: fixture("github-repo-lokathor-bytemuck.json"),
+            BYTEMUCK + "/commits/main": fixture("github-commit-lokathor-bytemuck-v1.25.2.json"),
+            BYTEMUCK + "/contents/Cargo.toml?ref=" + BYTEMUCK_SHA: fixture("cargo-bytemuck.toml")}))
+        self.assertTrue(any("no TAG= given" in m and "Cargo.lock" in m for m in log))
+
+    def test_note_rule(self):
+        def problems(note):
+            e = bibtool.Entry("misc", "testauthor2026wgpu", [
+                ("author", "{Testauthor, Ann}"), ("title", "{wgpu}"), ("year", "{2026}"),
+                ("url", "{https://github.com/gfx-rs/wgpu}"), ("note", "{%s}" % note)])
+            return bibtool.check_bib(bib_of(e))
+        for good in ("Commit %s, 2026-12-05" % WGPU_SHA,
+                     "Version v31.0.1, commit %s, 2026-12-05" % WGPU_SHA,
+                     r"Version wgpu\_core-v0.19+x/1, commit %s, 2026-12-05" % WGPU_SHA):
+            self.assertEqual(problems(good), [], good)
+        for bad in ("Version v31.0.1, 2026-12-05",
+                    "Version v31.0.1 commit %s, 2026-12-05" % WGPU_SHA,
+                    "Version , commit %s, 2026-12-05" % WGPU_SHA,
+                    "Version v1_0, commit %s, 2026-12-05" % WGPU_SHA,
+                    "version v1, commit %s, 2026-12-05" % WGPU_SHA,
+                    "Version v1, Commit %s, 2026-12-05" % WGPU_SHA):
+            self.assertEqual(len(problems(bad)), 1, bad)
+            self.assertIn("Version <tag>, commit <40-hex sha>", problems(bad)[0])
+
+    def test_options_only_for_software_url(self):
+        for argv in (["add", "--doi", "10.1/x", "--tag", "v1"],
+                     ["add", "--url", "https://proceedings.mlr.press/v306/afshani26a.html",
+                      "--cargo-toml", "Cargo.toml"],
+                     ["add", "--manual", "webpage", "--tag", "v1"]):
+            quiet = io.StringIO()
+            with contextlib.redirect_stderr(quiet):
+                self.assertEqual(bibtool.main(argv + ["--bib", os.devnull]), 1, argv)
+            self.assertIn("is only for a software --url", quiet.getvalue(), argv)
+
+
+CARGO_MEMBER = '[package]\nname = "member"\nauthors.workspace = true\n'
+CARGO_ROOT = ('[workspace]\nmembers = ["member"]\n\n[workspace.package]\n'
+              'authors = ["The Example Developers"]\nversion = "1.0.0"\n')
+
+
+class CargoTomlTest(unittest.TestCase):
+    """Authors from Cargo.toml (--cargo-toml, CARGO_TOML=). The real files
+    are fixtures/cargo-*.toml; the TOML written inline here is made up."""
+
+    def authors(self, text):
+        return bibtool.cargo_authors(text, "Cargo.toml")
+
+    def add(self, files, cargo_toml=None, author=None):
+        """wgpu at v31.0.1, its files at the tag replaced by `files`."""
+        extra = {WGPU + "/contents/%s?ref=%s" % (k, WGPU_SHA): v for k, v in files.items()}
+        f = wgpu_fetcher(extra)
+        log = []
+        e = bibtool.fetch_url("https://github.com/gfx-rs/wgpu", bibtool.BibFile("", [], []), f,
+                              log=log.append, tag="v31.0.1", cargo_toml=cargo_toml,
+                              author=author)
+        return e, f, log
+
+    def test_real_files(self):
+        self.assertEqual(self.authors(fixture("cargo-bytemuck.toml"))["package"],
+                         ["Lokathor <zefria@gmail.com>"])
+        for name in ("cargo-wgpu-root.toml", "cargo-wgpu.toml", "cargo-rug.toml"):
+            got = self.authors(fixture(name))
+            self.assertIsNone(got["package"], name)
+            self.assertIsNone(got["workspace"], name)
+        self.assertFalse(self.authors(fixture("cargo-wgpu-root.toml"))["has_package"])
+        self.assertTrue(self.authors(fixture("cargo-rug.toml"))["has_package"])
+
+    def test_forms_read(self):
+        text = ('# a comment, authors = ["Not, Read"]\n[package]\nname = "x"  # trailing\n'
+                'description = """\n[not a table]\nauthors = ["no"]"""\n'
+                "authors = [\n  \"Ann Testauthor <ann@example.org>\",  # first\n"
+                "  'Bob \\u00d6ther',\n  \"Cy \\u00d6ther\",\n]\n"
+                '[package.metadata.docs.rs]\nall-features = true\n'
+                "[target.'cfg(unix)'.dependencies]\nlibc = { version = \"0.2\" }\n")
+        self.assertEqual(self.authors(text)["package"],
+                         ["Ann Testauthor <ann@example.org>", "Bob \\u00d6ther", "Cy \u00d6ther"])
+        self.assertEqual(self.authors(CARGO_MEMBER)["package"], bibtool.CARGO_WORKSPACE)
+        self.assertEqual(self.authors('[package]\nauthors = { workspace = true }\n')["package"],
+                         bibtool.CARGO_WORKSPACE)
+        self.assertEqual(self.authors(CARGO_ROOT)["workspace"], ["The Example Developers"])
+        self.assertEqual(self.authors('[package]\nauthors = []\n')["package"], [])
+
+    def test_author_field(self):
+        self.assertEqual(bibtool.cargo_author_field(
+            ["Ann Testauthor <ann@example.org>", "Bob Other", "The Example Project Developers",
+             "example contributors", "The Example Team", "Example Authors", "Big Project"], "C"),
+            "Ann Testauthor and Bob Other and {The Example Project Developers} and "
+            "{example contributors} and {The Example Team} and {Example Authors} and "
+            "{Big Project}")
+        for bad in ("Testauthor, Ann", "Ann and Bob", "<ann@example.org>", "", "Ann <a> b",
+                    "{Ann}"):
+            with self.assertRaises(bibtool.BibError, msg=bad):
+                bibtool.cargo_author_field([bad], "C")
+
+    def test_forms_refused(self):
+        for text in ('[package.authors]\nx = "y"\n',
+                     'package.authors = ["Ann"]\n',
+                     'package = { authors = ["Ann"] }\n',
+                     '[workspace]\npackage.authors = ["Ann"]\n',
+                     '[package]\nauthors = "Ann"\n',
+                     '[package]\nauthors = ["""Ann"""]\n',
+                     '[package]\nauthors = [1]\n',
+                     '[package]\nauthors = ["Ann"]\nauthors = ["Bob"]\n',
+                     '[package]\nauthors.workspace = false\n',
+                     '[workspace.package]\nauthors.workspace = true\n',
+                     '[package]\nauthors = ["Ann\n',
+                     '[package]\nauthors = ["Ann"\n',
+                     '[package]\nauthors = ["A\\qB"]\n',
+                     '[package] x\n',
+                     '[package]\njust words\n'):
+            with self.assertRaises(bibtool.BibError, msg=text):
+                self.authors(text)
+
+    def test_workspace_followed(self):
+        e, f, log = self.add({"member/Cargo.toml": CARGO_MEMBER, "Cargo.toml": CARGO_ROOT},
+                             cargo_toml="member/Cargo.toml")
+        self.assertEqual(e.value("author"), "{The Example Developers}")
+        self.assertTrue(any("[workspace.package], which member/Cargo.toml's authors.workspace = "
+                            "true names" in m for m in log))
+        self.assertTrue(any("ask the owner" in m for m in log))
+        self.assertNotIn("https://api.github.com/users/gfx-rs", [u for u, _ in f.urls])
+        with self.assertRaises(bibtool.BibError) as cm:  # the root has no authors
+            self.add({"member/Cargo.toml": CARGO_MEMBER}, cargo_toml="member/Cargo.toml")
+        self.assertIn("[workspace.package] has no authors", str(cm.exception))
+        with self.assertRaises(bibtool.BibError) as cm:  # no root Cargo.toml
+            self.add({"member/Cargo.toml": CARGO_MEMBER, "Cargo.toml": None},
+                     cargo_toml="member/Cargo.toml")
+        self.assertIn("no Cargo.toml at its root", str(cm.exception))
+
+    def test_workspace_root_by_default(self):
+        e, _, log = self.add({"Cargo.toml": CARGO_ROOT})
+        self.assertEqual(e.value("author"), "{The Example Developers}")
+        self.assertTrue(any("a workspace root, no [package]" in m for m in log))
+
+    def test_named_file_missing_or_bad(self):
+        with self.assertRaises(bibtool.BibError) as cm:
+            self.add({}, cargo_toml="nothere/Cargo.toml")
+        self.assertIn("no nothere/Cargo.toml at commit %s" % WGPU_SHA, str(cm.exception))
+        for bad in ("../Cargo.toml", "wgpu/cargo.toml", "/Cargo.toml", "wgpu/Cargo.toml/x",
+                    "Cargo.toml?x"):
+            with self.assertRaises(bibtool.BibError, msg=bad):
+                bibtool.check_cargo_toml(bad)
+
+    def test_unusual_root_falls_back_to_owner(self):
+        # Without CARGO_TOML=, the root Cargo.toml is read for every
+        # repository; one bibtool cannot use never makes `add` fail.
+        for text, why in (
+                ('[package]\nauthors = "Ann"\n', "a form bibtool does not read"),
+                ('[package]\nauthors.workspace = true\n', "[workspace.package] has no authors"),
+                ('[package]\nauthors = ["Testauthor, Ann"]\n', "would be misread by BibTeX"),
+                ('not toml at all\n', "neither a table header nor key = value"),
+                ('[package]\nauthors = []\n', "gives no authors")):
+            e, f, log = self.add({"Cargo.toml": text})
+            self.assertEqual(e.value("author"), "{Rust Graphics Mages}", text)
+            self.assertTrue(any(why in m for m in log), (text, log))
+            self.assertTrue(any("ask the owner" in m for m in log), text)
+            self.assertIn("https://api.github.com/users/gfx-rs", [u for u, _ in f.urls])
+        # Named with CARGO_TOML=, the same file is refused: it was asked for.
+        with self.assertRaises(bibtool.BibError) as cm:
+            self.add({"wgpu/Cargo.toml": '[package]\nauthors = "Ann"\n'},
+                     cargo_toml="wgpu/Cargo.toml")
+        self.assertIn("a form bibtool does not read", str(cm.exception))
+
+    def test_root_not_text_falls_back_but_failed_fetch_stops(self):
+        url = WGPU + "/contents/Cargo.toml?ref=" + WGPU_SHA
+
+        def fetcher_raising(err):
+            stub = wgpu_fetcher()
+
+            def f(u, accept):
+                if u == url:
+                    stub.urls.append((u, accept))
+                    raise err
+                return stub(u, accept)
+            return f
+        log = []
+        e = bibtool.fetch_url("https://github.com/gfx-rs/wgpu", bibtool.BibFile("", [], []),
+                              fetcher_raising(bibtool.NotText("fetching %s: not UTF-8" % url)),
+                              log=log.append, tag="v31.0.1")
+        self.assertEqual(e.value("author"), "{Rust Graphics Mages}")
+        self.assertTrue(any("the root Cargo.toml is not used" in m for m in log))
+        with self.assertRaises(bibtool.BibError) as cm:  # a rate limit is not a fallback
+            bibtool.fetch_url("https://github.com/gfx-rs/wgpu", bibtool.BibFile("", [], []),
+                              fetcher_raising(bibtool.BibError("fetching %s failed: HTTP 403"
+                                                               % url)), tag="v31.0.1")
+        self.assertIn("HTTP 403", str(cm.exception))
+
+    def test_fetch_refuses_bytes_that_are_not_text(self):
+        class Response(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        urllib.request.urlopen = lambda req, timeout=None: Response(b"\xff\xfe[package]")
+        try:
+            with self.assertRaises(bibtool.NotText):
+                bibtool.fetch("https://example.org/Cargo.toml")
+        finally:
+            urllib.request.urlopen = _no_network
+
+    def test_no_cargo_toml_uses_owner(self):
+        e, _, log = self.add({"Cargo.toml": None})
+        self.assertEqual(e.value("author"), "{Rust Graphics Mages}")
+        self.assertIn("the repository has no Cargo.toml at its root", log)
+
+    def test_author_option_wins(self):
+        e, f, log = self.add({"Cargo.toml": '[package]\nauthors = ["Bob Other"]\n'},
+                             author="Testauthor, Ann")
+        self.assertEqual(e.value("author"), "Testauthor, Ann")
+        self.assertNotIn(WGPU + "/contents/Cargo.toml?ref=" + WGPU_SHA, [u for u, _ in f.urls])
+        with self.assertRaises(bibtool.BibError):
+            self.add({}, cargo_toml="wgpu/Cargo.toml", author="Testauthor, Ann")
 
 
 class NameSplitTest(unittest.TestCase):
@@ -1556,11 +1981,11 @@ class ManualTest(unittest.TestCase):
         self.assertIn("testauthor2020method: a manual entry", problems[0])
         self.assertIn("needs a school field", problems[1])
         self.assertIn("field note is not one of", problems[2])
-        # A software entry with pdfsource is not a manual entry type either.
+        # A software entry with pdfsource is not a manual entry kind either.
         sw = bibtool.software_entry("{Org}", "tool", "2020", "https://github.com/o/tool", "a" * 40,
                                     "2020-01-01")
         sw.key, sw.fields = "org2020tool", sw.fields + [("pdfsource", "{t.pdf}")]
-        self.assertTrue(any("must be @" in p for p in bibtool.check_bib(bib_of(sw))))
+        self.assertTrue(any("howpublished must be" in p for p in bibtool.check_bib(bib_of(sw))))
 
     def test_refresh_refused(self):
         bib, key = self.add(self.make())
@@ -1586,6 +2011,566 @@ class ManualTest(unittest.TestCase):
                     rc = bibtool.main(["add"] + argv + ["--bib", os.path.join(d, "x.bib")])
                 self.assertEqual(rc, 1, argv)
                 self.assertIn(msg, err.getvalue(), argv)
+
+
+class WebSourceTest(unittest.TestCase):
+    """--manual webpage and talk (Shadertoy pages as web pages), and the
+    url check with the Internet Archive fallback. Names, titles and dates
+    are made-up test inputs; the archive's answers are real
+    (wayback-available-*.json), and every site answer is a stub."""
+
+    PAGE = "https://iquilezles.org/articles/fbm/"
+    SHADER = "https://www.shadertoy.com/view/4ttSWf"
+    SLIDES = "https://example.org/talks/testing.pdf"
+
+    def setUp(self):
+        self.fetcher = StubFetcher({
+            self.wayback(self.PAGE): fixture("wayback-available-iquilezles-fbm.json"),
+            self.wayback(self.SHADER): fixture("wayback-available-shadertoy-4ttSWf.json"),
+            self.wayback("https://example.org/gone/"): fixture("wayback-available-none.json"),
+        })
+        self.site = {}  # url -> "404", "net" (a network error) or absent (2xx)
+        self.probed = []
+        self.log = []
+        self.root = tempfile.mkdtemp(prefix="bibtool-test-")
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.root, True))
+        os.makedirs(os.path.join(self.root, "notes", "shader"))
+        with open(os.path.join(self.root, "notes", "shader", "NOTES.md"), "w") as f:
+            f.write("# Notes\n")
+        bibtool.configure({}, root=self.root)
+        self.addCleanup(bibtool.configure, {})
+
+    @staticmethod
+    def wayback(url):
+        return bibtool.WAYBACK_API + urllib.parse.quote(url, safe="")
+
+    def prober(self, url):
+        self.probed.append(url)
+        answer = self.site.get(url)
+        if answer == "404":
+            raise bibtool.HttpStatus("fetching %s failed: HTTP 404 Not Found" % url)
+        if answer == "403":
+            raise bibtool.HttpStatus("fetching %s failed: HTTP 403 Forbidden" % url)
+        if answer == "net":
+            raise bibtool.BibError("fetching %s failed: <urlopen error no network>" % url)
+
+    def make(self, kind="webpage", **kw):
+        args = dict(pdf="page.pdf", author="Testauthor, Ann", title="{fBM}", year="2019",
+                    url=self.PAGE, accessed="2026-12-13")
+        if kind == "talk":
+            args.update(title="Rendering Things on the {GPU}", year="2008", month="aug",
+                        event="Testing Party 08", url=self.SLIDES)
+        args.update(kw)
+        return bibtool.manual_entry(kind, fetcher=self.fetcher, prober=self.prober,
+                                    log=self.log.append, **args)
+
+    def add(self, e, bib=None, pdf="page.pdf"):
+        bib = bib if bib is not None else bibtool.BibFile("", [], [])
+        key = bibtool.add_entry(bib, e, log=self.log.append, pdf=pdf)
+        return bibtool.parse(bib.text()), key
+
+    def test_webpage(self):
+        bib, key = self.add(self.make())
+        self.assertEqual(key, "testauthor2019fbm")
+        e = bib.entries[0]
+        self.assertEqual(e.entry_type, "misc")
+        self.assertEqual([(n, e.value(n)) for n, _ in e.fields], [
+            ("author", "Testauthor, Ann"), ("title", "{fBM}"), ("pdfsource", "page.pdf"),
+            ("howpublished", "Web page"), ("year", "2019"), ("url", self.PAGE),
+            ("note", "Accessed 2026-12-13")])
+        self.assertEqual(bibtool.check_bib(bib), [])
+        self.assertEqual(self.probed, [self.PAGE])
+        self.assertEqual(self.fetcher.urls, [])  # the site answered: the archive is not asked
+        text = "\n".join(self.log)
+        self.assertIn("manual @misc entry (--manual webpage)", text)
+        self.assertIn("howpublished = {Web page}", text)
+        self.assertIn("url: %s answers" % self.PAGE, text)
+
+    def test_webpage_without_year_takes_access_year(self):
+        bib, key = self.add(self.make(year=None, accessed="2025-03-04"))
+        self.assertEqual((key, bib.entries[0].value("year")), ("testauthor2025fbm", "2025"))
+        self.assertIn("the access year 2025 is written", "\n".join(self.log))
+        with self.assertRaises(bibtool.BibError) as cm:  # a talk needs its year
+            self.make("talk", year=None)
+        self.assertIn("needs --year", str(cm.exception))
+
+    def test_talk(self):
+        bib, key = self.add(self.make("talk", title="Rendering Things & Stuff"), pdf="talk.pdf")
+        self.assertEqual(key, "testauthor2008rendering")
+        e = bib.entries[0]
+        self.assertEqual([(n, v) for n, v in e.fields], [
+            ("author", "{Testauthor, Ann}"), ("title", "{Rendering Things \\& Stuff}"),
+            ("pdfsource", "{talk.pdf}"), ("howpublished", "{Slides of a talk at Testing Party 08}"),
+            ("year", "{2008}"), ("month", "aug"), ("url", "{%s}" % self.SLIDES),
+            ("note", "{Accessed 2026-12-13}")])
+        self.assertEqual(bibtool.check_bib(bib), [])
+        self.assertIn("    month = aug", self.log)
+        self.make("talk", month=None)  # month is optional
+
+    def test_shadertoy_from_notes(self):
+        self.site[self.SHADER] = "403"
+        bib, key = self.add(self.make(pdf=None, notes="notes/shader/NOTES.md",
+                                      author="{testuser}", title="Rainforest", year="2016",
+                                      url="http://shadertoy.com/view/4ttSWf/"), pdf=None)
+        self.assertEqual(key, "testuser2016rainforest")
+        e = bib.entries[0]
+        self.assertEqual([n for n, _ in e.fields],
+                         ["author", "title", "notessource", "howpublished", "year", "url", "note"])
+        self.assertEqual((e.value("notessource"), e.value("url")),
+                         ("notes/shader/NOTES.md", self.SHADER))
+        self.assertEqual(bibtool.check_bib(bib), [])
+        text = "\n".join(self.log)
+        self.assertIn("written in Shadertoy's one form, %s" % self.SHADER, text)
+        self.assertIn("snapshot of it with status 200, of 2025-08-30", text)
+        self.assertIn("read from the owner's notes notes/shader/NOTES.md", text)
+        # An absolute path inside the project is recorded from the root.
+        self.assertEqual(bibtool.check_notes(os.path.join(self.root, "notes/shader/NOTES.md")),
+                         "notes/shader/NOTES.md")
+
+    def test_refusals(self):
+        cases = [
+            ("webpage", {"accessed": None}, "needs --accessed"),
+            ("talk", {"accessed": None}, "needs --accessed"),
+            ("talk", {"event": None}, "needs --event"),
+            ("webpage", {"event": "Party"}, "--event is not a field"),
+            ("webpage", {"month": "aug"}, "--month is not a field"),
+            ("webpage", {"booktitle": "B"}, "--booktitle is not a field"),
+            ("talk", {"month": "August 22"}, "month macros"),
+            ("webpage", {"accessed": "13.12.2026"}, "Accessed YYYY-MM-DD"),
+            ("webpage", {"accessed": "2026-02-30"}, "is not a date"),
+            ("webpage", {"accessed": "2999-01-01"}, "after today"),
+            ("webpage", {"accessed": "2018-01-01"}, "before the year 2019"),
+            ("webpage", {"pdf": None}, "--notes: the owner's NOTES.md"),
+            ("webpage", {"notes": "notes/shader/NOTES.md"}, "--pdf or --notes, not both"),
+            ("webpage", {"pdf": None, "notes": "notes/shader/NOTES.md"}, "only for a Shadertoy"),
+            ("talk", {"pdf": None, "notes": "notes/shader/NOTES.md"}, "only for --manual webpage"),
+            ("webpage", {"url": "https://www.shadertoy.com/user/testuser"}, "/view/<id>"),
+            ("webpage", {"url": "https://shadertoy.com/view/4ttSWf?x=1"}, "/view/<id>"),
+            ("webpage", {"url": "https://shadertoy.com:abc/view/4ttSWf"}, "/view/<id>"),
+            ("webpage", {"url": "https://www.shadertoy.com:8080/view/4ttSWf"}, "/view/<id>"),
+            ("webpage", {"author": None}, "needs --author"),
+            ("webpage", {"title": None}, "needs --title"),
+            ("webpage", {"url": None}, "needs --url"),
+            ("talk", {"author": None}, "needs --author"),
+            ("talk", {"title": None}, "needs --title"),
+            ("talk", {"url": None}, "needs --url"),
+            ("phdthesis", {"accessed": "2026-12-13", "school": "S"}, "--accessed is not a field"),
+        ]
+        for kind, kw, msg in cases:
+            with self.assertRaises(bibtool.BibError, msg=(kind, kw)) as cm:
+                self.make(kind, **kw)
+            self.assertIn(msg, str(cm.exception), (kind, kw))
+        # --notes off Shadertoy is refused before the site or the archive is
+        # asked.
+        self.probed = []
+        with self.assertRaises(bibtool.BibError):
+            self.make(pdf=None, notes="notes/shader/NOTES.md")
+        self.assertEqual((self.probed, self.fetcher.urls), ([], []))
+        self.assertEqual(bibtool.check_bib(bib_of(bibtool.Entry("misc", "x2020y", [
+            ("author", "{X}"), ("title", "{Y}"), ("year", "{2020}"),
+            ("url", "{https://shadertoy.com:abc/view/1}")])))[-1].split(": ", 2)[-1],
+            "a Shadertoy url must be https://www.shadertoy.com/view/<id>, got "
+            "'https://shadertoy.com:abc/view/1'")
+        for path, msg in (("notes/shader/notes.md", "called NOTES.md"),
+                          ("notes/../notes/shader/NOTES.md", "path from the project root"),
+                          ("notes/other/NOTES.md", "names no file"),
+                          ("/etc/NOTES.md", "inside the project")):
+            with self.assertRaises(bibtool.BibError, msg=path) as cm:
+                bibtool.check_notes(path)
+            self.assertIn(msg, str(cm.exception), path)
+
+    def test_url_archive_fallback(self):
+        self.site[self.PAGE] = "404"
+        self.assertEqual(self.make().value("url"), self.PAGE)
+        self.assertEqual(self.fetcher.urls, [(self.wayback(self.PAGE), None)])
+        text = "\n".join(self.log)
+        self.assertIn("the site answered: fetching %s failed: HTTP 404" % self.PAGE, text)
+        self.assertIn("snapshot of it with status 200, of 2026-12-07: http://web.archive.org/web/"
+                      "20261207114608/https://iquilezles.org/articles/fbm/", text)
+        self.assertNotIn("OWNER_CHECKED", text)
+
+    def test_url_refused_then_owner_checked(self):
+        gone = "https://example.org/gone/"
+        self.site[gone] = "404"
+        with self.assertRaises(bibtool.BibError) as cm:
+            self.make(url=gone)
+        msg = str(cm.exception)
+        self.assertIn("the site: fetching %s failed: HTTP 404 Not Found" % gone, msg)
+        self.assertIn("the Internet Archive: no snapshot with status 200 (%s)"
+                      % self.wayback(gone), msg)
+        self.assertIn("save a PDF of the page", msg)
+        self.assertIn("OWNER_CHECKED=1", msg)
+        self.assertIn("name it in the hand-over", msg)
+        e = self.make(url=gone, owner_checked=True)
+        self.assertEqual(e.value("url"), gone)
+        text = "\n".join(self.log)
+        self.assertIn("OWNER_CHECKED=1 (--owner-checked): accepted", text)
+        self.assertIn("name this entry in the hand-over", text)
+        # A snapshot that is not a 200 does not confirm the url; nor does an
+        # archive that does not answer.
+        other = "https://example.org/moved/"
+        self.site[other] = "404"
+        self.fetcher.responses[self.wayback(other)] = json.dumps(
+            {"url": other, "archived_snapshots": {"closest": {
+                "status": "302", "available": True, "timestamp": "20200101000000",
+                "url": "http://web.archive.org/web/20200101000000/" + other}}})
+        for url in (other, "https://example.org/unarchived/"):
+            self.site[url] = "404"
+            with self.assertRaises(bibtool.BibError, msg=url) as cm:
+                self.make(url=url)
+            self.assertIn("cannot confirm the url", str(cm.exception))
+
+    def test_every_manual_kind_checks_alike(self):
+        # The archive fallback and OWNER_CHECKED=1 hold for a paper or a
+        # thesis as for a web page (owner, 2026-12-13).
+        copy = "https://example.org/gone/"
+        self.site[copy] = "404"
+        args = dict(pdf="p.pdf", author="Testauthor, Ann", title="Things", year="2008",
+                    url=copy, booktitle="Proceedings of Testing", fetcher=self.fetcher,
+                    prober=self.prober, log=self.log.append)
+        with self.assertRaises(bibtool.BibError) as cm:
+            bibtool.manual_entry("inproceedings", **args)
+        self.assertIn("the Internet Archive: no snapshot", str(cm.exception))
+        e = bibtool.manual_entry("inproceedings", owner_checked=True, **args)
+        self.assertEqual(e.value("url"), copy)
+        self.site[self.PAGE] = "404"
+        args.update(url=self.PAGE)
+        self.assertEqual(bibtool.manual_entry("inproceedings", **args).value("url"), self.PAGE)
+
+    def test_network_error_not_sent_to_archive(self):
+        self.site[self.PAGE] = "net"
+        with self.assertRaises(bibtool.BibError) as cm:
+            self.make()
+        self.assertIn("not asked (a network error", str(cm.exception))
+        self.assertEqual(self.fetcher.urls, [])
+
+    def test_probe_tells_status_from_network_error(self):
+        def urlopen(req, timeout=None):
+            if "status" in req.full_url:
+                raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+            raise urllib.error.URLError("no network in tests")
+        urllib.request.urlopen = urlopen
+        try:
+            with self.assertRaises(bibtool.HttpStatus):
+                bibtool.probe("https://example.org/status")
+            with self.assertRaises(bibtool.BibError) as cm:
+                bibtool.probe("https://example.org/net")
+            self.assertNotIsInstance(cm.exception, bibtool.HttpStatus)
+        finally:
+            urllib.request.urlopen = _no_network
+
+    def test_check_rules(self):
+        good = self.make()
+        good.key, good.fields = "testauthor2019fbm", good.fields + [("pdfsource", "{p.pdf}")]
+        self.assertEqual(bibtool.check_bib(bib_of(good)), [])
+
+        def variant(key, change=None, drop=(), add=()):
+            e = bibtool.Entry("misc", key, [(n, (change or {}).get(n, v)) for n, v in good.fields
+                                            if n not in drop] + list(add))
+            return bibtool.check_bib(bib_of(e))
+
+        cases = [
+            ({"note": "{Seen in 2026}"}, (), (), "note must be `Accessed YYYY-MM-DD`"),
+            ({"note": "{Accessed 2026-13-01}"}, (), (), "is not a date"),
+            ({"note": "{Accessed 2999-01-01}"}, (), (), "after today"),
+            ({"note": "{Accessed 2018-01-01}"}, (), (), "before the year 2019"),
+            ({}, ("note",), (), "needs a note field"),
+            ({"howpublished": "{Online}"}, (), (), "howpublished must be"),
+            ({"howpublished": "{Slides of a talk at }"}, (), (), "howpublished must be"),
+            ({}, (), (("month", "aug"),), "field month is not one of"),
+            ({}, (), (("notessource", "{notes/shader/NOTES.md}"),), "exactly one of"),
+            ({}, ("pdfsource",), (("notessource", "{notes/shader/NOTES.md}"),),
+             "only for a manual web page on www.shadertoy.com"),
+            ({"url": "{https://shadertoy.com/view/4ttSWf}"}, (), (),
+             "must be https://www.shadertoy.com/view/<id>"),
+        ]
+        for change, drop, add, msg in cases:
+            problems = variant("testauthor2019fbm", change, drop, add)
+            self.assertTrue(any(msg in p for p in problems), (change, drop, add, problems))
+        shader = bibtool.Entry("misc", "testuser2016rainforest", [
+            ("author", "{{testuser}}"), ("title", "{Rainforest}"),
+            ("notessource", "{notes/shader/NOTES.md}"), ("howpublished", "{Web page}"),
+            ("year", "{2016}"), ("url", "{%s}" % self.SHADER), ("note", "{Accessed 2026-12-13}")])
+        self.assertEqual(bibtool.check_bib(bib_of(shader)), [])
+        for notes, msg in (("notes/NOTES.md", "names no file"),
+                           ("notes/shader/README.md", "called NOTES.md")):
+            shader.fields[2] = ("notessource", "{%s}" % notes)
+            problems = bibtool.check_bib(bib_of(shader))
+            self.assertTrue(any(msg in p for p in problems), problems)
+        talk = self.make("talk")
+        talk.key, talk.fields = "testauthor2008rendering", talk.fields + [("pdfsource", "{t.pdf}")]
+        self.assertEqual(bibtool.check_bib(bib_of(talk)), [])
+        # A software entry pins a commit.
+        sw = bibtool.software_entry("{Org}", "tool", "2020", "https://github.com/o/tool", "a" * 40,
+                                    "2020-01-01")
+        sw.key = "org2020tool"
+        self.assertEqual(bibtool.check_bib(bib_of(sw)), [])
+        sw.fields[-1] = ("note", "{Commit main, 2020-01-01}")
+        self.assertIn("a software entry's note must be", bibtool.check_bib(bib_of(sw))[0])
+
+    def test_add_refuses_what_check_rejects(self):
+        # A stub entry that today's add accepted: a manual @misc web page
+        # whose note is not `Accessed ...`. add leaves the file unchanged.
+        other = entry(author="Otherauthor, Bob", title="Meshes", key="otherauthor2020meshes",
+                      url="https://example.org/meshes")
+        bib = bib_of(other)
+        before = bib.text()
+        stub = bibtool.Entry("misc", "new", [
+            ("author", "{Testauthor, Ann}"), ("title", "{fBM}"), ("howpublished", "{Web page}"),
+            ("year", "{2019}"), ("url", "{%s}" % self.PAGE), ("note", "{Seen in 2026}")])
+        with self.assertRaises(bibtool.BibError) as cm:
+            bibtool.add_entry(bib, stub, log=self.log.append, pdf="page.pdf")
+        self.assertIn("the new entry testauthor2019fbm would fail `check`", str(cm.exception))
+        self.assertIn("note must be `Accessed YYYY-MM-DD`", str(cm.exception))
+        self.assertEqual(bib.text(), before)
+        # refresh too: a re-fetched DOI record whose url breaks the Shadertoy
+        # rule leaves the entry as it was.
+        doi = "https://doi.org/10.1/x"
+        old = entry(key="testauthor2020method", doi="10.1/x")
+        bib = bib_of(old)
+        before = bib.text()
+        fetcher = StubFetcher({doi: "@article{x, author = {Testauthor, Ann}, title = {A Method "
+                                    "for Things}, year = {2020}, doi = {10.1/x}, url = "
+                                    "{https://shadertoy.com/view/abc}}",
+                               (doi, bibtool.CSL_JSON): "{}"})
+        with self.assertRaises(bibtool.BibError) as cm:
+            bibtool.refresh_entry(bib, old.key, fetcher)
+        self.assertIn("the refreshed entry testauthor2020method would fail `check`",
+                      str(cm.exception))
+        self.assertEqual(bib.text(), before)
+
+    def test_command_line(self):
+        pdf = os.path.join(self.root, "page.pdf")
+        with open(pdf, "w") as f:
+            f.write("x")
+        path = os.path.join(self.root, "x.bib")
+        for argv, msg in (
+                (["--doi", "10.1/x", "--accessed", "2026-12-13"], "--accessed is only for --manual"),
+                (["--doi", "10.1/x", "--notes", "notes/shader/NOTES.md"], "--notes is only for"),
+                (["--doi", "10.1/x", "--owner-checked"], "--owner-checked is only for --manual"),
+                (["--manual", "webpage", "--notes", "notes/x/NOTES.md", "--author", "A, B",
+                  "--title", "T", "--accessed", "2026-12-13", "--url", self.SHADER],
+                 "names no file"),
+                (["--manual", "talk", "--pdf", pdf, "--author", "A, B", "--title", "T",
+                  "--year", "2008", "--accessed", "2026-12-13", "--url", self.SLIDES],
+                 "needs --event")):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = bibtool.main(["add"] + argv + ["--bib", path])
+            self.assertEqual(rc, 1, argv)
+            self.assertIn(msg, err.getvalue(), argv)
+        self.assertFalse(os.path.exists(path))
+
+
+KEINERT_DOI = "10.2312/stag.20141233"
+
+
+class EurographicsTest(unittest.TestCase):
+    """DataCite's record of a paper in the Eurographics Digital Library
+    (doi-keinert2014enhanced.bib and csl-keinert2014enhanced.json, as
+    fetched from doi.org on 2026-12-13) is written as @inproceedings."""
+
+    def setUp(self):
+        self.fetcher = StubFetcher(doi_responses(KEINERT_DOI, "keinert2014enhanced"))
+
+    def test_add_converts(self):
+        bib = bibtool.BibFile("", [], [])
+        log = []
+        e = bibtool.fetch_doi(KEINERT_DOI, self.fetcher, log=log.append)
+        self.assertEqual((e.entry_type, e.value("journal")), ("misc", KEINERT_VENUE))
+        key = bibtool.add_entry(bib, e, log=log.append)
+        self.assertEqual(key, "keinert2014enhanced")
+        self.assertEqual(bib.text(), KEINERT_WRITTEN)
+        text = "\n".join(log)
+        self.assertIn("converted type:\n    fetched: @misc\n    written: @inproceedings", text)
+        self.assertIn("converted journal:\n    fetched: journal = {%s}\n    written: "
+                      "booktitle = {%s}" % (KEINERT_VENUE, KEINERT_VENUE), text)
+        self.assertIn("converted pages:\n    fetched: (none; the url's handle ends .001-008)\n"
+                      "    written: {1--8}", text)
+        self.assertEqual(bibtool.check_bib(bibtool.parse(bib.text())), [])
+
+    def test_only_eurographics_records(self):
+        e = bibtool.parse_one(fixture("doi-keinert2014enhanced.bib"))
+        for change in (("publisher", "{Another Publisher}"), ("journal", None), ("doi", None)):
+            other = bibtool.Entry(e.entry_type, e.key,
+                                  [(n, change[1] if n == change[0] else v)
+                                   for n, v in e.fields if not (n == change[0] and
+                                                                change[1] is None)])
+            self.assertEqual(bibtool.eurographics_inproceedings(other), [], change)
+            self.assertEqual(other.entry_type, "misc")
+
+    def test_pages_only_from_the_entrys_own_handle(self):
+        e = bibtool.parse_one(fixture("doi-keinert2014enhanced.bib"))
+        for url in ("http://diglib.eg.org/handle/10.2312/stag.20141233",
+                    "http://diglib.eg.org/handle/10.2312/other.20141234.001-008",
+                    "https://example.org/handle/10.2312/stag.20141233.001-008"):
+            other = bibtool.Entry(e.entry_type, e.key,
+                                  [(n, "{%s}" % url if n == "url" else v) for n, v in e.fields])
+            bibtool.eurographics_inproceedings(other)
+            self.assertEqual((other.entry_type, other.get("pages")), ("inproceedings", None), url)
+            self.assertEqual(other.value("booktitle"), KEINERT_VENUE)
+        e = bibtool.parse_one(fixture("doi-keinert2014enhanced.bib"))
+        e.fields.append(("pages", "{2--9}"))  # a record's own pages are kept
+        bibtool.eurographics_inproceedings(e)
+        self.assertEqual(e.value("pages"), "2--9")
+
+    def test_check_refuses_misc_with_journal(self):
+        e = bibtool.parse_one(fixture("doi-keinert2014enhanced.bib"))
+        e.key = "keinert2014enhanced"
+        e.raw = None
+        problems = bibtool.check_bib(bib_of(e))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("a @misc entry has a journal field", problems[0])
+        ok = bibtool.parse_one(KEINERT_WRITTEN)
+        self.assertEqual(bibtool.check_bib(bib_of(ok)), [])
+        # Any @misc, whatever its publisher.
+        other = entry(key="testauthor2020method", url="https://example.org/x",
+                      journal="Some Journal")
+        other.entry_type = "misc"
+        self.assertTrue(any("journal field" in p for p in bibtool.check_bib(bib_of(other))))
+
+
+KEINERT_VENUE = "Smart Tools and Apps for Graphics - Eurographics Italian Chapter Conference"
+KEINERT_WRITTEN = """@inproceedings{keinert2014enhanced,
+  doi = {10.2312/STAG.20141233},
+  url = {http://diglib.eg.org/handle/10.2312/stag.20141233.001-008},
+  author = {Keinert, Benjamin and Sch\u00e4fer, Henry and Kornd\u00f6rfer, Johann and Ganse, Urs and Stamminger, Marc},
+  keywords = {I.3.5 [Computer Graphics], Curve, surface, solid, and object representations, Geometric algorithms, languages, and systems, I.3.7 [Computer Graphics], Three, Dimensional Graphics and Realism, Color, shading, shadowing, and texture},
+  language = {en},
+  title = {Enhanced Sphere Tracing},
+  booktitle = {Smart Tools and Apps for Graphics - Eurographics Italian Chapter Conference},
+  pages = {1--8},
+  publisher = {The Eurographics Association},
+  year = {2014},
+}
+"""
+
+
+class IncollectionTest(unittest.TestCase):
+    """--manual incollection: a book chapter online with no DOI (owner,
+    2026-12-13). Names, titles and the url are made-up test inputs."""
+
+    URL = "https://example.org/book/chapter01.html"
+
+    def setUp(self):
+        self.probed = []
+        self.log = []
+
+    def prober(self, url):
+        self.probed.append(url)
+
+    def make(self, **kw):
+        args = dict(pdf="chapter01.pdf", author="Testauthor, Ann", title="Generating Things "
+                    "on the {GPU}", year="2007", url=self.URL, booktitle="Test Gems 3",
+                    editor="Testeditor, Bob", publisher="Testing-Wesley", chapter="1",
+                    pages="7--37")
+        args.update(kw)
+        return bibtool.manual_entry("incollection", fetcher=StubFetcher({}), prober=self.prober,
+                                    log=self.log.append, **args)
+
+    def test_entry(self):
+        bib = bibtool.BibFile("", [], [])
+        key = bibtool.add_entry(bib, self.make(), log=self.log.append, pdf="chapter01.pdf")
+        self.assertEqual(key, "testauthor2007generating")
+        self.assertEqual(bib.text(), INCOLLECTION_WRITTEN)
+        self.assertEqual(self.probed, [self.URL])
+        self.assertEqual(bibtool.check_bib(bibtool.parse(bib.text())), [])
+        self.assertIn("manual @incollection entry (--manual incollection)", "\n".join(self.log))
+        e = self.make(editor=None, chapter=None, pages=None)  # optional
+        self.assertEqual([n for n, _ in e.fields],
+                         ["author", "title", "booktitle", "publisher", "year", "url"])
+
+    def test_refusals(self):
+        for kw, msg in (({"pdf": None}, "needs --pdf"),
+                        ({"booktitle": None}, "needs --booktitle"),
+                        ({"publisher": None}, "needs --publisher"),
+                        ({"school": "S"}, "--school is not a field"),
+                        ({"accessed": "2026-12-13"}, "--accessed is not a field"),
+                        ({"pdf": None, "notes": "notes/NOTES.md"}, "--notes is only for --manual webpage"),
+                        ({"chapter": "ch. 1"}, "--chapter must be"),
+                        ({"editor": "Unbalanced {brace"}, "balanced braces"),
+                        ({"pages": "pp. 7"}, "N--M")):
+            with self.assertRaises(bibtool.BibError, msg=kw) as cm:
+                self.make(**kw)
+            self.assertIn(msg, str(cm.exception), kw)
+        for opt in ("publisher", "editor", "chapter"):
+            with self.assertRaises(bibtool.BibError, msg=opt) as cm:
+                bibtool.manual_entry("inproceedings", "p.pdf", "Testauthor, Ann", "T", "2007",
+                                     self.URL, booktitle="B", prober=self.prober,
+                                     **{opt: "1"})
+            self.assertIn("--%s is not a field" % opt, str(cm.exception))
+
+    def test_check(self):
+        good = bibtool.parse_one(INCOLLECTION_WRITTEN)
+        self.assertEqual(bibtool.check_bib(bib_of(good)), [])
+        bad = bibtool.Entry("incollection", "testauthor2007generating",
+                            [(n, v) for n, v in good.fields if n != "publisher"]
+                            + [("note", "{extra}")])
+        problems = bibtool.check_bib(bib_of(bad))
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("needs a publisher field", problems[0])
+        self.assertIn("field note is not one of", problems[1])
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            pdf = os.path.join(d, "chapter01.pdf")
+            with open(pdf, "w") as f:
+                f.write("x")
+            for argv, msg in (
+                    (["--doi", "10.1/x", "--publisher", "P"], "--publisher is only for --manual"),
+                    (["--doi", "10.1/x", "--chapter", "1"], "--chapter is only for --manual"),
+                    (["--manual", "incollection", "--pdf", pdf, "--author", "A, B", "--title",
+                      "T", "--year", "2007", "--booktitle", "B", "--url", self.URL],
+                     "needs --publisher")):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    rc = bibtool.main(["add"] + argv + ["--bib", os.path.join(d, "x.bib")])
+                self.assertEqual(rc, 1, argv)
+                self.assertIn(msg, err.getvalue(), argv)
+
+
+INCOLLECTION_WRITTEN = """@incollection{testauthor2007generating,
+  author = {Testauthor, Ann},
+  title = {Generating Things on the {GPU}},
+  pdfsource = {chapter01.pdf},
+  booktitle = {Test Gems 3},
+  editor = {Testeditor, Bob},
+  publisher = {Testing-Wesley},
+  year = {2007},
+  chapter = {1},
+  pages = {7--37},
+  url = {https://example.org/book/chapter01.html},
+}
+"""
+
+
+class UnknownHostTest(unittest.TestCase):
+    """The refusal of URL= on a host bibtool does not fetch: one row of
+    UNKNOWN_HOST_ADVICE each, and an unlisted host."""
+
+    def refusal(self, url):
+        with self.assertRaises(bibtool.BibError) as cm:
+            bibtool.fetch_url(url, bibtool.BibFile("", [], []), fetcher=StubFetcher({}))
+        msg = str(cm.exception)
+        self.assertIn("URL= fetches software from GitHub and these GitLab instances", msg)
+        self.assertIn("proceedings.mlr.press", msg)
+        return msg
+
+    def test_rows(self):
+        for url, want in (
+                ("https://www.shadertoy.com/view/4ttSWf", "MANUAL=webpage with a PDF of the page"),
+                ("https://shadertoy.com/view/4ttSWf", "the owner's NOTES.md for the shader"),
+                ("https://www.youtube.com/watch?v=x", "videos are not cited"),
+                ("https://youtu.be/x", "videos are not cited"),
+                ("https://www.bilibili.com/video/x", "videos are not cited"),
+                ("https://bilibili.com/video/x", "videos are not cited"),
+                ("https://m.youtube.com/watch?v=x", "videos are not cited"),
+                ("https://crates.io/crates/x", "cite the crate's repository"),
+                ("https://crates.io/crates/x", "URL=<repository> TAG=<tag>"),
+                ("https://www.crates.io/crates/x", "cite the crate's repository"),
+                ("https://example.org/page", "MANUAL=webpage or MANUAL=talk")):
+            self.assertIn(want, self.refusal(url), url)
+        self.assertIn("unknown host example.org", self.refusal("https://example.org/page"))
 
 
 class CommandLineTest(unittest.TestCase):

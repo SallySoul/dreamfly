@@ -15,10 +15,17 @@
 #                                  URL= is a GitHub repository or one on a GitLab host
 #                                  bibtool allows (its own and workflow.json's
 #                                  bibtool.gitlab_hosts; a software entry pinned to a
-#                                  commit); SURNAME=<s> overrides the key's surname part;
-#                                  AUTHOR='<Last, First and ...>' (URL= only) replaces the
-#                                  forge owner's name when the repository has no usable
-#                                  CITATION.cff (the owner gives it, never memory);
+#                                  commit); TAG=<tag> (URL= only) pins the commit of that
+#                                  release tag (the version Cargo.lock names) instead of
+#                                  the default branch's head; CARGO_TOML=<path> (URL=
+#                                  only) names the crate's Cargo.toml in the repository
+#                                  (default: Cargo.toml at its root), whose authors are
+#                                  used when there is no CITATION.cff;
+#                                  SURNAME=<s> overrides the key's surname part;
+#                                  AUTHOR='<Last, First and ...>' (URL= only) replaces
+#                                  Cargo.toml's authors or the forge owner's name when the
+#                                  repository has no usable CITATION.cff (the owner
+#                                  gives it, never memory);
 #                                  TITLE='<title>' (DOI=/ARXIV= only) fixes a cut-short or
 #                                  wrongly cased fetched title (the owner, from the paper);
 #                                  PDF=<path/to/paper.pdf> (DOI=/ARXIV=) backs an AUTHOR=
@@ -26,6 +33,18 @@
 #                                  PDF, never memory; Make expands $, so write $$ for TeX
 #                                  maths in TITLE= (or run tools/bibtool/bibtool.py directly),
 #                                  and brace it, {$$...$$}, or the style lowercases it
+#   bib-add MANUAL=<kind> PDF=<pdf> AUTHOR= TITLE= YEAR= URL= ...
+#                                  an entry with no record to fetch, from the owner's PDF:
+#                                  inproceedings (BOOKTITLE= [PAGES=]), phdthesis or
+#                                  mastersthesis (SCHOOL=), webpage (ACCESSED=YYYY-MM-DD;
+#                                  YEAR= optional: the access year; NOTES=<NOTES.md> instead
+#                                  of PDF= for a Shadertoy page), talk (EVENT= ACCESSED=
+#                                  [MONTH=aug]), incollection, a book chapter online with no
+#                                  DOI (BOOKTITLE= PUBLISHER= [EDITORS=] [CHAPTER=]
+#                                  [PAGES=]; EDITORS=, since Make reads the environment's
+#                                  EDITOR); OWNER_CHECKED=1 (any kind) after the owner
+#                                  opened a URL= that neither the site nor the Internet
+#                                  Archive confirms; any non-empty value, even 0, means yes
 #   bib-refresh KEY=<key>          re-fetch an entry in place from its doi or arXiv eprint
 #                                  [TITLE=, SURNAME= as above; REKEY=1 lets the key change;
 #                                  an entry with a pdfsource field needs PDF= and its
@@ -70,7 +89,8 @@ PDFLATEX  := pdflatex
 
 # The bibliography helper: Python 3.9+, standard library only, so the
 # system python3 is enough (tools/bibtool/bibtool.py). BIB is overridden
-# only by `selftest`.
+# by `selftest`, and by a trial on a scratch copy (BIB=<absolute path>; a
+# relative path is read from tex/; tex/AGENTS.md, "Trying an entry").
 PYTHON  := python3
 BIBTOOL := $(PYTHON) ../tools/bibtool/bibtool.py
 BIB     := bib/dreamfly.bib
@@ -98,21 +118,29 @@ check: bib-check $(SHARD_CHECKS) $(DOC_CHECKS)
 
 # Fetch one entry from its source (never from memory) and insert it sorted.
 # The tool prints the new key, and every field it converted from source
-# markup (HTML) to LaTeX; for URL=, the pinned commit and which source it
-# used (CITATION.cff or the forge's metadata). If the fetch fails, record it and move on.
+# markup (HTML) to LaTeX; for URL=, the pinned commit (of TAG=, if given)
+# and which source it used for the authors (CITATION.cff, Cargo.toml or the
+# forge's metadata). If the fetch fails, record it and move on.
 # PDF= names a local copy of the paper that an AUTHOR= (DOI=) or a TITLE= with
 # other words than the fetched title was read from; its basename is recorded
 # in the entry's pdfsource field. URL= is a code repository or a PMLR paper
-# page. MANUAL=<type> builds an entry with no record to fetch from the
-# PDF= (and a page the PR names); URL= is then the work's url, only checked
-# to exist.
+# page. MANUAL=<kind> builds an entry with no record to fetch from the
+# PDF= (and a page the PR names), or for a Shadertoy page from NOTES=, the
+# owner's NOTES.md (a path from the project root); URL= is then the work's
+# url, only checked to exist: by the site, else by the Internet Archive's
+# availability API, else refused until the owner has opened it in their
+# browser and saved a PDF (then OWNER_CHECKED=1, printed; name it in the
+# hand-over). Any non-empty OWNER_CHECKED= means yes, even OWNER_CHECKED=0.
 bib-add:
 	@if [ "$(words $(if $(DOI),x) $(if $(ARXIV),x) $(if $(URL),x))" != 1 ]; then \
-	  echo "usage: make bib-add DOI=<doi> | ARXIV=<id> | URL=<repository or PMLR page> [AUTHOR=<bibtex authors>] [TITLE=<title>] [PDF=<paper.pdf>] [SURNAME=<surname>]" >&2; \
-	  echo "       make bib-add MANUAL=inproceedings|phdthesis|mastersthesis PDF=<paper.pdf> AUTHOR=... TITLE=... YEAR=... URL=<url> BOOKTITLE=... [PAGES=N--M] | SCHOOL=..." >&2; \
+	  echo "usage: make bib-add DOI=<doi> | ARXIV=<id> | URL=<repository or PMLR page> [TAG=<tag>] [CARGO_TOML=<path>] [AUTHOR=<bibtex authors>] [TITLE=<title>] [PDF=<paper.pdf>] [SURNAME=<surname>]" >&2; \
+	  echo "       make bib-add MANUAL=inproceedings|phdthesis|mastersthesis PDF=<paper.pdf> AUTHOR=... TITLE=... YEAR=... URL=<url> BOOKTITLE=... [PAGES=N--M] | SCHOOL=... [OWNER_CHECKED=1]" >&2; \
+	  echo "       make bib-add MANUAL=webpage PDF=<saved page.pdf> | NOTES=<path/to/NOTES.md> AUTHOR=... TITLE=... [YEAR=...] ACCESSED=YYYY-MM-DD URL=<url> [OWNER_CHECKED=1]" >&2; \
+	  echo "       make bib-add MANUAL=talk PDF=<slides.pdf> AUTHOR=... TITLE=... EVENT=... YEAR=... [MONTH=aug] ACCESSED=YYYY-MM-DD URL=<url> [OWNER_CHECKED=1]" >&2; \
+	  echo "       make bib-add MANUAL=incollection PDF=<saved chapter.pdf> AUTHOR=... TITLE=... BOOKTITLE=... PUBLISHER=... YEAR=... URL=<url> [EDITORS=...] [CHAPTER=N] [PAGES=N--M] [OWNER_CHECKED=1]" >&2; \
 	  exit 1; \
 	fi
-	@$(BIBTOOL) add --bib '$(BIB)' $(if $(MANUAL),--manual '$(MANUAL)') $(if $(DOI),--doi '$(DOI)') $(if $(ARXIV),--arxiv '$(ARXIV)') $(if $(URL),--url '$(URL)') $(if $(AUTHOR),--author '$(subst ','\'',$(AUTHOR))') $(if $(TITLE),--title '$(subst ','\'',$(TITLE))') $(if $(PDF),--pdf '$(subst ','\'',$(PDF))') $(if $(YEAR),--year '$(YEAR)') $(if $(BOOKTITLE),--booktitle '$(subst ','\'',$(BOOKTITLE))') $(if $(PAGES),--pages '$(PAGES)') $(if $(SCHOOL),--school '$(subst ','\'',$(SCHOOL))') $(if $(SURNAME),--surname '$(SURNAME)')
+	@$(BIBTOOL) add --bib '$(BIB)' $(if $(MANUAL),--manual '$(MANUAL)') $(if $(DOI),--doi '$(DOI)') $(if $(ARXIV),--arxiv '$(ARXIV)') $(if $(URL),--url '$(URL)') $(if $(TAG),--tag '$(TAG)') $(if $(CARGO_TOML),--cargo-toml '$(CARGO_TOML)') $(if $(AUTHOR),--author '$(subst ','\'',$(AUTHOR))') $(if $(TITLE),--title '$(subst ','\'',$(TITLE))') $(if $(PDF),--pdf '$(subst ','\'',$(PDF))') $(if $(YEAR),--year '$(YEAR)') $(if $(BOOKTITLE),--booktitle '$(subst ','\'',$(BOOKTITLE))') $(if $(PAGES),--pages '$(PAGES)') $(if $(PUBLISHER),--publisher '$(subst ','\'',$(PUBLISHER))') $(if $(EDITORS),--editor '$(subst ','\'',$(EDITORS))') $(if $(CHAPTER),--chapter '$(CHAPTER)') $(if $(SCHOOL),--school '$(subst ','\'',$(SCHOOL))') $(if $(ACCESSED),--accessed '$(ACCESSED)') $(if $(EVENT),--event '$(subst ','\'',$(EVENT))') $(if $(MONTH),--month '$(MONTH)') $(if $(NOTES),--notes '$(subst ','\'',$(NOTES))') $(if $(OWNER_CHECKED),--owner-checked) $(if $(SURNAME),--surname '$(SURNAME)')
 
 # Re-fetch an entry already in the bibliography from the source it names
 # (doi, else arXiv eprint, else PMLR page), with today's conversions, and
@@ -131,8 +159,14 @@ bib-refresh:
 # <surname><year><word> (or are in bib/grandfathered-keys.txt), entries are
 # sorted, no DOI, arXiv id or url appears twice, a bare month is a BibTeX
 # macro (jan ... dec), no HTML is left in a field, a pdfsource is a .pdf
-# basename, and a manual entry (pdfsource, no doi, eprint or PMLR url) is
-# @inproceedings, @phdthesis or @mastersthesis with its fields.
+# basename, a manual entry (pdfsource or notessource, no doi, eprint or PMLR
+# url) is @inproceedings, @incollection, @phdthesis, @mastersthesis, or @misc marked Web page
+# or Slides of a talk at <event> with note = {Accessed YYYY-MM-DD}, with its
+# fields, a notessource names a NOTES.md (Shadertoy pages only), a Shadertoy
+# url has one form, and a software entry pins a commit (Commit <sha>, <date>,
+# or Version <tag>, commit <sha>, <date>), and no @misc has a journal (no style
+# prints it; bib-add writes Eurographics records as @inproceedings). bib-add and
+# bib-refresh apply the same rules before they write.
 bib-check:
 	@$(BIBTOOL) check --bib '$(BIB)'
 
@@ -428,7 +462,7 @@ SELFTESTS := selftest/undefined-ref selftest/undefined-cite selftest/chktex self
   selftest/shardref-missing-label selftest/shardref-placeholder \
   selftest/arxiv-shardref-placeholder selftest/figureplaceholder \
   selftest/bib-no-source selftest/bib-unsorted selftest/bib-bad-key \
-  selftest/bib-duplicate-url
+  selftest/bib-duplicate-url selftest/bib-manual-webpage
 .PHONY: $(SELFTESTS)
 
 selftest: $(SELFTESTS)
@@ -493,7 +527,8 @@ selftest/figureplaceholder: texlive-version
 
 # Hand-broken bibliographies (made-up entries, not real references): an
 # entry without doi, eprint or url; two entries out of order; a key that
-# does not follow the convention; two entries with the same url.
+# does not follow the convention; two entries with the same url; a manual
+# web page whose note is not its access date.
 selftest/bib-no-source:
 	@$(call expect-fail,bib-check BIB=selftest/bib/no-source.bib,FAIL selftest/bib/no-source.bib,no doi. eprint or url)
 
@@ -505,6 +540,9 @@ selftest/bib-bad-key:
 
 selftest/bib-duplicate-url:
 	@$(call expect-fail,bib-check BIB=selftest/bib/duplicate-url.bib,FAIL selftest/bib/duplicate-url.bib,duplicate url http://example.org/meshes/ .also otherauthor2020meshes.)
+
+selftest/bib-manual-webpage:
+	@$(call expect-fail,bib-check BIB=selftest/bib/manual-webpage-bad.bib,FAIL selftest/bib/manual-webpage-bad.bib,testauthor2020meshes: note must be .Accessed YYYY-MM-DD.)
 
 # Only TeX output. Future figure and experiment outputs under build/ are
 # never removed by a general clean.

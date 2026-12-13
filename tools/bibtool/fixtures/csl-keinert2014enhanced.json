@@ -1,0 +1,57 @@
+{
+  "type": "article",
+  "id": "https://doi.org/10.2312/stag.20141233",
+  "categories": [
+    "I.3.5 [Computer Graphics]",
+    "Curve",
+    "surface",
+    "solid",
+    "and object representations",
+    "Geometric algorithms",
+    "languages",
+    "and systems",
+    "I.3.7 [Computer Graphics]",
+    "Three",
+    "Dimensional Graphics and Realism",
+    "Color",
+    "shading",
+    "shadowing",
+    "and texture"
+  ],
+  "language": "en",
+  "author": [
+    {
+      "family": "Keinert",
+      "given": "Benjamin"
+    },
+    {
+      "family": "Schäfer",
+      "given": "Henry"
+    },
+    {
+      "family": "Korndörfer",
+      "given": "Johann"
+    },
+    {
+      "family": "Ganse",
+      "given": "Urs"
+    },
+    {
+      "family": "Stamminger",
+      "given": "Marc"
+    }
+  ],
+  "issued": {
+    "date-parts": [
+      [
+        2014
+      ]
+    ]
+  },
+  "abstract": "Smart Tools and Apps for Graphics - Eurographics Italian Chapter Conference",
+  "container-title": "Smart Tools and Apps for Graphics - Eurographics Italian Chapter Conference",
+  "DOI": "10.2312/STAG.20141233",
+  "publisher": "The Eurographics Association",
+  "title": "Enhanced Sphere Tracing",
+  "URL": "http://diglib.eg.org/handle/10.2312/stag.20141233.001-008"
+}
