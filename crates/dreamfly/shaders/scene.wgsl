@@ -1,9 +1,11 @@
-// The scene shader: one ray per pixel of the offscreen target.
+// The scene shader: one ray per pixel of the offscreen target, marched
+// against the terrain's height field and shaded (app-mvp.md, Design,
+// "Scene shader").
 //
-// Step 1 of design_docs/proposals/app-mvp.md: a placeholder sky gradient.
-// Terrain, forest, lighting and fog (Design, "Scene shader") replace it in
-// steps 2 and 3. Units are meters; y is up. Output is linear color; the
-// sRGB target encodes it.
+// terrain.wgsl is prepended to this file (scene.rs); terrain_height,
+// terrain_fbm, value_noise and the TERRAIN_* constants come from it. Units are meters; y is up. Output is
+// linear color, tone-mapped here; the sRGB target does the gamma encoding.
+// Forest, soft shadows and the sky are step 3's.
 
 struct SceneUniforms {
     resolution: vec2<f32>,
@@ -17,6 +19,201 @@ struct SceneUniforms {
 }
 
 @group(0) @binding(0) var<uniform> u: SceneUniforms;
+
+// ---- Marching -------------------------------------------------------------
+
+// A ray's step is this times its height above the terrain. For a height
+// field whose slope is at most S, a point h above it is at least
+// h / sqrt(1 + S^2) from it, so steps of that size never pass through it;
+// 0.35 is safe up to S = 2.68 (70 degrees), the 99th percentile of the
+// terrain's slope is 2.35 and its maximum about 6 (terrain.rs,
+// slopes_are_as_documented); there a step may overshoot, which
+// the crossing test catches and the refinement undoes (app-mvp.md, Step
+// notes, step 2).
+const STEP_FACTOR: f32 = 0.35;
+const MAX_STEPS: i32 = 300;
+const NEAR: f32 = 0.5;
+const FAR: f32 = 24000.0;
+// A hit is a height above the terrain below this fraction of the
+// distance: about a third of a pixel at 720 rows and 60 degrees.
+const HIT_PER_METER: f32 = 0.0005;
+// The fbm sum is within [-2, 2], so the terrain is below this.
+const TERRAIN_TOP: f32 = TERRAIN_BASE + 2.0 * TERRAIN_AMPLITUDE;
+// Shading uses this many octaves more than the geometry at the same
+// distance: detail the normals show that the march does not pay for.
+const SHADING_EXTRA_OCTAVES: f32 = 2.0;
+const SHADING_MAX_OCTAVES: f32 = 13.0;
+
+// Octaves of the geometry at distance t: the finest octave's lattice cell
+// stays about two pixels wide or more, so the march does not pay for
+// detail a pixel cannot show; at most TERRAIN_MAX_OCTAVES near the
+// camera, at least 3 far away. Fractional, so octaves fade in and out.
+// Source: https://iquilezles.org/articles/terrainmarching/
+// (Quilez, "Raymarching terrains": fewer octaves, coarser steps, farther.)
+fn lod_octaves(t: f32) -> f32 {
+    let pixel = t * 2.0 * tan(0.5 * u.fov_y) / u.resolution.y;
+    let cell0 = 1.0 / TERRAIN_SCALE;
+    return clamp(log2(cell0 / (2.0 * pixel)), 3.0, TERRAIN_MAX_OCTAVES);
+}
+
+// The distance along the ray (ro, rd) to the terrain, or -1 for none
+// within FAR. Steps proportional to the height above the terrain; at a
+// crossing (below the terrain), the secant between the last point above
+// and the first below, twice, finds the surface.
+// Source: https://iquilezles.org/articles/terrainmarching/
+// (Quilez, "Raymarching terrains".)
+fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
+    var t = NEAR;
+    // From above the highest terrain, skip to where the ray comes down to it.
+    if (ro.y > TERRAIN_TOP) {
+        if (rd.y >= 0.0) {
+            return -1.0;
+        }
+        t = max(t, (ro.y - TERRAIN_TOP) / -rd.y);
+    }
+    var t_prev = t;
+    var dy_prev = 0.0;
+    for (var i = 0; i < MAX_STEPS; i++) {
+        if (t > FAR) {
+            return -1.0;
+        }
+        let p = ro + rd * t;
+        if (p.y > TERRAIN_TOP && rd.y >= 0.0) {
+            return -1.0;
+        }
+        let dy = p.y - terrain_height(p.xz, lod_octaves(t));
+        if (dy < 0.0) {
+            // Crossed: refine between t_prev (above) and t (below).
+            var a = t_prev;
+            var fa = dy_prev;
+            var b = t;
+            var fb = dy;
+            for (var k = 0; k < 2; k++) {
+                let m = a + (b - a) * fa / (fa - fb);
+                let q = ro + rd * m;
+                let fm = q.y - terrain_height(q.xz, lod_octaves(m));
+                if (fm < 0.0) {
+                    b = m;
+                    fb = fm;
+                } else {
+                    a = m;
+                    fa = fm;
+                }
+            }
+            return a + (b - a) * fa / (fa - fb);
+        }
+        if (dy < HIT_PER_METER * t) {
+            return t;
+        }
+        t_prev = t;
+        dy_prev = dy;
+        t += STEP_FACTOR * dy;
+    }
+    // Out of steps: call it a hit if the ray ended near the ground (fog
+    // covers it), so grazing rays do not show sky through hills.
+    return select(-1.0, t, dy_prev < 0.02 * t);
+}
+
+// ---- Materials ------------------------------------------------------------
+
+// Albedo of the terrain at p with normal n: dark forest floor in the
+// valleys, grass above it, rock on steep slopes and high up, snow above a
+// noisy altitude line where the slope can hold it. Linear color. The rules
+// and numbers are ours (no published source); the noise is value noise
+// (terrain.wgsl).
+fn albedo(p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let rock_a = vec3<f32>(0.05, 0.045, 0.04);
+    let rock_b = vec3<f32>(0.13, 0.115, 0.10);
+    let grass = vec3<f32>(0.045, 0.06, 0.02);
+    let forest = vec3<f32>(0.012, 0.022, 0.012);
+    let snow = vec3<f32>(0.62, 0.66, 0.72);
+
+    let v = value_noise(p.xz * 0.002, vec2<i32>(0)).x;          // 500 m patches
+    let w = value_noise(p.xz * 0.03, vec2<i32>(0)).x;           // 33 m patches
+    var col = mix(rock_a, rock_b, clamp(0.5 + 0.4 * v + 0.2 * w, 0.0, 1.0));
+
+    // Vegetation on gentle slopes below about 1,100 m; forest (its floor,
+    // until step 3 grows the trees) below about 800 m, the valleys.
+    let veg_slope = smoothstep(0.78, 0.90, n.y + 0.05 * w);
+    let veg_alt = 1.0 - smoothstep(950.0, 1150.0, p.y + 150.0 * v);
+    let forest_amount = 1.0 - smoothstep(650.0, 850.0, p.y + 120.0 * v + 60.0 * w);
+    let veg = mix(grass, forest, forest_amount);
+    col = mix(col, veg, veg_slope * veg_alt);
+
+    // Snow above a line near 1,450 m that wanders by +-200 m, lower on
+    // flatter ground; none on slopes steeper than about 50 degrees.
+    let line = 1450.0 + 200.0 * v + 50.0 * w;
+    let lift = 400.0 * (n.y - 0.8);
+    let snow_alt = smoothstep(line - 60.0, line + 60.0, p.y + lift);
+    let snow_slope = smoothstep(0.58, 0.72, n.y + 0.06 * w);
+    col = mix(col, snow, snow_alt * snow_slope);
+    return col;
+}
+
+// ---- Lighting and atmosphere ----------------------------------------------
+
+const SUN_COLOR: vec3<f32> = vec3<f32>(5.0, 4.3, 3.4);
+const SKY_COLOR: vec3<f32> = vec3<f32>(0.55, 0.75, 1.1);
+const BOUNCE_COLOR: vec3<f32> = vec3<f32>(0.35, 0.28, 0.2);
+
+// Light reaching a surface with normal n: a key light (the sun), a fill
+// from the sky dome (more for normals facing up) and a bounce from the
+// ground opposite the sun, which keeps shadowed slopes from going black.
+// No shadows yet (step 3).
+// Source: https://iquilezles.org/articles/outdoorslighting/
+// (Quilez, "Outdoors lighting": sun, sky and indirect terms.)
+fn lighting(n: vec3<f32>) -> vec3<f32> {
+    let sun = max(dot(n, u.sun_dir), 0.0);
+    let sky = clamp(0.5 + 0.5 * n.y, 0.0, 1.0);
+    let back = normalize(vec3<f32>(-u.sun_dir.x, 0.0, -u.sun_dir.z));
+    let bounce = clamp(dot(n, back), 0.0, 1.0) * clamp(1.0 - n.y, 0.0, 1.0);
+    return sun * SUN_COLOR + sky * SKY_COLOR * 0.35 + bounce * BOUNCE_COLOR;
+}
+
+// Placeholder sky: a blend from a pale horizon to a deeper zenith blue.
+// Not a published technique; step 3 replaces it with the sky of Design,
+// "Atmosphere".
+fn sky(dir: vec3<f32>) -> vec3<f32> {
+    let zenith = vec3<f32>(0.10, 0.25, 0.75);
+    let horizon = vec3<f32>(0.75, 0.85, 1.0);
+    return mix(horizon, zenith, sqrt(max(dir.y, 0.0)));
+}
+
+const FOG_DENSITY: f32 = 0.00012;   // per meter, at y = 0
+const FOG_FALLOFF: f32 = 0.0007;    // per meter: density halves every 1 km
+const FOG_COLOR: vec3<f32> = vec3<f32>(0.75, 0.85, 1.0);
+const FOG_SUN_COLOR: vec3<f32> = vec3<f32>(1.3, 1.1, 0.8);
+
+// Fog over the distance t along (ro, rd), for a density that falls off
+// exponentially with height, d(y) = a exp(-b y); its integral along the
+// ray is closed-form:
+//   a exp(-b ro.y) (1 - exp(-b rd.y t)) / (b rd.y).
+// Its color turns towards the sun's when looking towards the sun.
+// Source: https://iquilezles.org/articles/fog/
+// (Quilez, "Better fog": height falloff, sun-colored inscattering.)
+fn apply_fog(col: vec3<f32>, ro: vec3<f32>, rd: vec3<f32>, t: f32) -> vec3<f32> {
+    let a = FOG_DENSITY;
+    let b = FOG_FALLOFF;
+    var depth = a * exp(-b * ro.y) * t;
+    let k = b * rd.y * t;
+    if (abs(k) > 1e-4) {
+        depth *= (1.0 - exp(-k)) / k;
+    }
+    let amount = 1.0 - exp(-depth);
+    let sun = pow(max(dot(rd, u.sun_dir), 0.0), 8.0);
+    let fog = mix(FOG_COLOR, FOG_SUN_COLOR, sun);
+    return mix(col, fog, amount);
+}
+
+// Filmic tone map: Narkowicz's rational fit of the ACES curve, from linear
+// scene radiance to [0, 1] linear display values.
+// Source: https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/
+// (Narkowicz, "ACES Filmic Tone Mapping Curve", 2016.)
+fn tone_map(x: vec3<f32>) -> vec3<f32> {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// ---- Entry points ---------------------------------------------------------
 
 // The full-screen triangle: three vertices made from the vertex index, with
 // no vertex buffer, covering the viewport with one triangle instead of two
@@ -39,21 +236,22 @@ fn camera_ray(frag: vec2<f32>) -> vec3<f32> {
     return normalize(ndc.x * t * u.cam_right + ndc.y * t * u.cam_up + u.cam_fwd);
 }
 
-// Placeholder sky: a blend from a pale horizon to a deeper zenith blue
-// above the horizon, and a dark haze below it. Not a published technique;
-// step 3 replaces it with the sky of Design, "Atmosphere".
-fn sky(dir: vec3<f32>) -> vec3<f32> {
-    let zenith = vec3<f32>(0.04, 0.12, 0.45);
-    let horizon = vec3<f32>(0.70, 0.78, 0.85);
-    let below = vec3<f32>(0.20, 0.22, 0.25);
-    if (dir.y < 0.0) {
-        return mix(horizon, below, sqrt(min(-dir.y * 4.0, 1.0)));
-    }
-    return mix(horizon, zenith, sqrt(dir.y));
-}
-
 @fragment
 fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
-    let dir = camera_ray(frag.xy);
-    return vec4<f32>(sky(dir), 1.0);
+    let ro = u.cam_pos;
+    let rd = camera_ray(frag.xy);
+    let t = march(ro, rd);
+    var col: vec3<f32>;
+    if (t < 0.0) {
+        col = apply_fog(sky(rd), ro, rd, FAR);
+    } else {
+        let p = ro + rd * t;
+        // The normal from the fbm's analytic gradient, with more octaves
+        // than the march used: n = normalize(-dh/dx, 1, -dh/dz).
+        let f = terrain_fbm(p.xz, min(lod_octaves(t) + SHADING_EXTRA_OCTAVES, SHADING_MAX_OCTAVES));
+        let n = normalize(vec3<f32>(-f.y, 1.0, -f.z));
+        col = albedo(p, n) * lighting(n);
+        col = apply_fog(col, ro, rd, t);
+    }
+    return vec4<f32>(tone_map(col), 1.0);
 }

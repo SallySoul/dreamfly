@@ -9,6 +9,7 @@ mod camera;
 mod gpu;
 mod scene;
 mod screenshot;
+mod terrain;
 mod ui;
 
 use std::path::PathBuf;
@@ -19,29 +20,59 @@ use std::process::ExitCode;
 const DEFAULT_SCREENSHOT: &str = "build/shots/screenshot.png";
 
 const USAGE: &str = "\
-usage: dreamfly [--screenshot [PATH]]
+usage: dreamfly [--screenshot [PATH] [--pose X,Z,HEADING]]
 
   (no arguments)        open the window and fly
-  --screenshot [PATH]   render the fixed start pose offscreen at 1280x720
-                        and write it as a PNG (default build/shots/screenshot.png)
+  --screenshot [PATH]   render a pose offscreen at 1280x720, without the
+                        panel, and write it as a PNG
+                        (default build/shots/screenshot.png)
+  --pose X,Z,HEADING    the pose: position on the ground plane in meters,
+                        heading in degrees (0 looks along +z, 90 along +x);
+                        the height is the one the flight model aims for
+                        there. Default: the start pose, 0,0,0
   -h, --help            print this message";
+
+/// A screenshot's pose: `(x, z, heading in degrees)`.
+type Pose = (f32, f32, f32);
 
 #[derive(Debug, PartialEq)]
 enum Command {
     Run,
-    Screenshot(PathBuf),
+    Screenshot(PathBuf, Pose),
     Help,
 }
 
+fn parse_pose(text: &str) -> Result<Pose, String> {
+    let parts: Vec<f32> = text
+        .split(',')
+        .map(|p| p.trim().parse::<f32>())
+        .collect::<Result<_, _>>()
+        .map_err(|e| format!("--pose {text}: {e}"))?;
+    match parts[..] {
+        [x, z, heading] if parts.iter().all(|v| v.is_finite()) => Ok((x, z, heading)),
+        _ => Err(format!("--pose takes X,Z,HEADING, got {text}")),
+    }
+}
+
 fn parse_args(args: &[String]) -> Result<Command, String> {
+    let unrecognized = || Err(format!("unrecognized arguments: {}", args.join(" ")));
     match args {
         [] => Ok(Command::Run),
         [flag] if flag == "-h" || flag == "--help" => Ok(Command::Help),
-        [flag] if flag == "--screenshot" => Ok(Command::Screenshot(DEFAULT_SCREENSHOT.into())),
-        [flag, path] if flag == "--screenshot" && !path.starts_with('-') => {
-            Ok(Command::Screenshot(path.into()))
+        [flag, rest @ ..] if flag == "--screenshot" => {
+            let (path, rest) = match rest {
+                [path, rest @ ..] if !path.starts_with('-') => (PathBuf::from(path), rest),
+                _ => (PathBuf::from(DEFAULT_SCREENSHOT), rest),
+            };
+            match rest {
+                [] => Ok(Command::Screenshot(path, (0.0, 0.0, 0.0))),
+                [flag, pose] if flag == "--pose" => {
+                    Ok(Command::Screenshot(path, parse_pose(pose)?))
+                }
+                _ => unrecognized(),
+            }
         }
-        _ => Err(format!("unrecognized arguments: {}", args.join(" "))),
+        _ => unrecognized(),
     }
 }
 
@@ -54,9 +85,16 @@ fn main() -> ExitCode {
             Ok(())
         }
         Ok(Command::Run) => app::run(),
-        Ok(Command::Screenshot(path)) => screenshot::capture(&path).map(|()| {
-            println!("wrote {}", path.display());
-        }),
+        Ok(Command::Screenshot(path, (x, z, heading))) => {
+            let camera = camera::Camera::at(x, z, heading.to_radians());
+            screenshot::capture(&path, &camera).map(|()| {
+                let [cx, cy, cz] = camera.pos;
+                println!(
+                    "wrote {} (camera at {cx:.0}, {cy:.0}, {cz:.0} m, heading {heading}°)",
+                    path.display()
+                );
+            })
+        }
         Err(message) => Err(format!("{message}\n{USAGE}")),
     };
     match result {
@@ -80,15 +118,31 @@ mod tests {
     fn parses_arguments() {
         assert_eq!(parse_args(&args(&[])), Ok(Command::Run));
         assert_eq!(parse_args(&args(&["--help"])), Ok(Command::Help));
+        let start = (0.0, 0.0, 0.0);
         assert_eq!(
             parse_args(&args(&["--screenshot"])),
-            Ok(Command::Screenshot(DEFAULT_SCREENSHOT.into()))
+            Ok(Command::Screenshot(DEFAULT_SCREENSHOT.into(), start))
         );
         assert_eq!(
             parse_args(&args(&["--screenshot", "build/shots/a.png"])),
-            Ok(Command::Screenshot("build/shots/a.png".into()))
+            Ok(Command::Screenshot("build/shots/a.png".into(), start))
+        );
+        assert_eq!(
+            parse_args(&args(&["--screenshot", "a.png", "--pose", "100,-2.5e3,90"])),
+            Ok(Command::Screenshot("a.png".into(), (100.0, -2500.0, 90.0)))
+        );
+        assert_eq!(
+            parse_args(&args(&["--screenshot", "--pose", "1,2,3"])),
+            Ok(Command::Screenshot(
+                DEFAULT_SCREENSHOT.into(),
+                (1.0, 2.0, 3.0)
+            ))
         );
         assert!(parse_args(&args(&["--bench"])).is_err());
         assert!(parse_args(&args(&["--screenshot", "--help"])).is_err());
+        assert!(parse_args(&args(&["--screenshot", "a.png", "--pose", "1,2"])).is_err());
+        assert!(parse_args(&args(&["--screenshot", "a.png", "--pose", "1,x,2"])).is_err());
+        assert!(parse_args(&args(&["--screenshot", "a.png", "--pose", "1,inf,2"])).is_err());
+        assert!(parse_args(&args(&["--screenshot", "a.png", "--pose"])).is_err());
     }
 }

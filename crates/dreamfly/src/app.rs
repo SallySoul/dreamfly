@@ -33,6 +33,19 @@ fn step_dt(last: Option<Instant>, now: Instant) -> Duration {
     })
 }
 
+/// The steering input from the cursor's position: -1 at the window's left
+/// edge, 0 at its center, 1 at its right edge; 0 when the cursor is not in
+/// the window (app-mvp.md, Design, "Camera").
+fn steering(cursor: Option<(f64, f64)>, width: u32) -> f32 {
+    match cursor {
+        Some((x, _)) if width > 0 => {
+            let half = f64::from(width) / 2.0;
+            ((x - half) / half).clamp(-1.0, 1.0) as f32
+        }
+        _ => 0.0,
+    }
+}
+
 /// Frame intervals over a trailing window of time, for the panel's mean.
 #[derive(Default)]
 pub struct FrameStats {
@@ -103,6 +116,8 @@ struct Running {
     /// When the previous frame was presented (the panel's frame time).
     last_present: Option<Instant>,
     stats: FrameStats,
+    /// The cursor's position in physical pixels, while it is in the window.
+    cursor: Option<(f64, f64)>,
     /// The surface reported Suboptimal: reconfigure it before acquiring
     /// the next texture (not while one is held, which wgpu refuses).
     needs_reconfigure: bool,
@@ -138,6 +153,10 @@ impl ApplicationHandler for App {
                     .passes
                     .resize(&running.gpu.device, running.surface.size());
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                running.cursor = Some((position.x, position.y));
+            }
+            WindowEvent::CursorLeft { .. } => running.cursor = None,
             WindowEvent::RedrawRequested => running.frame(),
             _ => {}
         }
@@ -194,6 +213,7 @@ impl Running {
             last_frame: None,
             last_present: None,
             stats: FrameStats::default(),
+            cursor: None,
             needs_reconfigure: false,
         })
     }
@@ -259,8 +279,15 @@ impl Running {
             .egui_ctx
             .tessellate(output.shapes, output.pixels_per_point);
 
+        // The mouse steers unless egui wants it (over the panel, or
+        // dragging the slider).
+        let steer = if self.egui_ctx.egui_wants_pointer_input() {
+            0.0
+        } else {
+            steering(self.cursor, self.window.inner_size().width)
+        };
         self.camera
-            .advance(self.settings.camera_speed, dt.as_secs_f32());
+            .advance(self.settings.camera_speed, dt.as_secs_f32(), steer);
         let time = now.duration_since(self.start).as_secs_f32();
         self.passes.write_uniforms(
             &self.gpu.queue,
@@ -334,6 +361,17 @@ mod tests {
             Duration::from_millis(16)
         );
         assert_eq!(step_dt(Some(t0), t0 + Duration::from_secs(5)), MAX_DT);
+    }
+
+    #[test]
+    fn steering_follows_the_cursor() {
+        assert_eq!(steering(None, 1000), 0.0);
+        assert_eq!(steering(Some((500.0, 10.0)), 1000), 0.0);
+        assert_eq!(steering(Some((0.0, 10.0)), 1000), -1.0);
+        assert_eq!(steering(Some((1000.0, 10.0)), 1000), 1.0);
+        assert_eq!(steering(Some((250.0, 10.0)), 1000), -0.5);
+        assert_eq!(steering(Some((-40.0, 10.0)), 1000), -1.0);
+        assert_eq!(steering(Some((10.0, 10.0)), 0), 0.0);
     }
 
     #[test]

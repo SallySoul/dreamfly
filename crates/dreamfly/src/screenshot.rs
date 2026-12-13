@@ -1,5 +1,5 @@
-//! `--screenshot`: renders the scene at the camera's start pose into an
-//! offscreen 1280×720 texture, with no window and no egui panel, and
+//! `--screenshot`: renders the scene at a pose (the camera's start pose by
+//! default, or `--pose X,Z,HEADING`) into an offscreen 1280×720 texture, with no window and no egui panel, and
 //! writes it as a PNG (app-mvp.md, Validation, "The look").
 
 use crate::camera::Camera;
@@ -14,9 +14,10 @@ pub const SIZE: (u32, u32) = (1280, 720);
 /// sRGB, so the PNG's bytes are what a window would show.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
-pub fn capture(path: &Path) -> Result<(), String> {
+/// Renders `camera`'s view and writes it to `path` as a PNG.
+pub fn capture(path: &Path, camera: &Camera) -> Result<(), String> {
     let gpu = pollster::block_on(Gpu::new(Gpu::instance(), None))?;
-    let pixels = render(&gpu, &Camera::default(), 0.0)?;
+    let pixels = render(&gpu, camera, 0.0)?;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)
             .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
