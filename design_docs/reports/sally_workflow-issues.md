@@ -72,19 +72,6 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** have `overfull.awk` give the page for a vertical
   box; consider an `acmtog` build of the templates in `make check`.
 
-### 5. Local CI is not run unless someone remembers to
-
-- **Where:** `tools/workflow/ci.py`; the seeded files.
-- **What:** `ci.py` runs the checks locally and `--status` posts them to
-  a PR, but nothing runs it on its own, and a project that, like
-  dreamfly, wants local testing only (no hosted CI) must write its own
-  hook. ernst had a GitHub Actions workflow instead (paused).
-- **Meanwhile:** dreamfly added `tools/hooks/pre-push` (runs `ci.py`,
-  stops a failing push) and `tools/install-hooks.sh`
-  (`core.hooksPath`), with a `hooks` CI job that checks their syntax.
-- **Possible fix:** ship the hook and installer as managed files (with
-  the process component), or have `--init` offer them.
-
 ## Expected, not yet met
 
 - **Sources without DOIs.** Shader art's sources are often articles on

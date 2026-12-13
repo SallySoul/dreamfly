@@ -63,8 +63,6 @@ fill, not a detail. See `design_docs/architecture.md`.
   files, `preamble/dreamfly.sty`, `preamble/shard-driver.tex`, `selftest/`
   and `bib/workflow-plainnat.bst`.
 - `workflow.json`: this project's settings and CI jobs.
-- `tools/hooks/`, `tools/install-hooks.sh`: the git hooks (today
-  `pre-push`, which runs local CI) and their installer; the project's own.
 
 ## Conventions
 
@@ -79,11 +77,9 @@ python3 tools/workflow/ci.py          # the jobs this branch's changes need
 python3 tools/workflow/ci.py --all    # every job
 ```
 
-**Testing is local only** (owner, 2026-12-12): no GitHub Actions or other
-hosted CI; do not add any. Run `sh tools/install-hooks.sh` once per clone:
-its `pre-push` hook (`tools/hooks/`) runs `ci.py` and stops a push that
-fails. After pushing, `python3 tools/workflow/ci.py --status` posts the
-result to the PR as the commit status `local-ci`.
+**Testing is local only** (owner, 2026-12-12): `ci.py` above is the test
+script. Run it by hand before opening a PR; no git hooks, and no GitHub
+Actions or other hosted CI. Do not add any.
 
 **It passes before a PR is opened, and the PR ends with its summary
 line.** The project's own jobs go in `workflow.json` under

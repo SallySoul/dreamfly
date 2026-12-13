@@ -19,10 +19,9 @@ and [workflow/AGENTS.md](workflow/AGENTS.md).
 python3 tools/workflow/ci.py --all
 ```
 
-Testing is local only: there is no hosted CI. Once per clone, run
-`sh tools/install-hooks.sh`; its `pre-push` hook runs `ci.py` and stops a
-push that fails (`git push --no-verify` skips it once). After a push,
-`python3 tools/workflow/ci.py --status` shows the result on the PR.
+Testing is local only: run this by hand before opening a PR, whose
+description ends with its summary line. There are no git hooks and no
+hosted CI.
 
 The common jobs come from sally_workflow. The project's own (its tests,
 linters, builds) go in `workflow.json` under `"ci": {"jobs": [...]}`;

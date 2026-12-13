@@ -27,18 +27,6 @@
     "bst": true
   },
   "ci": {
-    "jobs": [
-      {
-        "name": "hooks",
-        "paths": [
-          "^tools/hooks/",
-          "^tools/install-hooks\\.sh$"
-        ],
-        "run": [
-          "sh -n tools/hooks/pre-push",
-          "sh -n tools/install-hooks.sh"
-        ]
-      }
-    ]
+    "jobs": []
   }
 }
