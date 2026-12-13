@@ -466,7 +466,7 @@ pub fn run_headless(options: Options) -> Result<(), String> {
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let passes = ScenePasses::new(&gpu.device, FORMAT, RESOLUTION, 1.0, options.features);
+    let mut passes = ScenePasses::new(&gpu.device, FORMAT, RESOLUTION, 1.0, options.features);
     let mut timer = GpuTimer::new(&gpu);
     let mut recorder = Recorder::new(options, passes.render_size(), timer.is_some());
     loop {
@@ -511,6 +511,88 @@ pub fn run_headless(options: Options) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Not run by `cargo test` (`--ignored` runs it; `DREAMFLY_AB_SECONDS`
+    /// sets the flight, default 20 s): reprojection's cost against the
+    /// same build without it, robust to a shared GPU. The headless flight
+    /// (simulated time), every frame rendered twice back to back, by a
+    /// scene pipeline with reprojection and one without (each with its
+    /// own history), so both see the same load from other programs; the
+    /// paired ratio of their scene-pass GPU times, frame by frame, is what
+    /// alternating whole runs could not resolve while other sessions used
+    /// the GPU (reprojection.md, Step notes).
+    #[test]
+    #[ignore]
+    fn interleaved_ab_reprojection() {
+        const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let seconds: f32 = std::env::var("DREAMFLY_AB_SECONDS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20.0);
+        let gpu = pollster::block_on(Gpu::new(Gpu::instance(), None)).expect("a GPU");
+        let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ab target"),
+            size: wgpu::Extent3d {
+                width: RESOLUTION.0,
+                height: RESOLUTION.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let view = target.create_view(&Default::default());
+        let mut off = Features::ALL;
+        off.reprojection = false;
+        let mut passes =
+            [Features::ALL, off].map(|f| ScenePasses::new(&gpu.device, FORMAT, RESOLUTION, 1.0, f));
+        let mut timers =
+            [GpuTimer::new(&gpu), GpuTimer::new(&gpu)].map(|t| t.expect("TIMESTAMP_QUERY"));
+        let mut camera = Camera::default();
+        let frames = ((seconds + WARMUP.as_secs_f32()) / HEADLESS_DT) as usize;
+        let warm = (WARMUP.as_secs_f32() / HEADLESS_DT) as usize;
+        let mut ms = [vec![0.0; frames], vec![0.0; frames]];
+        for i in 0..frames {
+            camera.advance(SPEED, HEADLESS_DT, steer(i as f32 * HEADLESS_DT));
+            for k in 0..2 {
+                let uniforms = SceneUniforms::new(&camera, RESOLUTION, i as f32 * HEADLESS_DT);
+                passes[k].write_uniforms(&gpu.queue, &uniforms);
+                let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                let slot = timers[k].claim().expect("a free slot");
+                passes[k].encode(&mut encoder, &view, Some(timers[k].query_set()));
+                timers[k].resolve(&mut encoder, slot);
+                gpu.queue.submit([encoder.finish()]);
+                timers[k].submitted(slot, Some(i));
+                for (frame, scene, _) in timers[k].collect(&gpu.device, true) {
+                    ms[k][frame] = scene;
+                }
+            }
+        }
+        let on = &ms[0][warm..];
+        let off = &ms[1][warm..];
+        let ratios: Vec<f64> = on.iter().zip(off).map(|(a, b)| a / b).collect();
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+        println!(
+            "interleaved A/B, {} frames: scene pass with reprojection mean {:.2} ms, p50 {:.2}, \
+             p99 {:.2}; without mean {:.2}, p50 {:.2}, p99 {:.2}; ratio of means {:.3}, \
+             of p99s {:.3}; paired ratio per frame p10 {:.3}, p50 {:.3}, p90 {:.3}",
+            on.len(),
+            mean(on),
+            percentile(on, 0.5),
+            percentile(on, 0.99),
+            mean(off),
+            percentile(off, 0.5),
+            percentile(off, 0.99),
+            mean(on) / mean(off),
+            percentile(on, 0.99) / percentile(off, 0.99),
+            percentile(&ratios, 0.1),
+            percentile(&ratios, 0.5),
+            percentile(&ratios, 0.9),
+        );
+    }
 
     #[test]
     fn percentiles_are_nearest_rank() {

@@ -38,7 +38,7 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 | `src/ui.rs` | The egui panel: "Camera speed" slider (0–80 m/s, default 40), frame-time line |
 | `src/screenshot.rs` | `--screenshot`: renders a pose offscreen at 1280×720, writes a PNG |
 | `shaders/terrain.wgsl` | The height field: value noise (PCG hash, quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
-| `shaders/scene.wgsl` | One ray per pixel: the march (over-relaxed steps proportional to the height above the terrain, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting, height fog, ACES tone map; a placeholder sky; the `FEATURE_*` toggles |
+| `shaders/scene.wgsl` | One ray per pixel: the march (over-relaxed steps proportional to the height above the terrain, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting, height fog, ACES tone map; a placeholder sky; the `FEATURE_*` toggles; the reprojected start (prototype, [reprojection.md](proposals/reprojection.md)) |
 | `shaders/blit.wgsl` | Bilinear upscale of the offscreen target to the output |
 
 **A frame**, in one command encoder: (1) the **scene pass** draws a
@@ -53,14 +53,26 @@ position and basis, field of view, time, sun direction) and shades it;
 (3) the **egui pass** draws the panel over it. Then the frame is
 presented, paced by vsync.
 
+**The reprojected start** (a prototype; [reprojection.md](proposals/reprojection.md),
+Proposed): the scene pass also writes each pixel's hit distance (`R32Float`,
+-1 for the sky) into one of two targets that swap each frame, and reads
+the other, the previous frame's. Each ray starts short of the surface the
+previous frame saw along it (backward reprojection by fixed-point
+iteration, the nearest of a 3×3 neighbourhood, times 0.9), cut back
+where a free-space check finds a point the previous frame did not see as
+empty; rays with no history, the sky, or outside the previous view start
+at the camera, and so does one 8×8 tile in eight each frame, so a ray that
+tunnelled does not stay wrong. `--disable reprojection` turns it off.
+
 **Color.** The scene shader writes linear color and the sRGB offscreen
 target encodes it; the blit samples it back as linear and writes through
 an sRGB view of the surface. The surface itself is configured with the
 plain (non-sRGB) format, which egui draws in, as egui-wgpu asks.
 
 **The boundary between Rust and WGSL** is one uniform buffer,
-`SceneUniforms`, written once a frame; its Rust layout (96 bytes, each
-`vec3` padded to 16) is checked by a test against the WGSL struct, and
+`SceneUniforms`, written once a frame (`ScenePasses::write_uniforms`
+adds the previous frame's camera and a history flag); its Rust layout
+(160 bytes, each `vec3` padded to 16) is checked by a test against the WGSL struct, and
 both shaders are parsed and validated by naga in `cargo test`. The scene
 shader is `terrain.wgsl` followed by `scene.wgsl` (`SCENE_WGSL` in
 `scene.rs`; WGSL has no includes).
@@ -93,7 +105,8 @@ percentiles, PASS when the 99th percentile of the intervals is under
 flight runs in real time and the window is fixed at 1280×720 logical;
 headless it runs in simulated time, 1/30 s a frame, so two builds render
 the same frames (the mode for comparing them). `--disable` compiles
-features out of the scene shader (`terrain`, `shading`, `fog`: WGSL
+features out of the scene shader (`terrain`, `shading`, `fog`,
+`reprojection`: WGSL
 `override` constants, `FEATURE_*`) to measure each one's cost. The panel
 is drawn as in the app; the mouse does not steer.
 

@@ -17,7 +17,7 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// Renders `camera`'s view and writes it to `path` as a PNG.
 pub fn capture(path: &Path, camera: &Camera) -> Result<(), String> {
     let gpu = pollster::block_on(Gpu::new(Gpu::instance(), None))?;
-    let pixels = render(&gpu, camera, 0.0)?;
+    let pixels = render_flight(&gpu, std::slice::from_ref(camera), Features::ALL)?;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)
             .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
@@ -25,8 +25,10 @@ pub fn capture(path: &Path, camera: &Camera) -> Result<(), String> {
     write_png(path, SIZE, &pixels)
 }
 
-/// Renders one frame and reads it back as tightly packed RGBA8 rows.
-fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
+/// Renders `cameras`' frames in order, each reprojecting the one before
+/// (when `features` has reprojection), and reads the last back as tightly
+/// packed RGBA8 rows. One camera is a screenshot without history.
+pub fn render_flight(gpu: &Gpu, cameras: &[Camera], features: Features) -> Result<Vec<u8>, String> {
     let (width, height) = SIZE;
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("screenshot target"),
@@ -43,10 +45,20 @@ fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let passes = ScenePasses::new(&gpu.device, FORMAT, SIZE, 1.0, Features::ALL);
+    let mut passes = ScenePasses::new(&gpu.device, FORMAT, SIZE, 1.0, features);
+    let (last, before) = cameras.split_last().ok_or("no camera to render")?;
+    for camera in before {
+        passes.write_uniforms(
+            &gpu.queue,
+            &SceneUniforms::new(camera, passes.render_size(), 0.0),
+        );
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        passes.encode(&mut encoder, &view, None);
+        gpu.queue.submit([encoder.finish()]);
+    }
     passes.write_uniforms(
         &gpu.queue,
-        &SceneUniforms::new(camera, passes.render_size(), time),
+        &SceneUniforms::new(last, passes.render_size(), 0.0),
     );
 
     // Rows in a texture-to-buffer copy are padded to 256 bytes.
@@ -114,7 +126,7 @@ fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
     Ok(pixels)
 }
 
-fn write_png(path: &Path, size: (u32, u32), rgba: &[u8]) -> Result<(), String> {
+pub fn write_png(path: &Path, size: (u32, u32), rgba: &[u8]) -> Result<(), String> {
     let file = std::fs::File::create(path)
         .map_err(|e| format!("could not create {}: {e}", path.display()))?;
     let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), size.0, size.1);
@@ -128,4 +140,56 @@ fn write_png(path: &Path, size: (u32, u32), rgba: &[u8]) -> Result<(), String> {
         .write_image_data(rgba)
         .map_err(|e| format!("PNG data: {e}"))?;
     writer.finish().map_err(|e| format!("PNG: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Not run by `cargo test` (`--ignored` runs it): what reprojection
+    /// changes in the look. Flies the benchmark's script for 3 s from each
+    /// of the three poses (`HEADLESS_DT` a frame), renders the last frame
+    /// with reprojection and without (the same pose), and writes both and
+    /// their difference (white where a channel differs by more than 8 of
+    /// 255) to `build/shots/reprojection/`, printing the share of pixels
+    /// that differ.
+    #[test]
+    #[ignore]
+    fn reprojection_artifacts() {
+        let gpu = pollster::block_on(Gpu::new(Gpu::instance(), None)).expect("a GPU");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/shots/reprojection");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut off = Features::ALL;
+        off.reprojection = false;
+        for (name, x, z) in [
+            ("start", 0.0, 0.0),
+            ("ridge", 0.0, 5000.0),
+            ("peaks", -5000.0, 11000.0),
+        ] {
+            let mut camera = Camera::at(x, z, 0.0);
+            let dt = crate::bench::HEADLESS_DT;
+            let mut flight = Vec::new();
+            for i in 0..90 {
+                camera.advance(crate::bench::SPEED, dt, crate::bench::steer(i as f32 * dt));
+                flight.push(camera);
+            }
+            let with = render_flight(&gpu, &flight, Features::ALL).unwrap();
+            let without = render_flight(&gpu, &flight[flight.len() - 1..], off).unwrap();
+            let mut diff = vec![0u8; with.len()];
+            let mut differ = 0usize;
+            for (i, (a, b)) in with.chunks(4).zip(without.chunks(4)).enumerate() {
+                let d = (0..3).any(|c| a[c].abs_diff(b[c]) > 8);
+                differ += usize::from(d);
+                let v = if d { 255 } else { 0 };
+                diff[4 * i..4 * i + 4].copy_from_slice(&[v, v, v, 255]);
+            }
+            for (suffix, pixels) in [("with", &with), ("without", &without), ("diff", &diff)] {
+                write_png(&dir.join(format!("{name}-{suffix}.png")), SIZE, pixels).unwrap();
+            }
+            println!(
+                "{name}: {differ} pixels ({:.3}%) differ by more than 8/255",
+                100.0 * differ as f64 / (SIZE.0 * SIZE.1) as f64
+            );
+        }
+    }
 }

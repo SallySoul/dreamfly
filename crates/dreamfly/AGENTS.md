@@ -49,7 +49,10 @@ stop and ask.
   same frames every run (simulated time), so two builds can be compared;
   the machine's load moves a run by several percent, so alternate short
   runs of the two builds and compare the scene pass's GPU time, run by
-  run (app-mvp.md, Step notes, step 3a). The march test's octave
+  run (app-mvp.md, Step notes, step 3a). When other programs load the
+  GPU heavily, whole runs drift too much; render both variants frame by
+  frame in one process instead, as `interleaved_ab_reprojection`
+  (`bench.rs`, ignored) does (reprojection.md, Step notes). The march test's octave
   evaluations per ray are a noise-free proxy, but not the whole cost
   (branches and divergence count too). Record each optimisation's before
   and after in the Step notes.

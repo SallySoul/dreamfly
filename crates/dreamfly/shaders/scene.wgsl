@@ -16,9 +16,31 @@ struct SceneUniforms {
     cam_up: vec3<f32>,
     cam_fwd: vec3<f32>,
     sun_dir: vec3<f32>,
+    // The previous frame's camera, for the reprojected start
+    // (reprojected_start); `history` is 1 when the previous frame's hit
+    // distances in `prev_depth` belong to it (same size, same flight), 0
+    // after a resize or on the first frame.
+    prev_cam_pos: vec3<f32>,
+    history: f32,
+    prev_right: vec3<f32>,
+    // Frames rendered since the history began, for the refresh pattern.
+    frame: f32,
+    prev_up: vec3<f32>,
+    prev_fwd: vec3<f32>,
 }
 
 @group(0) @binding(0) var<uniform> u: SceneUniforms;
+// The previous frame's hit distance per pixel (meters along its ray from
+// prev_cam_pos), or -1 where it saw the sky; the scene pass writes this
+// frame's into a second target, and the two swap each frame (scene.rs).
+@group(0) @binding(1) var prev_depth: texture_2d<f32>;
+
+// The scene pass's two targets: the color, and the hit distance that the
+// next frame reprojects.
+struct SceneOut {
+    @location(0) color: vec4<f32>,
+    @location(1) depth: f32,
+}
 
 // Feature toggles for `--bench --disable` (scene.rs, Features):
 // pipeline-overridable constants, so a disabled feature is compiled out and
@@ -26,6 +48,9 @@ struct SceneUniforms {
 override FEATURE_TERRAIN: bool = true;
 override FEATURE_SHADING: bool = true;
 override FEATURE_FOG: bool = true;
+// Temporal reprojection of the hit distance as each ray's start
+// (reprojected_start); off, every ray marches from the camera.
+override FEATURE_REPROJECTION: bool = true;
 
 // ---- Marching -------------------------------------------------------------
 
@@ -77,6 +102,7 @@ fn lod_octaves(t: f32) -> f32 {
 // compiler drops the stores).
 var<private> march_steps: i32;
 var<private> march_octaves: f32;
+var<private> march_fallbacks: i32;
 
 // The distance along the ray (ro, rd) to the terrain, or -1 for none
 // within FAR. Steps proportional to the height above the terrain; at a
@@ -96,7 +122,12 @@ var<private> march_octaves: f32;
 // Source: https://doi.org/10.2312/stag.20141233
 // (Keinert et al., "Enhanced Sphere Tracing", STAG 2014: over-relaxed
 // sphere tracing with the overlap check.)
-fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
+//
+// `t_start` is where to begin when a cheaper bound says the ray meets no
+// terrain before it (reprojected_start), else NEAR. The bound is a guess
+// from the previous frame, not a proof: if the first point is below the
+// terrain, the march starts again from NEAR.
+fn march(ro: vec3<f32>, rd: vec3<f32>, t_start: f32) -> f32 {
     var t = NEAR;
     // From above the highest terrain, skip to where the ray comes down to it.
     if (ro.y > TERRAIN_TOP) {
@@ -105,12 +136,16 @@ fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
         }
         t = max(t, (ro.y - TERRAIN_TOP) / -rd.y);
     }
+    let t_fallback = t;
+    var started_late = t_start > t;
+    t = max(t, t_start);
     var t_prev = t;
     var dy_prev = 0.0;
     var relaxed = false;
     var step = 0.0;
     march_steps = 0;
     march_octaves = 0.0;
+    march_fallbacks = 0;
     for (var i = 0; i < MAX_STEPS; i++) {
         if (t > FAR) {
             return -1.0;
@@ -123,6 +158,17 @@ fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
         march_steps += 1;
         march_octaves += ceil(oct);
         let dy = p.y - terrain_height(p.xz, oct);
+        // A reprojected start below the terrain: the guess was wrong (a
+        // disocclusion, or terrain that moved into the view); march from
+        // the camera instead.
+        if (started_late) {
+            started_late = false;
+            if (dy < 0.0) {
+                t = t_fallback;
+                march_fallbacks += 1;
+                continue;
+            }
+        }
         // The last step was relaxed: if the safe balls around its two ends
         // do not overlap, it may have jumped over terrain; go back to the
         // safe step from the last point.
@@ -299,13 +345,181 @@ fn camera_ray(frag: vec2<f32>) -> vec3<f32> {
     return normalize(ndc.x * t * u.cam_right + ndc.y * t * u.cam_up + u.cam_fwd);
 }
 
+// ---- Temporal reprojection ------------------------------------------------
+
+// The start distance is this fraction of the nearest reprojected surface
+// around the ray: a margin for what the previous frame could not see (a
+// ridge's far side, terrain entering past the view's edge) and for the
+// fixed-point iteration's error. Measured with the reprojection test
+// (scene.rs): tunnelling and steps against it (Step notes).
+override REPROJECT_BACKOFF: f32 = 0.9;
+// Fixed-point iterations of the backward reprojection: each one texel.
+const REPROJECT_ITERATIONS: i32 = 3;
+// The refresh: each frame, one 8x8 tile in REPROJECT_REFRESH marches from
+// the camera, in a pattern that visits every tile once in that many
+// frames. A ray that tunnelled (a pinhole through a thin ridge) writes a
+// distance beyond the ridge, which the next frame trusts; without the
+// refresh the pinhole lasts as long as the ridge is in view. Whole tiles,
+// so a SIMD group takes one branch. 0 turns it off. Ours (reprojection.md).
+override REPROJECT_REFRESH: i32 = 8;
+
+// Reprojected starts nearer than this (meters) are not used: near the
+// camera the parallax between frames is largest, and a thin face seen
+// edge-on can be skipped and then stay skipped (the free-space check
+// trusts what the previous frame saw); such rays are short and cheap to
+// march from the camera. Measured with reprojection_artifacts (Step notes).
+override REPROJECT_MIN_START: f32 = 0.0;
+
+// Points of the free-space check, at the start and towards the camera,
+// REPROJECT_CHECK_STEP octaves apart (start / 2^(k step), k <
+// REPROJECT_CHECKS: ten at half octaves reach start / 23). Measured with
+// the reprojection test: five at octaves let more thin crests through at
+// a hitch (0.1 s); sixteen at third-octaves no better (Step notes).
+override REPROJECT_CHECKS: i32 = 10;
+override REPROJECT_CHECK_STEP: f32 = 0.5;
+
+// The previous frame's view ray through pixel position `frag` (pixels from
+// the top-left corner): camera_ray with the previous basis.
+fn prev_camera_ray(frag: vec2<f32>) -> vec3<f32> {
+    let ndc = vec2<f32>(2.0 * frag.x - u.resolution.x, u.resolution.y - 2.0 * frag.y) / u.resolution.y;
+    let t = tan(0.5 * u.fov_y);
+    return normalize(ndc.x * t * u.prev_right + ndc.y * t * u.prev_up + u.prev_fwd);
+}
+
+// The previous frame's pixel that saw world point p (camera_ray inverted),
+// or (-1, -1) when p was behind its camera or outside its view.
+fn prev_pixel(p: vec3<f32>) -> vec2<i32> {
+    let v = p - u.prev_cam_pos;
+    let z = dot(v, u.prev_fwd);
+    if (z <= NEAR) {
+        return vec2<i32>(-1);
+    }
+    let t = tan(0.5 * u.fov_y);
+    let ndc = vec2<f32>(dot(v, u.prev_right), dot(v, u.prev_up)) / (z * t);
+    let frag = 0.5 * vec2<f32>(ndc.x * u.resolution.y + u.resolution.x, u.resolution.y - ndc.y * u.resolution.y);
+    if (any(frag < vec2<f32>(0.0)) || any(frag >= u.resolution)) {
+        return vec2<i32>(-1);
+    }
+    return vec2<i32>(frag);
+}
+
+// The surface point the previous frame saw at pixel `pix`, as (point, 1),
+// or (_, 0) where it saw the sky.
+fn prev_point(pix: vec2<i32>) -> vec4<f32> {
+    let d = textureLoad(prev_depth, pix, 0).x;
+    if (d < 0.0) {
+        return vec4<f32>(0.0);
+    }
+    let dir = prev_camera_ray(vec2<f32>(pix) + vec2<f32>(0.5));
+    return vec4<f32>(u.prev_cam_pos + dir * d, 1.0);
+}
+
+// A distance along this frame's ray (ro, rd), through pixel `frag`, short
+// of the terrain it will meet, from the previous frame's hit distances: or
+// NEAR where there is no history, the previous frame saw the sky, or the
+// point lies outside its view (disocclusions at the edges).
+//
+// Backward reprojection by fixed-point iteration: guess the distance t
+// (the previous frame's at the same pixel), find the previous pixel that
+// saw ro + rd t, take the surface point it saw, and its distance along
+// this ray is the next guess. Then the nearest of the 3x3 previous pixels
+// around the last one, times REPROJECT_BACKOFF: near a silhouette that
+// moved, the nearer surface is among the neighbours. Not a proof that
+// [0, t] is empty (terrain the previous frame could not see can lie
+// there): the free-space check below (ours) cuts the start back where the
+// previous frame did not see empty space, march checks that the start is
+// above the terrain, and the reprojection test measures what tunnels
+// (reprojection.md, Step notes).
+// Source: https://doi.org/10.1109/VISUAL.1993.398852
+// (Yagel and Shi, "Accelerating Volume Animation by Space-Leaping", IEEE
+// Visualization 1993: rays start from the previous frame's hits, there
+// projected forward into the new frame; here looked up backward.)
+// Source: https://doi.org/10.1111/j.1467-8659.2012.03002.x
+// (Bowles et al., "Iterative Image Warping", Eurographics 2012: backward
+// reprojection by fixed-point iteration.)
+fn reprojected_start(ro: vec3<f32>, rd: vec3<f32>, frag: vec2<f32>) -> f32 {
+    if (!FEATURE_REPROJECTION || u.history < 0.5) {
+        return NEAR;
+    }
+    if (REPROJECT_REFRESH > 0) {
+        let tile = vec2<i32>(frag) / 8;
+        // Consecutive tiles in a row refresh three frames apart, rows
+        // five apart: the refreshed tiles of a frame are spread out.
+        if ((tile.x * 3 + tile.y * 5 + i32(u.frame)) % max(REPROJECT_REFRESH, 1) == 0) {
+            return NEAR;
+        }
+    }
+    let here = textureLoad(prev_depth, vec2<i32>(frag), 0).x;
+    if (here < 0.0) {
+        return NEAR;
+    }
+    var t = here;
+    var pix = vec2<i32>(-1);
+    for (var k = 0; k < REPROJECT_ITERATIONS; k++) {
+        pix = prev_pixel(ro + rd * t);
+        if (pix.x < 0) {
+            return NEAR;
+        }
+        let q = prev_point(pix);
+        if (q.w == 0.0) {
+            return NEAR;
+        }
+        t = dot(q.xyz - ro, rd);
+        if (t <= NEAR) {
+            return NEAR;
+        }
+    }
+    let size = vec2<i32>(u.resolution) - vec2<i32>(1);
+    var nearest = t;
+    for (var j = -1; j <= 1; j++) {
+        for (var i = -1; i <= 1; i++) {
+            let q = prev_point(clamp(pix + vec2<i32>(i, j), vec2<i32>(0), size));
+            if (q.w != 0.0) {
+                nearest = min(nearest, dot(q.xyz - ro, rd));
+            }
+        }
+    }
+    // The free-space check: a point the previous frame's camera saw
+    // nothing in front of (closer than the surface its pixel saw) is
+    // empty. Terrain that has moved in front of the reprojected surface (a
+    // near crest whose silhouette moved more than the neighbourhood) is
+    // not, and neither is anything behind it: check points at fractions of
+    // the start, nearest first, and stop short of the first that the
+    // previous frame did not see as empty.
+    var start = REPROJECT_BACKOFF * nearest;
+    if (start < REPROJECT_MIN_START) {
+        return NEAR;
+    }
+    var safe = NEAR;
+    for (var k = REPROJECT_CHECKS - 1; k >= 0; k--) {
+        let s = start * exp2(-REPROJECT_CHECK_STEP * f32(k));
+        if (!prev_saw_empty(ro + rd * s)) {
+            return max(NEAR, REPROJECT_BACKOFF * safe);
+        }
+        safe = s;
+    }
+    return max(NEAR, start);
+}
+
+// Whether the previous frame saw point p as empty space: in its view and
+// nearer its camera than the surface its pixel saw (or that pixel saw the
+// sky). Ours: no published source found (reprojection.md, Context).
+fn prev_saw_empty(p: vec3<f32>) -> bool {
+    let pix = prev_pixel(p);
+    if (pix.x < 0) {
+        return false;
+    }
+    let d = textureLoad(prev_depth, pix, 0).x;
+    return d < 0.0 || length(p - u.prev_cam_pos) < d;
+}
+
 @fragment
-fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+fn fs_main(@builtin(position) frag: vec4<f32>) -> SceneOut {
     let ro = u.cam_pos;
     let rd = camera_ray(frag.xy);
     var t = -1.0;
     if (FEATURE_TERRAIN) {
-        t = march(ro, rd);
+        t = march(ro, rd, reprojected_start(ro, rd, frag.xy));
     }
     var col: vec3<f32>;
     if (t < 0.0) {
@@ -328,5 +542,5 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
             col = apply_fog(col, ro, rd, t);
         }
     }
-    return vec4<f32>(tone_map(col), 1.0);
+    return SceneOut(vec4<f32>(tone_map(col), 1.0), t);
 }
