@@ -102,7 +102,7 @@ recommendation names what item 2.1 must design.
 
 | # | Item | Kind, file | Settles or builds | Needs | Serves |
 |---|---|---|---|---|---|
-| 2.1 | Citing web sources | Proposal; where it lives is open (sally_workflow, since `bibtool` and `tex/REFERENCES.md` are managed, or here) | How `bibtool` adds the kinds 1.1 found it cannot (likely a web page or article, a Shadertoy shader, a video), what fields each entry has and how they are checked; how an annotation is written when a site refuses scripts (an owner-supplied copy, such as the notes in `prompts/example_*/`); the matching changes to `tex/REFERENCES.md` and `tex/AGENTS.md` | 1.1 | 3.1, 4.1 |
+| 2.1 | Citing web sources | Proposal; where it lives is open (sally_workflow, since `bibtool` and `tex/REFERENCES.md` are managed, or here) | From 1.1's recommendation ([reference-sources-investigation.md](reference-sources-investigation.md)): how `bibtool` adds a web article (iquilezles.org, which answers scripts with 404), a Shadertoy shader (which answers 403 to scripts and the browser), a video (YouTube; Bilibili, which answers scripts with 412) and a talk's slides, what fields each entry has and how they are checked; how an annotation is written when a site refuses scripts (read in the browser, or from an owner-supplied copy such as the notes in `prompts/example_*/`) and what stands in for the abstract of each kind; software pinned to the released version the build uses; the smaller fixes 1.1 found (book and chapter records, Eurographics DOIs as `@misc`, the unknown-host message, a documented scratch `BIB=`; `sally_workflow-issues.md` issues 6, 11–15); the matching changes to `tex/REFERENCES.md` and `tex/AGENTS.md` | 1.1 | 3.1, 4.1 |
 
 ### Step 3: build the tools and start the work
 
@@ -209,6 +209,16 @@ under Changes.
 <!-- Filled in by item 6.2: the Target table with a "Result" column. -->
 
 ## Step notes
+
+- **Step 1 / item 1.1** (2026-12-13): findings and recommendation in
+  [reference-sources-investigation.md](reference-sources-investigation.md).
+  Papers with a Crossref DOI and GitHub crates add; iquilezles.org
+  articles, Shadertoy shaders, videos, talks, crates.io and online book
+  chapters without a DOI do not; books, chapters, Eurographics DOIs and
+  crates add with faults. Every trial ran against a scratch copy,
+  `make -C tex bib-add BIB="$PWD/build/refs/scratch.bib" …`, and
+  `dreamfly.bib` was not changed. Item 2.1's entry was widened to these
+  kinds. Logged: issue 6 updated, issues 11–15.
 
 ## Open questions
 

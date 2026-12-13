@@ -118,6 +118,23 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   `url`, `urldate` and what the page itself shows, checked by fetching),
   and a way to record what was read from an owner-supplied copy
   (screenshot, saved page) when the site refuses scripts.
+- **Found by item 1.1 (2026-12-13,
+  `proposals/reference-sources-investigation.md`):** iquilezles.org
+  answers every script request (curl, Python's urllib, `bibtool`'s user
+  agent, the home page included) with **404** and its "page not found"
+  page, while the browser pane reads the same URLs (200): a refusal that
+  looks like a missing page, so a check "by fetching" would wrongly
+  report the article gone. Shadertoy still answers 403 to scripts, its
+  API and the browser pane. `bib-add URL=` on any such host fails with
+  `error: unknown host iquilezles.org: bibtool fetches software entries
+  from GitHub and from these GitLab instances only: … (GITLAB_HOSTS; a
+  new GitLab instance is added to bibtool.gitlab_hosts in workflow.json,
+  with the owner's agreement)`, naming the wrong remedy for a web page;
+  and `--manual` refuses `misc` and `incollection` (`error: --manual
+  takes one of inproceedings, mastersthesis, phdthesis …`). A credit with
+  no link (`tcS3WD`'s "the method of @nimitz") cannot even be resolved to
+  a shader while Shadertoy refuses. The topic likely needs 10–20 of
+  iq's articles and 3–6 shaders.
 
 ### 7. sally_workflow has nowhere to put its own proposals
 
@@ -180,10 +197,111 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   that repository's own check in §3, and a follow-up sync PR in the
   project as part of the step.
 
+### 11. Videos and talks cannot be cited, and Bilibili refuses scripts
+
+- **Where:** `tools/bibtool/` (`bib-add URL=`, `--manual`),
+  `tex/REFERENCES.md` §1 and §3.
+- **What:** the Rainforest making-of is a video on YouTube
+  (`BFld4EBO2RE`) and Bilibili (`BV1Da4y1q78H`), and `tcS3WD` points at
+  a Bilibili recording; the topic will likely cite 2–4 videos and 1–3
+  talks (course slides, demoparty talks). `bib-add URL=` refuses
+  `www.youtube.com`, `youtu.be` and `www.bilibili.com` (`error: unknown
+  host …`), and a talk has no `--manual` type (`MANUAL=inproceedings`
+  also needs `--pdf`). YouTube is readable by script (oEmbed gives title
+  and channel; the page's JSON the upload date and description); Bilibili's
+  page and `api.bilibili.com` answer scripts **412**, while the browser
+  pane reads them. Bilibili's title is in Chinese (用数学画风景), which
+  pdfLaTeX cannot set. `REFERENCES.md` §1 asks for the abstract, which a
+  video does not have.
+- **Meanwhile:** item 1.1's findings; nothing cited.
+- **Possible fix:** a video source (`@misc`, `howpublished` the channel
+  and platform, `url`, `urldate`, the upload date) fetched from YouTube's
+  oEmbed and page data, a browser-read route for Bilibili, a rule for
+  titles in other scripts (the platform's English title, or a `note`),
+  and a §1 rule saying the description (or a watched summary the owner
+  confirms) stands in for an abstract.
+
+### 12. Book and chapter records arrive incomplete, and a book has no abstract
+
+- **Where:** `tools/bibtool/` (DOI source, `--surname`, `--author`,
+  `--pdf`), `tex/REFERENCES.md` §1 and §4.
+- **What:** `bib-add DOI=10.1201/9781315365459` (Real-Time Rendering)
+  writes `@book` with `title = {Real-Time Rendering}` and no `edition`
+  (Crossref has none), so editions differ only by year; `DOI=10.1201/b10644`
+  keeps the edition in the title. The chapter
+  `DOI=10.1016/b978-155860848-1/50045-0` (Musgrave, "Procedural fractal
+  terrains") is written `author = {Kenton Musgrave, F.}`, key
+  `kentonmusgrave2003procedural`, `booktitle = {Texturing and Modeling}`
+  without subtitle, edition or editors. `SURNAME=musgrave` would fix the
+  key only; `AUTHOR=` with a DOI needs `PDF=`, a copy of a book the
+  project rarely has. A chapter online without a DOI (GPU Gems 3 on
+  `developer.nvidia.com`) is refused (`unknown host`), and `--manual`
+  has no `incollection`. No source (Crossref, the publisher) gives a
+  book or chapter abstract, which `REFERENCES.md` §1 requires.
+- **Meanwhile:** item 1.1's findings; nothing cited.
+- **Possible fix:** let `AUTHOR=`/`edition`/`editor` be supplied from a
+  named non-PDF source (the publisher's page, the book's front matter
+  read by the owner) for book records; `--manual incollection`; a §1
+  rule for what a book's annotation is read from (publisher's
+  description, table of contents, the chapter itself).
+
+### 13. Eurographics (DataCite) DOIs arrive as `@misc` and lose their venue
+
+- **Where:** `tools/bibtool/` (DOI source), `tex/bib/workflow-plainnat.bst`.
+- **What:** `bib-add DOI=10.2312/stag.20141233` (Keinert et al., Enhanced
+  Sphere Tracing, a conference paper) writes `@misc{keinert2014enhanced`
+  with `journal = {Smart Tools and Apps for Graphics - Eurographics
+  Italian Chapter Conference}`, a `keywords` and a `language` field, an
+  upper-case `doi`, and no pages. The style's `misc` never prints
+  `journal`, so the reference list loses the venue; `bib-add` prints no
+  conversion and `bib-check` passes. The Eurographics Digital Library
+  registers this DOI with DataCite (bibtool reached it through doi.org;
+  Crossref's API has no record of it), and holds the Eurographics
+  conferences and workshops this topic may draw on.
+- **Meanwhile:** item 1.1's findings; nothing cited.
+- **Possible fix:** map DataCite's resource type and container for
+  `diglib.eg.org` records to `@inproceedings` with `booktitle` (and
+  pages from the handle's `…001-008` suffix or the page), or refuse
+  `@misc` with a `journal` and say why.
+
+### 14. Software is pinned to the default branch's head, not to the version the build uses
+
+- **Where:** `tools/bibtool/` (`bib-add URL=` for GitHub), `tex/AGENTS.md`
+  ("Bibliography").
+- **What:** `bib-add URL=https://github.com/gfx-rs/wgpu` pins `commit
+  f872ef5…, 2026-12-12, the head of its default branch trunk`, while the
+  build will use a released crate (crates.io's latest is 31.0.1, tag
+  `v31.0.1`, commit `c1581b3`); there is no option to pin a tag. The
+  key's year is the commit's (`rustgraphicsmages2026wgpu`). None of the
+  six crates tried has a `CITATION.cff`, so authors are organisation names
+  (`{Rust Graphics Mages}`, `{Rust Windowing}`) or one maintainer, and
+  each needs `AUTHOR=` from the owner. `URL=https://crates.io/crates/wgpu`
+  is refused (`unknown host crates.io`), though its API is readable
+  (version, repository, licence).
+- **Meanwhile:** item 1.1's findings; nothing cited.
+- **Possible fix:** a `TAG=` (or `VERSION=`) option that pins a release
+  tag; or a crates.io source that reads the version and repository and
+  pins the tag it names.
+
+### 15. Pointing `bib-add` at a scratch bibliography is not documented
+
+- **Where:** `tex/Makefile` (`BIB` "is overridden only by `selftest`"),
+  `tex/AGENTS.md` ("Bibliography").
+- **What:** item 1.1 had to try `bib-add` without changing
+  `dreamfly.bib`. `make -C tex bib-add BIB=<absolute path> …` and
+  `bibtool.py add --bib …` both work, but the Makefile comment says the
+  override is only for the self-test and `tex/AGENTS.md` does not mention
+  it, so a session must read the Makefile to find it (and a relative
+  `BIB=` is taken from `tex/`).
+- **Meanwhile:** used `BIB="$PWD/build/refs/scratch.bib"`.
+- **Possible fix:** document a trial run (`BIB=` with a copy under
+  `build/`) in `tex/AGENTS.md`, or a `bib-try` target that copies the
+  bibliography to `build/` and adds there.
+
 ## Expected, not yet met
 
-- **Talks and books without a DOI** (slides, videos, book chapters):
-  beyond issue 6's web pages; item 1.1 of `mvp-roadmap.md` will tell.
+None now: the talks, videos and books expected here were met by item 1.1
+of `mvp-roadmap.md` (2026-12-13) and are issues 11 and 12.
 
 ## Fixed
 
