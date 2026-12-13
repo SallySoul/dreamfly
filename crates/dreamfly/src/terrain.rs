@@ -248,6 +248,210 @@ fn lattice(ix: i32, iy: i32) -> f32 {
     (h >> 8) as f32 * (1.0 / 8_388_608.0) - 1.0
 }
 
+/// An interval `[lo, hi]` of `f64`, for `upper_bound`.
+#[derive(Clone, Copy, Debug)]
+struct Iv {
+    lo: f64,
+    hi: f64,
+}
+
+impl Iv {
+    fn new(a: f64, b: f64) -> Self {
+        Self {
+            lo: a.min(b),
+            hi: a.max(b),
+        }
+    }
+    fn union(self, o: Self) -> Self {
+        Self {
+            lo: self.lo.min(o.lo),
+            hi: self.hi.max(o.hi),
+        }
+    }
+    fn add(self, o: Self) -> Self {
+        Self {
+            lo: self.lo + o.lo,
+            hi: self.hi + o.hi,
+        }
+    }
+    fn scale(self, k: f64) -> Self {
+        Self::new(self.lo * k, self.hi * k)
+    }
+    fn mul(self, o: Self) -> Self {
+        let p = [
+            self.lo * o.lo,
+            self.lo * o.hi,
+            self.hi * o.lo,
+            self.hi * o.hi,
+        ];
+        Self {
+            lo: p.iter().copied().fold(f64::INFINITY, f64::min),
+            hi: p.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+        }
+    }
+    /// The range of `x²` over the interval.
+    fn sq(self) -> Self {
+        let (a, b) = (self.lo * self.lo, self.hi * self.hi);
+        if self.lo <= 0.0 && self.hi >= 0.0 {
+            Self {
+                lo: 0.0,
+                hi: a.max(b),
+            }
+        } else {
+            Self::new(a, b)
+        }
+    }
+}
+
+/// The quintic blend and its derivative in `f64`.
+fn quintic64(t: f64) -> (f64, f64) {
+    (
+        t * t * t * (t * (t * 6.0 - 15.0) + 10.0),
+        30.0 * t * t * (t * (t - 2.0) + 1.0),
+    )
+}
+
+/// The most cells of one octave's lattice, per axis, that `noise_ranges`
+/// looks at; a box wider than this gets the noise's full ranges.
+const BOUND_MAX_CELLS: i64 = 4;
+
+/// The ranges of value noise and of its two partial derivatives over the
+/// lattice-coordinate box `[x0, x1] × [y0, y1]` reading cells shifted by
+/// `cells`: `(n, ∂n/∂x, ∂n/∂y)`, each enclosing every value in the box.
+///
+/// Exact for `n` in each cell: `n` is bilinear in the blend weights
+/// `(u(tx), u(ty))` and `u` is monotone, so over a sub-rectangle of a cell
+/// its extremes are at the sub-rectangle's corners. The derivative
+/// `u'(tx)·(k1 + k3·u(ty))` is a product of two ranges (`u'` peaks at
+/// `t = ½`).
+fn noise_ranges(x0: f64, x1: f64, y0: f64, y1: f64, cells: (i32, i32)) -> (Iv, Iv, Iv) {
+    let (cx0, cx1) = (x0.floor() as i64, x1.floor() as i64);
+    let (cy0, cy1) = (y0.floor() as i64, y1.floor() as i64);
+    if cx1 - cx0 >= BOUND_MAX_CELLS || cy1 - cy0 >= BOUND_MAX_CELLS {
+        // |n| ≤ 1; |∂n| ≤ max u' × max |k1 + k3 u| = 1.875 × 2.
+        let d = Iv {
+            lo: -3.75,
+            hi: 3.75,
+        };
+        return (Iv { lo: -1.0, hi: 1.0 }, d, d);
+    }
+    let du_range = |t0: f64, t1: f64| {
+        let (a, b) = (quintic64(t0).1, quintic64(t1).1);
+        let hi = if t0 <= 0.5 && t1 >= 0.5 {
+            1.875
+        } else {
+            a.max(b)
+        };
+        Iv { lo: a.min(b), hi }
+    };
+    let mut out: Option<(Iv, Iv, Iv)> = None;
+    for cy in cy0..=cy1 {
+        let ty0 = (y0 - cy as f64).clamp(0.0, 1.0);
+        let ty1 = (y1 - cy as f64).clamp(0.0, 1.0);
+        let (uy0, uy1) = (quintic64(ty0).0, quintic64(ty1).0);
+        let duy = du_range(ty0, ty1);
+        for cx in cx0..=cx1 {
+            let tx0 = (x0 - cx as f64).clamp(0.0, 1.0);
+            let tx1 = (x1 - cx as f64).clamp(0.0, 1.0);
+            let (ux0, ux1) = (quintic64(tx0).0, quintic64(tx1).0);
+            let dux = du_range(tx0, tx1);
+            let ix = (cx as i32).wrapping_add(cells.0);
+            let iy = (cy as i32).wrapping_add(cells.1);
+            let a = f64::from(lattice(ix, iy));
+            let b = f64::from(lattice(ix.wrapping_add(1), iy));
+            let c = f64::from(lattice(ix, iy.wrapping_add(1)));
+            let e = f64::from(lattice(ix.wrapping_add(1), iy.wrapping_add(1)));
+            let (k1, k2, k3) = (b - a, c - a, a - b - c + e);
+            let n = |ux: f64, uy: f64| a + k1 * ux + k2 * uy + k3 * ux * uy;
+            let nv = Iv::new(n(ux0, uy0), n(ux1, uy0)).union(Iv::new(n(ux0, uy1), n(ux1, uy1)));
+            let lx = Iv::new(k1 + k3 * uy0, k1 + k3 * uy1);
+            let ly = Iv::new(k2 + k3 * ux0, k2 + k3 * ux1);
+            let r = (nv, dux.mul(lx), duy.mul(ly));
+            out = Some(match out {
+                None => r,
+                Some(o) => (o.0.union(r.0), o.1.union(r.1), o.2.union(r.2)),
+            });
+        }
+    }
+    out.expect("at least one cell")
+}
+
+/// An upper bound, in meters, on the height the march can meet anywhere in
+/// the world box `[x0, x1] × [z0, z1]`, at any level of detail with at
+/// least `full_octaves` full octaves (`lod_octaves` in scene.wgsl is at
+/// least that within `FAR`; the caller works it out from the resolution).
+///
+/// Interval arithmetic over `height`'s operations (Snyder 1992): for each
+/// octave the box's range in its lattice coordinates, the noise's and its
+/// gradient's ranges there (`noise_ranges`), the accumulated gradient `d`'s
+/// range, hence the damping's (`1/(1 + |d|²)`, between the extremes of
+/// `|d|²`), hence the term's. Octaves `full_octaves..MAX_OCTAVES` may be
+/// faded in by any fraction in `[0, 1]`, so they add at most
+/// `max(hi, 0)`. Includes a margin for the GPU's fast-math rounding (the
+/// CPU-reference tolerance, doubled).
+///
+/// Source: https://doi.org/10.1145/142920.134024
+/// (Snyder, "Interval Analysis for Computer Graphics", SIGGRAPH 1992.)
+pub fn upper_bound(x0: f32, x1: f32, z0: f32, z1: f32, full_octaves: u32) -> f32 {
+    let (x0, x1, z0, z1) = (f64::from(x0), f64::from(x1), f64::from(z0), f64::from(z1));
+    let (rc, rs) = (f64::from(ROT.0), f64::from(ROT.1));
+    let shift = (f64::from(SHIFT.0), f64::from(SHIFT.1));
+    // m = 2^k R^k · SCALE, as a 2×2 matrix [[m00, m01], [m10, m11]].
+    let s0 = f64::from(SCALE);
+    let mut m = [[s0, 0.0], [0.0, s0]];
+    let (mut c, mut s) = (1.0f64, 0.0f64);
+    let mut d = (Iv { lo: 0.0, hi: 0.0 }, Iv { lo: 0.0, hi: 0.0 });
+    let mut gain = 1.0f64;
+    let mut sum = 0.0f64;
+    for k in 0..MAX_OCTAVES as i32 {
+        // The box's corners in octave k's lattice coordinates.
+        let corners = [(x0, z0), (x1, z0), (x0, z1), (x1, z1)];
+        let (mut qx0, mut qx1, mut qy0, mut qy1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+        for (x, z) in corners {
+            let qx = m[0][0] * x + m[0][1] * z + shift.0;
+            let qy = m[1][0] * x + m[1][1] * z + shift.1;
+            qx0 = qx0.min(qx);
+            qx1 = qx1.max(qx);
+            qy0 = qy0.min(qy);
+            qy1 = qy1.max(qy);
+        }
+        // Pad for the shader's f32 rounding of its coordinates.
+        let pad = 1e-3 + 1e-6 * qx0.abs().max(qx1.abs()).max(qy0.abs()).max(qy1.abs());
+        let (n, nx, ny) = noise_ranges(qx0 - pad, qx1 + pad, qy0 - pad, qy1 + pad, octave_cells(k));
+        // The octave's gradient in frame 0: (c·nx + s·ny, c·ny − s·nx).
+        let gx = nx.scale(c).add(ny.scale(s));
+        let gy = ny.scale(c).add(nx.scale(-s));
+        d = (d.0.add(gx), d.1.add(gy));
+        let r2 = d.0.sq().add(d.1.sq());
+        let damp = Iv {
+            lo: 1.0 / (1.0 + r2.hi),
+            hi: 1.0 / (1.0 + r2.lo),
+        };
+        let term = n.mul(damp).scale(gain);
+        sum += if (k as u32) < full_octaves {
+            term.hi
+        } else {
+            term.hi.max(0.0)
+        };
+        gain *= 0.5;
+        // Next octave: m ← 2·R·m; rotation (c, s) ← (c, s)·R.
+        m = [
+            [
+                2.0 * (rc * m[0][0] - rs * m[1][0]),
+                2.0 * (rc * m[0][1] - rs * m[1][1]),
+            ],
+            [
+                2.0 * (rs * m[0][0] + rc * m[1][0]),
+                2.0 * (rs * m[0][1] + rc * m[1][1]),
+            ],
+        ];
+        (c, s) = (c * rc - s * rs, s * rc + c * rs);
+    }
+    let r = x0.abs().max(x1.abs()).hypot(z0.abs().max(z1.abs()));
+    let margin = 2e-3 + 4e-6 * r;
+    (f64::from(BASE) + f64::from(AMPLITUDE) * sum + margin) as f32
+}
+
 /// The PCG hash: one step of a linear congruential generator followed by
 /// PCG's output permutation. Two dimensions by nesting, `pcg(x + pcg(y))`.
 ///
@@ -378,6 +582,49 @@ mod tests {
         assert!((safe - 2.68).abs() < 5e-3, "update the comments: {safe}");
         assert!(at(0.99) < safe, "p99 slope {}", at(0.99));
         assert!(at(1.0) < 7.0, "max slope {}", at(1.0));
+    }
+
+    /// `upper_bound` holds over boxes from 4 m to 2 km wide, at every level
+    /// of detail the march can use within `FAR` (5 to 11 octaves; a
+    /// fractional count lies between two whole ones), on a 17 × 17 grid of
+    /// samples per box; prints how far above the highest sample it is.
+    #[test]
+    fn upper_bound_holds() {
+        let mut seed = 0x9e37_79b9u32;
+        let mut rnd = || {
+            seed = pcg(seed);
+            seed as f32 / u32::MAX as f32
+        };
+        for size in [4.0f32, 16.0, 64.0, 256.0, 1024.0, 2048.0] {
+            let mut slack = Vec::new();
+            for _ in 0..200 {
+                let x0 = (rnd() - 0.5) * 50_000.0;
+                let z0 = (rnd() - 0.5) * 50_000.0;
+                let ub = upper_bound(x0, x0 + size, z0, z0 + size, 5);
+                let mut top = f32::MIN;
+                for i in 0..17 {
+                    for j in 0..17 {
+                        let x = x0 + size * i as f32 / 16.0;
+                        let z = z0 + size * j as f32 / 16.0;
+                        for oct in 5..=MAX_OCTAVES {
+                            let y = height(x, z, oct);
+                            assert!(y <= ub, "{size} m box at ({x0}, {z0}): {y} > {ub}");
+                            top = top.max(y);
+                        }
+                    }
+                }
+                slack.push(ub - top);
+            }
+            slack.sort_by(f32::total_cmp);
+            let at = |q: f64| slack[((slack.len() - 1) as f64 * q) as usize];
+            println!(
+                "upper bound over {size} m boxes: above the highest sample by p10 {:.1}, \
+                 p50 {:.1}, p90 {:.1} m",
+                at(0.1),
+                at(0.5),
+                at(0.9)
+            );
+        }
     }
 
     /// The compute shader that evaluates terrain.wgsl at given points with

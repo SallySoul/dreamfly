@@ -4,7 +4,7 @@
 
 use crate::camera::Camera;
 use crate::gpu::Gpu;
-use crate::scene::{Features, ScenePasses, SceneUniforms};
+use crate::scene::{Features, ScenePasses};
 use std::path::Path;
 
 /// The screenshot size, the same as the benchmark's window (app-mvp.md,
@@ -43,11 +43,8 @@ fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let passes = ScenePasses::new(&gpu.device, FORMAT, SIZE, 1.0, Features::ALL);
-    passes.write_uniforms(
-        &gpu.queue,
-        &SceneUniforms::new(camera, passes.render_size(), time),
-    );
+    let mut passes = ScenePasses::new(&gpu.device, FORMAT, SIZE, 1.0, Features::ALL);
+    passes.prepare(&gpu.queue, camera, time);
 
     // Rows in a texture-to-buffer copy are padded to 256 bytes.
     let row = width * 4;

@@ -6,7 +6,7 @@
 use crate::bench::{self, GpuTimer, Recorder};
 use crate::camera::Camera;
 use crate::gpu::{Gpu, WindowSurface};
-use crate::scene::{self, Features, ScenePasses, SceneUniforms};
+use crate::scene::{self, Features, ScenePasses};
 use crate::ui::{self, Settings};
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -364,10 +364,7 @@ impl Running {
                 .advance(self.settings.camera_speed, dt.as_secs_f32(), steer);
             now.duration_since(self.start).as_secs_f32()
         };
-        self.passes.write_uniforms(
-            &self.gpu.queue,
-            &SceneUniforms::new(&self.camera, self.passes.render_size(), time),
-        );
+        self.passes.prepare(&self.gpu.queue, &self.camera, time);
 
         let device = &self.gpu.device;
         let queue = &self.gpu.queue;

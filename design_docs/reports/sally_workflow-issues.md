@@ -526,6 +526,27 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** drop `keywords` from DataCite records (as `abstract`
   is dropped from PMLR's), or keep them only when they parse cleanly.
 
+### 26. No template for a design that answers a question with prototypes
+
+- **Where:** `design_docs/_template.md` (its header comment sends an
+  investigation to `_investigation-template.md`), and `workflow/design_docs.md`'s
+  choice of template.
+- **What:** met at `proposals/march-start-bounds.md` (2026-12-13). The
+  brief asked for a design proposal from `_template.md` that also answers
+  the owner's question ("could a CPU-generated coarse mesh help?") by
+  building and measuring two candidates. That is half investigation (a
+  question, candidates, measured evidence, a recommendation) and half
+  design (a pass to build, invariants, steps). `_template.md` has no place
+  for the measured comparison except Step notes, which are for steps that
+  ran after acceptance, and the comment says to use the other template.
+- **Meanwhile:** `_template.md`, as briefed; the prototype's measurements
+  in a Step notes entry named "Prototype", the comparison in Alternatives
+  and Design.
+- **Possible fix:** say in `workflow/design_docs.md` which template wins
+  when a proposal both answers a question and designs the answer, or give
+  `_template.md` an optional "Evidence" section for prototype numbers
+  measured before acceptance.
+
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1

@@ -10,6 +10,7 @@ mod camera;
 mod gpu;
 mod scene;
 mod screenshot;
+mod start;
 mod terrain;
 mod ui;
 

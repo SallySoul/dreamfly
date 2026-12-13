@@ -30,7 +30,7 @@
 
 use crate::camera::Camera;
 use crate::gpu::Gpu;
-use crate::scene::{Features, ScenePasses, SceneUniforms, TIMESTAMP_QUERIES};
+use crate::scene::{Features, ScenePasses, TIMESTAMP_QUERIES};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -450,6 +450,9 @@ impl GpuTimer {
 /// `RESOLUTION`, one frame at a time, each waited for.
 pub fn run_headless(options: Options) -> Result<(), String> {
     const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+    if std::env::var("DREAMFLY_START").as_deref() == Ok("ab") {
+        return run_start_ab(options);
+    }
     let gpu = pollster::block_on(Gpu::new(Gpu::instance(), None))?;
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("bench target"),
@@ -466,7 +469,7 @@ pub fn run_headless(options: Options) -> Result<(), String> {
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let passes = ScenePasses::new(&gpu.device, FORMAT, RESOLUTION, 1.0, options.features);
+    let mut passes = ScenePasses::new(&gpu.device, FORMAT, RESOLUTION, 1.0, options.features);
     let mut timer = GpuTimer::new(&gpu);
     let mut recorder = Recorder::new(options, passes.render_size(), timer.is_some());
     loop {
@@ -476,10 +479,7 @@ pub fn run_headless(options: Options) -> Result<(), String> {
         }
         recorder.advance(now);
         let time = recorder.elapsed(now);
-        passes.write_uniforms(
-            &gpu.queue,
-            &SceneUniforms::new(&recorder.camera, passes.render_size(), time),
-        );
+        passes.prepare(&gpu.queue, &recorder.camera, time);
         let mut encoder = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -505,7 +505,113 @@ pub fn run_headless(options: Options) -> Result<(), String> {
             }
         }
     }
+    let rebuilds = passes.start().rebuild_ms();
+    if !rebuilds.is_empty() {
+        println!(
+            "bounding mesh: {} rebuilds on the CPU, {}",
+            rebuilds.len(),
+            stats_line("ms", rebuilds)
+        );
+    }
+    println!("start mode: {:?}", passes.start().mode);
     recorder.finish()
+}
+
+/// `DREAMFLY_START=ab --bench SECONDS --headless` (prototype,
+/// march-start-bounds.md): the scripted flight rendered by the three start
+/// modes, with and without the terrain march, **in rotation every frame**
+/// in one process, each pass waited for and timed alone. On a GPU shared
+/// with other processes, separate runs drift by more than the effects;
+/// rotating within a frame gives every mode the same load on average.
+fn run_start_ab(options: Options) -> Result<(), String> {
+    use crate::start::StartMode;
+    const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let gpu = pollster::block_on(Gpu::new(Gpu::instance(), None))?;
+    let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("bench target"),
+        size: wgpu::Extent3d {
+            width: RESOLUTION.0,
+            height: RESOLUTION.1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    let mut no_terrain = Features::ALL;
+    no_terrain.terrain = false;
+    let configs = [
+        ("none", StartMode::None, Features::ALL),
+        ("mesh", StartMode::Mesh, Features::ALL),
+        ("cone", StartMode::Cone, Features::ALL),
+        ("none, no terrain", StartMode::None, no_terrain),
+        ("mesh, no terrain", StartMode::Mesh, no_terrain),
+        ("cone, no terrain", StartMode::Cone, no_terrain),
+    ];
+    let mut runs: Vec<(ScenePasses, GpuTimer, Vec<f64>)> = configs
+        .iter()
+        .map(|&(_, mode, features)| {
+            let passes =
+                ScenePasses::with_start(&gpu.device, FORMAT, RESOLUTION, 1.0, features, mode);
+            let timer = GpuTimer::new(&gpu).expect("timestamps");
+            (passes, timer, Vec::new())
+        })
+        .collect();
+    let mut recorder = Recorder::new(options, RESOLUTION, true);
+    let mut frame = 0usize;
+    loop {
+        let now = Instant::now();
+        if recorder.done(now) {
+            break;
+        }
+        recorder.advance(now);
+        let time = recorder.elapsed(now);
+        let record = recorder.end_frame(Instant::now()).is_some();
+        let n = runs.len();
+        for k in 0..n {
+            let (passes, timer, times) = &mut runs[(k + frame) % n];
+            passes.prepare(&gpu.queue, &recorder.camera, time);
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            let slot = timer.claim().expect("a free slot");
+            passes.encode(&mut encoder, &view, Some(timer.query_set()));
+            timer.resolve(&mut encoder, slot);
+            gpu.queue.submit([encoder.finish()]);
+            timer.submitted(slot, Some(0));
+            for (_, scene, _) in timer.collect(&gpu.device, true) {
+                if record {
+                    times.push(scene);
+                }
+            }
+        }
+        frame += 1;
+    }
+    println!(
+        "start modes in rotation, {} frames each (scene-pass span, start pass included):",
+        runs[0].2.len()
+    );
+    for ((name, _, _), (_, _, times)) in configs.iter().zip(&runs) {
+        println!("  {}", stats_line(name, times));
+    }
+    for (i, name) in [(1, "mesh"), (2, "cone")] {
+        let mut ratios: Vec<f64> = runs[i]
+            .2
+            .iter()
+            .zip(&runs[0].2)
+            .map(|(a, b)| a / b)
+            .collect();
+        ratios.sort_by(f64::total_cmp);
+        println!(
+            "  {name} / none, per frame: p10 {:.3}, median {:.3}, p90 {:.3}",
+            percentile(&ratios, 0.1),
+            percentile(&ratios, 0.5),
+            percentile(&ratios, 0.9)
+        );
+    }
+    Ok(())
 }
 
 #[cfg(test)]

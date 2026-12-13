@@ -4,6 +4,7 @@
 //! `ui.rs`).
 
 use crate::camera::Camera;
+use crate::start::{StartMode, StartPass};
 use bytemuck::{Pod, Zeroable};
 
 /// The offscreen target's size as a fraction of the output's, per axis,
@@ -135,7 +136,8 @@ pub struct SceneUniforms {
     pub cam_fwd: [f32; 3],
     pub _p3: f32,
     pub sun_dir: [f32; 3],
-    pub _p4: f32,
+    /// 1 when the camera is above the bounding mesh (start.rs).
+    pub mesh_above: f32,
 }
 
 impl SceneUniforms {
@@ -167,6 +169,7 @@ pub fn offscreen_size(size: (u32, u32), render_scale: f32) -> (u32, u32) {
 /// output view of `output_format` (the window's surface, or the
 /// screenshot's texture).
 pub struct ScenePasses {
+    start: StartPass,
     scene_pipeline: wgpu::RenderPipeline,
     uniforms: wgpu::Buffer,
     scene_bind_group: wgpu::BindGroup,
@@ -190,6 +193,25 @@ impl ScenePasses {
         render_scale: f32,
         features: Features,
     ) -> Self {
+        Self::with_start(
+            device,
+            output_format,
+            output_size,
+            render_scale,
+            features,
+            StartMode::from_env(),
+        )
+    }
+
+    /// As `new`, with the start pass's mode given.
+    pub fn with_start(
+        device: &wgpu::Device,
+        output_format: wgpu::TextureFormat,
+        output_size: (u32, u32),
+        render_scale: f32,
+        features: Features,
+        mode: StartMode,
+    ) -> Self {
         let scene_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("scene.wgsl"),
             source: wgpu::ShaderSource::Wgsl(SCENE_WGSL.into()),
@@ -202,26 +224,30 @@ impl ScenePasses {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let scene_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("scene bind group layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
+        let constants = scene_constants(features, mode);
+        let render_size = offscreen_size(output_size, render_scale);
+        let start = StartPass::new(
+            device,
+            mode,
+            render_size,
+            &scene_shader,
+            &uniforms,
+            &constants,
+        );
+        let scene_layout = scene_bind_group_layout(device);
         let scene_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("scene bind group"),
             layout: &scene_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniforms.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(start.view()),
+                },
+            ],
         });
         let scene_pipeline = fullscreen_pipeline(
             device,
@@ -229,7 +255,7 @@ impl ScenePasses {
             &scene_shader,
             &scene_layout,
             OFFSCREEN_FORMAT,
-            &features.constants(),
+            &constants,
         );
 
         let blit_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -274,6 +300,7 @@ impl ScenePasses {
         let offscreen = create_offscreen(device, size);
         let blit_bind_group = blit_bind_group(device, &blit_layout, &offscreen, &sampler);
         Self {
+            start,
             scene_pipeline,
             uniforms,
             scene_bind_group,
@@ -306,8 +333,20 @@ impl ScenePasses {
             blit_bind_group(device, &self.blit_layout, &self.offscreen, &self.sampler);
     }
 
-    pub fn write_uniforms(&self, queue: &wgpu::Queue, uniforms: &SceneUniforms) {
-        queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(uniforms));
+    /// Before a frame: the start pass's update (start.rs: the bounding
+    /// mesh is rebuilt when the camera has moved far enough), then the
+    /// scene's uniforms for `camera` at `time`.
+    pub fn prepare(&mut self, queue: &wgpu::Queue, camera: &Camera, time: f32) {
+        let size = self.render_size();
+        self.start.update(queue, camera, size);
+        let mut uniforms = SceneUniforms::new(camera, size, time);
+        uniforms.mesh_above = self.start.mesh_above;
+        queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
+    }
+
+    /// The start pass (start.rs).
+    pub fn start(&self) -> &StartPass {
+        &self.start
     }
 
     /// Records the scene pass and the blit pass onto `output`, with their
@@ -319,6 +358,12 @@ impl ScenePasses {
         output: &wgpu::TextureView,
         timestamps: Option<&wgpu::QuerySet>,
     ) {
+        // With a start pass, query 0 is written at its start, so the
+        // "scene pass" span covers both passes.
+        let has_start = self.start.mode != StartMode::None;
+        if has_start {
+            self.start.encode(encoder, timestamps.map(|q| (q, 0)));
+        }
         for (index, (label, target, pipeline, bind_group)) in [
             (
                 "scene pass",
@@ -338,7 +383,8 @@ impl ScenePasses {
         {
             let timestamp_writes = timestamps.map(|query_set| wgpu::RenderPassTimestampWrites {
                 query_set,
-                beginning_of_pass_write_index: Some(2 * index as u32),
+                beginning_of_pass_write_index: (index > 0 || !has_start)
+                    .then_some(2 * index as u32),
                 end_of_pass_write_index: Some(2 * index as u32 + 1),
             });
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -361,6 +407,42 @@ impl ScenePasses {
             pass.draw(0..3, 0..1); // the full-screen triangle
         }
     }
+}
+
+/// The scene pipeline's pipeline-overridable constants.
+fn scene_constants(features: Features, mode: StartMode) -> Vec<(&'static str, f64)> {
+    let mut c = features.constants().to_vec();
+    c.push(("START_MODE", mode.constant()));
+    c
+}
+
+/// The scene shader's bindings: the uniforms and the start distances.
+fn scene_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("scene bind group layout"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    })
 }
 
 /// A pipeline that draws one full-screen triangle (no vertex buffers; the
@@ -521,7 +603,7 @@ mod tests {
         format!(
             "{SCENE_WGSL}\n{}",
             r#"
-@group(0) @binding(1) var<storage, read_write> out: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read_write> out: array<vec4<f32>>;
 const STRIDE: u32 = 4u;
 
 fn reference_march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
@@ -559,18 +641,38 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let frag = vec2<f32>(id.xy * STRIDE) + vec2<f32>(0.5);
     let ro = u.cam_pos;
     let rd = camera_ray(frag);
-    let t = march(ro, rd);
+    // The cone pre-pass's cost for this pixel's block (one ray per
+    // START_BLOCK x START_BLOCK pixels): its octaves over the block's
+    // pixel count.
+    var start_octaves = 0.0;
+    if (START_MODE == 2) {
+        let center = floor(frag / f32(START_BLOCK)) * f32(START_BLOCK) + vec2<f32>(0.5 * f32(START_BLOCK));
+        let _c = cone_start(ro, camera_ray(center), cone_delta());
+        start_octaves = march_octaves / f32(START_BLOCK * START_BLOCK);
+    }
+    let t0 = start_distance(frag);
+    var t = -1.0;
+    march_steps = 0;
+    march_octaves = 0.0;
+    march_restarts = 0;
+    if (t0 < FAR) {
+        t = march(ro, rd, t0);
+    }
     let steps = f32(march_steps);
     let octaves = march_octaves;
-    out[id.y * cols + id.x] = vec4<f32>(t, steps, octaves, reference_march(ro, rd));
+    let i = 2u * (id.y * cols + id.x);
+    out[i] = vec4<f32>(t, steps, octaves, reference_march(ro, rd));
+    out[i + 1u] = vec4<f32>(t0, f32(march_restarts), start_octaves, 0.0);
 }
 "#
         )
     }
 
-    /// Runs `march_test_shader` for `camera` at 1280×720: one `[march t,
-    /// steps, octaves, reference t]` per ray, every fourth pixel each way.
-    fn march_rays(gpu: &crate::gpu::Gpu, camera: &Camera) -> Vec<[f32; 4]> {
+    /// Runs `march_test_shader` for `camera` at 1280×720 with start mode
+    /// `mode` (the start pass rendered first): per ray, every fourth pixel
+    /// each way, `[march t, steps, octaves, reference t]` and `[start t,
+    /// restarted, start pass octaves per pixel, 0]`.
+    fn march_rays(gpu: &crate::gpu::Gpu, camera: &Camera, mode: StartMode) -> Vec<[[f32; 4]; 2]> {
         use wgpu::util::DeviceExt;
         let device = &gpu.device;
         let (w, h) = (1280u32, 720u32);
@@ -579,12 +681,17 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             label: Some("march test"),
             source: wgpu::ShaderSource::Wgsl(march_test_shader().into()),
         });
+        let mut passes =
+            ScenePasses::with_start(device, OFFSCREEN_FORMAT, (w, h), 1.0, Features::ALL, mode);
+        passes.prepare(&gpu.queue, camera, 0.0);
+        let mut uniforms_data = SceneUniforms::new(camera, (w, h), 0.0);
+        uniforms_data.mesh_above = passes.start().mesh_above;
         let uniforms = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("march test uniforms"),
-            contents: bytemuck::bytes_of(&SceneUniforms::new(camera, (w, h), 0.0)),
+            contents: bytemuck::bytes_of(&uniforms_data),
             usage: wgpu::BufferUsages::UNIFORM,
         });
-        let size = u64::from(cols * rows) * 16;
+        let size = u64::from(cols * rows) * 32;
         let output = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("march test output"),
             size,
@@ -602,7 +709,10 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             layout: None,
             module: &module,
             entry_point: Some("march_main"),
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants: &scene_constants(Features::ALL, mode),
+                ..Default::default()
+            },
             cache: None,
         });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -615,11 +725,16 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
+                    resource: wgpu::BindingResource::TextureView(passes.start().view()),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
                     resource: output.as_entire_binding(),
                 },
             ],
         });
         let mut encoder = device.create_command_encoder(&Default::default());
+        passes.start().encode(&mut encoder, None);
         {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&pipeline);
@@ -655,49 +770,64 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             ("ridge", 0.0, 5000.0),
             ("peaks", -5000.0, 11000.0),
         ];
-        for (name, x, z) in poses {
-            let rays = march_rays(&gpu, &Camera::at(x, z, 0.0));
-            let n = rays.len() as f64;
-            let tol = |r: f32| 1.0 + 0.01 * r;
-            let (mut tunnel, mut short, mut undecided) = (0usize, 0usize, 0usize);
-            let mut steps: Vec<f64> = Vec::new();
-            let mut octaves = 0.0f64;
-            for &[t, s, o, r] in &rays {
-                steps.push(f64::from(s));
-                octaves += f64::from(o);
-                if r == -2.0 {
-                    undecided += 1;
-                } else if r > 0.0 && (t < 0.0 || t > r + tol(r)) {
-                    tunnel += 1;
-                } else if t > 0.0 && (r < 0.0 || t < r - tol(r)) {
-                    short += 1;
+        for mode in [StartMode::None, StartMode::Mesh, StartMode::Cone] {
+            for (name, x, z) in poses {
+                let rays = march_rays(&gpu, &Camera::at(x, z, 0.0), mode);
+                let n = rays.len() as f64;
+                let tol = |r: f32| 1.0 + 0.01 * r;
+                let (mut tunnel, mut short, mut undecided) = (0usize, 0usize, 0usize);
+                let (mut late, mut restarts) = (0usize, 0usize);
+                let mut steps: Vec<f64> = Vec::new();
+                let (mut octaves, mut start_octaves) = (0.0f64, 0.0f64);
+                for &[[t, s, o, r], [t0, restarted, so, _]] in &rays {
+                    steps.push(f64::from(s));
+                    octaves += f64::from(o);
+                    start_octaves += f64::from(so);
+                    restarts += usize::from(restarted > 0.0);
+                    // The start bound's own soundness: no start past the
+                    // reference's hit (beyond its tolerance).
+                    if r > 0.0 && t0 > r + tol(r) {
+                        late += 1;
+                    }
+                    if r == -2.0 {
+                        undecided += 1;
+                    } else if r > 0.0 && (t < 0.0 || t > r + tol(r)) {
+                        tunnel += 1;
+                    } else if t > 0.0 && (r < 0.0 || t < r - tol(r)) {
+                        short += 1;
+                    }
                 }
+                let pct = |k: usize| 100.0 * k as f64 / n;
+                println!(
+                    "march ({mode:?}) at {name}: {} rays; steps mean {:.1}, p50 {}, p99 {}, \
+                     max {}; octaves per ray mean {:.0} march + {:.0} start pass = {:.0}; \
+                     tunnelled {} ({:.3}%), short {} ({:.3}%), started past the hit {}, \
+                     restarted {}, reference undecided {}",
+                    rays.len(),
+                    steps.iter().sum::<f64>() / n,
+                    crate::bench::percentile(&steps, 0.5),
+                    crate::bench::percentile(&steps, 0.99),
+                    crate::bench::percentile(&steps, 1.0),
+                    octaves / n,
+                    start_octaves / n,
+                    (octaves + start_octaves) / n,
+                    tunnel,
+                    pct(tunnel),
+                    short,
+                    pct(short),
+                    late,
+                    restarts,
+                    undecided,
+                );
+                // Step 2's march tunnelled 3, 11 and 5 of these 57,600 rays
+                // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10. More than
+                // 0.03% would be noticeably worse.
+                assert!(
+                    pct(tunnel) < 0.03,
+                    "{mode:?} at {name}: {:.3}% of rays tunnelled",
+                    pct(tunnel)
+                );
             }
-            let pct = |k: usize| 100.0 * k as f64 / n;
-            println!(
-                "march at {name}: {} rays; steps mean {:.1}, p50 {}, p99 {}, max {}; \
-                 octaves per ray mean {:.0}; tunnelled {} ({:.3}%), short {} ({:.3}%), \
-                 reference undecided {}",
-                rays.len(),
-                steps.iter().sum::<f64>() / n,
-                crate::bench::percentile(&steps, 0.5),
-                crate::bench::percentile(&steps, 0.99),
-                crate::bench::percentile(&steps, 1.0),
-                octaves / n,
-                tunnel,
-                pct(tunnel),
-                short,
-                pct(short),
-                undecided,
-            );
-            // Step 2's march tunnelled 3, 11 and 5 of these 57,600 rays
-            // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10. More than
-            // 0.03% would be noticeably worse.
-            assert!(
-                pct(tunnel) < 0.03,
-                "{name}: {:.3}% of rays tunnelled",
-                pct(tunnel)
-            );
         }
     }
 }
