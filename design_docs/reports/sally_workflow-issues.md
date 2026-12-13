@@ -120,12 +120,23 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   (screenshot, saved page) when the site refuses scripts.
 - **Found by item 1.1 (2026-12-13,
   `proposals/reference-sources-investigation.md`):** iquilezles.org
-  answers every script request (curl, Python's urllib, `bibtool`'s user
-  agent, the home page included) with **404** and its "page not found"
-  page, while the browser pane reads the same URLs (200): a refusal that
-  looks like a missing page, so a check "by fetching" would wrongly
-  report the article gone. Shadertoy still answers 403 to scripts, its
-  API and the browser pane. `bib-add URL=` on any such host fails with
+  answers every script request for an HTML page with **404** and its
+  "page not found" page (`https://iquilezles.org/articles/fbm` redirects
+  to `…/articles/fbm/`, which answers 404 to curl, Python's urllib and
+  `bibtool`'s user agent; so does the home page), while the browser pane
+  reads `https://iquilezles.org/articles/fbm/` (200). Its PDFs (the
+  NVSCENE 2008 slides) are served to scripts. A refusal that looks like a
+  missing page defeats a check "by fetching": with the owner's decision
+  of 2026-12-13 that a web page is cited from a PDF of it the owner
+  saves, `MANUAL=misc PDF=… URL=https://iquilezles.org/articles/fbm/` is
+  refused for its type, and the same entry forced to `inproceedings`
+  reaches the URL check and fails with `error: fetching
+  https://iquilezles.org/articles/fbm/ failed: HTTP 404 Not Found`.
+  Shadertoy still answers 403 to scripts, its API and the browser pane.
+  **The unknown-host refusal** (kept here; issues 11, 12 and 14 point to
+  it): `bib-add URL=` on any host that is not a forge or PMLR
+  (iquilezles.org, Shadertoy, YouTube, `youtu.be`, Bilibili, crates.io,
+  `developer.nvidia.com`) fails with
   `error: unknown host iquilezles.org: bibtool fetches software entries
   from GitHub and from these GitLab instances only: … (GITLAB_HOSTS; a
   new GitLab instance is added to bibtool.gitlab_hosts in workflow.json,
@@ -133,8 +144,8 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   and `--manual` refuses `misc` and `incollection` (`error: --manual
   takes one of inproceedings, mastersthesis, phdthesis …`). A credit with
   no link (`tcS3WD`'s "the method of @nimitz") cannot even be resolved to
-  a shader while Shadertoy refuses. The topic likely needs 10–20 of
-  iq's articles and 3–6 shaders.
+  a shader while Shadertoy refuses. The topic likely needs 12–17 of
+  iq's articles (17 candidates in its index) and 3–6 shaders.
 
 ### 7. sally_workflow has nowhere to put its own proposals
 
@@ -197,29 +208,32 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   that repository's own check in §3, and a follow-up sync PR in the
   project as part of the step.
 
-### 11. Videos and talks cannot be cited, and Bilibili refuses scripts
+### 11. Talks are added only as conference papers, videos not at all, and Bilibili refuses scripts
 
 - **Where:** `tools/bibtool/` (`bib-add URL=`, `--manual`),
   `tex/REFERENCES.md` §1 and §3.
-- **What:** the Rainforest making-of is a video on YouTube
-  (`BFld4EBO2RE`) and Bilibili (`BV1Da4y1q78H`), and `tcS3WD` points at
-  a Bilibili recording; the topic will likely cite 2–4 videos and 1–3
-  talks (course slides, demoparty talks). `bib-add URL=` refuses
-  `www.youtube.com`, `youtu.be` and `www.bilibili.com` (`error: unknown
-  host …`), and a talk has no `--manual` type (`MANUAL=inproceedings`
-  also needs `--pdf`). YouTube is readable by script (oEmbed gives title
-  and channel; the page's JSON the upload date and description); Bilibili's
-  page and `api.bilibili.com` answer scripts **412**, while the browser
-  pane reads them. Bilibili's title is in Chinese (用数学画风景), which
-  pdfLaTeX cannot set. `REFERENCES.md` §1 asks for the abstract, which a
-  video does not have.
+- **What:** the owner decided (2026-12-13) that talks and slides are
+  cited when they are a primary source, and videos are not cited as
+  primary sources (perhaps noted in a footnote). A talk has no type: iq's
+  NVSCENE 2008 slides, downloaded as a PDF, were added only as
+  `MANUAL=inproceedings PDF=rwwtt.pdf … BOOKTITLE='NVSCENE 08'`
+  (`quilez2008rendering`), which the style prints as a conference paper
+  ("In NVSCENE 08"), with nothing saying it is a talk; the three-line
+  title slide had to be joined into one title by hand. Videos (the
+  Rainforest making-of on YouTube `BFld4EBO2RE` and Bilibili
+  `BV1Da4y1q78H`; `tcS3WD`'s Bilibili recording) get the unknown-host
+  refusal (issue 6). YouTube is readable by script (oEmbed: title and
+  channel; the page's JSON: upload date, description); Bilibili's page
+  and `api.bilibili.com` answer scripts **412**, while the browser pane
+  reads them, and its title is in Chinese (用数学画风景), which pdfLaTeX
+  cannot set. `REFERENCES.md` §1 asks for the abstract, which neither a
+  talk nor a video has.
 - **Meanwhile:** item 1.1's findings; nothing cited.
-- **Possible fix:** a video source (`@misc`, `howpublished` the channel
-  and platform, `url`, `urldate`, the upload date) fetched from YouTube's
-  oEmbed and page data, a browser-read route for Bilibili, a rule for
-  titles in other scripts (the platform's English title, or a `note`),
-  and a §1 rule saying the description (or a watched summary the owner
-  confirms) stands in for an abstract.
+- **Possible fix:** a talk type (`@misc` with event, date and
+  `howpublished = {Slides}`, or similar) under `--manual` with the slides
+  PDF; a §1 rule that the slides stand in for an abstract; a footnote
+  form for a video (title, channel, platform, date, URL) that is not a
+  bibliography entry, if the owner keeps that leaning.
 
 ### 12. Book and chapter records arrive incomplete, and a book has no abstract
 
@@ -228,15 +242,19 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **What:** `bib-add DOI=10.1201/9781315365459` (Real-Time Rendering)
   writes `@book` with `title = {Real-Time Rendering}` and no `edition`
   (Crossref has none), so editions differ only by year; `DOI=10.1201/b10644`
-  keeps the edition in the title. The chapter
+  keeps the edition in the title. The 2019 (fourth edition) record has
+  three authors, as Routledge's byline does, while Routledge's author
+  notes for the same book cover six (adding Pesce, Iwanicki and
+  Hillaire): the record may be incomplete, and only the book itself
+  settles it. The chapter
   `DOI=10.1016/b978-155860848-1/50045-0` (Musgrave, "Procedural fractal
   terrains") is written `author = {Kenton Musgrave, F.}`, key
   `kentonmusgrave2003procedural`, `booktitle = {Texturing and Modeling}`
   without subtitle, edition or editors. `SURNAME=musgrave` would fix the
   key only; `AUTHOR=` with a DOI needs `PDF=`, a copy of a book the
   project rarely has. A chapter online without a DOI (GPU Gems 3 on
-  `developer.nvidia.com`) is refused (`unknown host`), and `--manual`
-  has no `incollection`. No source (Crossref, the publisher) gives a
+  `developer.nvidia.com`) gets the unknown-host refusal (issue 6), and
+  `--manual` has no `incollection`. No source (Crossref, the publisher) gives a
   book or chapter abstract, which `REFERENCES.md` §1 requires.
 - **Meanwhile:** item 1.1's findings; nothing cited.
 - **Possible fix:** let `AUTHOR=`/`edition`/`editor` be supplied from a
@@ -276,12 +294,13 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   six crates tried has a `CITATION.cff`, so authors are organisation names
   (`{Rust Graphics Mages}`, `{Rust Windowing}`) or one maintainer, and
   each needs `AUTHOR=` from the owner. `URL=https://crates.io/crates/wgpu`
-  is refused (`unknown host crates.io`), though its API is readable
-  (version, repository, licence).
+  gets the unknown-host refusal (issue 6), though its API is readable
+  (version, repository, licence); the owner prefers the repository over
+  crates.io anyway (2026-12-13), so the gap that matters is the tag.
 - **Meanwhile:** item 1.1's findings; nothing cited.
 - **Possible fix:** a `TAG=` (or `VERSION=`) option that pins a release
-  tag; or a crates.io source that reads the version and repository and
-  pins the tag it names.
+  tag; or read the version from crates.io only to find the repository's
+  tag, and cite the repository.
 
 ### 15. Pointing `bib-add` at a scratch bibliography is not documented
 
@@ -301,7 +320,8 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1
-of `mvp-roadmap.md` (2026-12-13) and are issues 11 and 12.
+of `mvp-roadmap.md` (2026-12-13; a talk tried with its slides PDF) and
+are issues 11 and 12.
 
 ## Fixed
 
