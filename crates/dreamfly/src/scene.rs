@@ -8,7 +8,7 @@ use bytemuck::{Pod, Zeroable};
 
 /// The offscreen target's size as a fraction of the output's, per axis.
 /// A constant in the MVP; step 3 chooses it to meet the frame budget
-/// (app-mvp.md, Performance). 1.0 while the scene is a sky gradient.
+/// (app-mvp.md, Performance). 1.0 until then.
 pub const RENDER_SCALE: f32 = 1.0;
 
 /// The offscreen color format. The scene shader writes linear color and
@@ -16,6 +16,19 @@ pub const RENDER_SCALE: f32 = 1.0;
 /// so the bilinear upscale filters in linear space and the sRGB output
 /// encodes again (step 1's Step note in app-mvp.md).
 pub const OFFSCREEN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+
+/// The scene shader: `terrain.wgsl` (the height field, shared with the
+/// CPU-reference test) followed by `scene.wgsl` (WGSL has no includes).
+pub const SCENE_WGSL: &str = concat!(
+    include_str!("../shaders/terrain.wgsl"),
+    "\n",
+    include_str!("../shaders/scene.wgsl")
+);
+
+/// The sun's direction (towards the sun), fixed in the world: a morning
+/// sun, 20° above the horizon, ahead and to the left of the start heading,
+/// so slopes facing the start pose are lit from the side and show relief.
+pub const SUN_DIR: [f32; 3] = [0.55, 0.342, 0.762];
 
 /// The scene shader's uniforms, written once a frame. Layout matches
 /// `SceneUniforms` in `shaders/scene.wgsl` (each `vec3` padded to 16 bytes).
@@ -40,9 +53,7 @@ pub struct SceneUniforms {
 impl SceneUniforms {
     pub fn new(camera: &Camera, resolution: (u32, u32), time: f32) -> Self {
         let basis = camera.basis();
-        // A placeholder sun, low in the sky ahead; unused by the sky
-        // gradient, used by lighting from step 2.
-        let sun = [0.0f32, 0.25, 1.0];
+        let sun = SUN_DIR;
         let len = (sun[0] * sun[0] + sun[1] * sun[1] + sun[2] * sun[2]).sqrt();
         Self {
             resolution: [resolution.0 as f32, resolution.1 as f32],
@@ -85,8 +96,10 @@ impl ScenePasses {
         output_format: wgpu::TextureFormat,
         output_size: (u32, u32),
     ) -> Self {
-        let scene_shader =
-            device.create_shader_module(wgpu::include_wgsl!("../shaders/scene.wgsl"));
+        let scene_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("scene.wgsl"),
+            source: wgpu::ShaderSource::Wgsl(SCENE_WGSL.into()),
+        });
         let blit_shader = device.create_shader_module(wgpu::include_wgsl!("../shaders/blit.wgsl"));
 
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
@@ -342,7 +355,7 @@ mod tests {
         // naga is wgpu's shader translator; this catches WGSL errors
         // without a GPU.
         for (name, source) in [
-            ("scene.wgsl", include_str!("../shaders/scene.wgsl")),
+            ("terrain.wgsl + scene.wgsl", SCENE_WGSL),
             ("blit.wgsl", include_str!("../shaders/blit.wgsl")),
         ] {
             let module = wgpu::naga::front::wgsl::parse_str(source)

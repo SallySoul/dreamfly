@@ -27,6 +27,10 @@
 | 2026-12-13 | "You recommendations looked good" (owner, 2026-12-13, answering three choices put with recommendations at step 1's review): the camera speed slider is capped at 80 m/s, default 40 m/s, so the clearance test's 10 min at top speed is 48 km, inside the 50 km precision bound. A change after acceptance (Changes). | Design, "Settings panel"; Performance; Validation, "Camera clearance" |
 | 2026-12-13 | "You recommendations looked good" (owner, 2026-12-13, answering three choices put with recommendations at step 1's review): the benchmark's "1280×720" is the rendered (shaded) resolution; `render_scale` reduces the window's physical size to it (a 1280×720 logical window on a Retina display is 2560×1440 physical). Implementing the scale stays with step 3. A change after acceptance (Changes). | Goals, "Frame rate"; Validation, "Frame rate"; step 3 |
 | 2026-12-13 | "You recommendations looked good" (owner, 2026-12-13, answering three choices put with recommendations at step 1's review): the sRGB offscreen format does the gamma encoding; the tone map stays in the scene shader. A change after acceptance (Changes). | Design, "Scene shader" ("Color"), "Frame" |
+| 2026-12-13 | "I saw that the camera has padding on top of the CPU height map anyway, so I'm not concerned with the tolerance there." (owner, at step 2's review, asked about the test's `1e-3 m + 2e-6·r` against Validation's 1e-3 m): the CPU-reference tolerance stays as step 2 wrote it. A change after acceptance (Changes). | Validation, "CPU reference of the shader terrain" |
+| 2026-12-13 | "This laptop has an M1 Max." (owner, at step 2's review): the target machine. Its display's refresh rate is still unknown (Open questions). | Context, "Constraints"; Goals, "Frame rate" |
+| 2026-12-13 | "And yes cargo test can assume we have a GPU." (owner, asked whether `cargo test` may keep needing a GPU, with the recommendation to keep it failing loudly): the CPU-reference test runs on the GPU (Metal on the owner's Mac) and fails when there is none. | Validation; Open questions |
+| 2026-12-13 | "Yes let's split it." (owner, asked to split step 3): step 3 becomes **3a** (`--bench`, then the march optimisations until the terrain alone is well under budget on the M1 Max) and **3b** (forest, soft shadows, sky, then tune back to the 30 fps goal), so the forest is added against a measured baseline with headroom. A change after acceptance (Changes). | Implementation steps; Performance; Validation, "Frame rate" |
 
 ## Summary
 
@@ -63,8 +67,8 @@ license (read 2026-12-12). So dreamfly implements techniques from the
 articles and papers that describe them, in its own code, and reads the
 shaders only to learn which techniques they use (Invariants).
 
-**Constraints.** Target: the owner's Mac (Apple Silicon, Metal through
-wgpu); other backends are not tested. Frame budget 33.3 ms. WGSL has no
+**Constraints.** Target: the owner's Mac, an M1 Max (Apple Silicon,
+Metal through wgpu; owner, 2026-12-13); other backends are not tested. Frame budget 33.3 ms. WGSL has no
 `f64` and no recursion. `f32` world coordinates lose detail far from the
 origin, and the camera flies forever (Performance). Dependencies: `wgpu`,
 `winit`, `egui` with `egui-wgpu` and `egui-winit`, and small crates
@@ -280,11 +284,20 @@ a non-goal; rebasing the origin is later work.
   `cargo test`, `python3 tools/check_sources.py`.
 - **CPU reference of the shader terrain** (step 2): a test evaluates the
   WGSL height function in a compute pass at 1,000 points and compares it
-  with `terrain::h`; tolerance 1e-3 m on the shared octaves.
+  with `terrain::h`; tolerance `1e-3 m + 2e-6·r` on the shared octaves,
+  `r` the distance from the origin: 1 mm at the origin, 10 cm at 50 km
+  (owner, 2026-12-13; Changes). A flat 1e-3 m holds only within about
+  1 km: Metal compiles shaders with fast math (wgpu-hal 30.0.2 sets no
+  math mode on `MTLCompileOptions`, and fast math is Metal's default),
+  whose division and fused multiply-adds round differently from IEEE
+  `f32` on the CPU; and the octaves' lattice coordinates grow with `r`
+  (`f32` spacing at 50 km is 3.9 mm), so one rounding moves each octave's
+  term by up to about `1.7e-7·r` m. The camera's clearance padding (30 m,
+  plus the bound on the octaves it leaves out) covers it.
 - **Camera clearance** (step 2): a test flies the camera model (no GPU)
   10 min at top speed with a scripted mouse and checks that it stays
   above `terrain::h` plus the fine-octave bound at every step.
-- **Frame rate** (step 3): `cargo run --release -- --bench 60` flies a
+- **Frame rate** (steps 3a and 3b): `cargo run --release -- --bench 60` flies a
   scripted path with the scene rendered at 1280×720 pixels
   (`render_scale` × the window's physical size; owner, 2026-12-13), writes `build/bench/frametimes.csv`, prints
   the 50th and 99th percentiles and passes when the 99th is under
@@ -306,16 +319,28 @@ One PR each, run by `/implement-proposal` once this is Accepted.
   `--screenshot`, `tools/check_sources.py`, the crate's `AGENTS.md`, the
   `rust` CI job, `architecture.md` updated. *Check:* `ci.py`; `cargo run
   --release` opens the window. *Owner reads:* a screenshot; runs it once.
-- [ ] **2. Terrain and flight.** Height-field terrain with fbm and
+- [x] **2. Terrain and flight.** (PR #8) Height-field terrain with fbm and
   derivatives, materials with snow, sun lighting and fog; the flight
   model, steering and height; the CPU-reference and clearance tests.
   *Check:* `ci.py`. *Owner reads:* screenshots from three poses; flies it.
-- [ ] **3. Forest, lighting and the frame budget.** Trees, soft shadows,
-  outdoor lighting, sky; `--bench`, able to run with features toggled
-  (Validation, "Frame rate"); cut or tune until the frame-rate goal
-  holds, recording cuts in Step notes. *Check:* `ci.py`; `--bench 60` on
-  the owner's Mac (owner runs it). *Owner reads:* screenshots against the
-  references; the benchmark's percentiles and CSV.
+Step 3 is split in two (owner, 2026-12-13; Decisions), so the forest is
+added against a measured baseline with headroom.
+
+- [ ] **3a. Benchmark and the march's budget.** `--bench`, as
+  Validation, "Frame rate" describes, able to run with features toggled;
+  then the march optimisations (fewer octaves while marching, with a bound
+  and refinement near the hit; cheaper hashing; and the other levers of
+  Performance and step 2's Step notes) until the terrain alone is well
+  under the budget on the owner's M1 Max, each recorded in Step notes
+  with frame times before and after. *Check:* `ci.py`; `--bench 60` on
+  the owner's Mac (owner runs it). *Owner reads:* the benchmark's
+  percentiles and CSV, before and after.
+- [ ] **3b. Forest, lighting and the frame budget.** Trees, soft shadows,
+  outdoor lighting, sky with the sun; cut or tune until the frame-rate
+  goal holds, recording cuts in Step notes. *Check:* `ci.py`;
+  `--bench 60` on the owner's Mac (owner runs it). *Owner reads:*
+  screenshots against the references; the benchmark's percentiles and
+  CSV.
 
 ## Outcome
 
@@ -388,12 +413,152 @@ One PR each, run by `/implement-proposal` once this is Accepted.
     Proposed); recorded the owner's acceptance of
     [procedural-landscape-writing.md](procedural-landscape-writing.md).
 
+- **Step 2 / terrain and flight** (2026-12-13, PR #8).
+  - **Terrain** (`shaders/terrain.wgsl`, ported in `src/terrain.rs`):
+    `h = 700 m + 1500 m · Σ 0.5^k n_k(p_k) / (1 + |d_k|²)`, with
+    `p_k = 2^k R^k (x, z)/4000 m + (0.43, 0.29)`, `R` a 36.87° rotation
+    (cos 0.8, sin 0.6), `n_k` value noise on octave `k`'s own lattice
+    cells (an integer offset `k·(1619, 31337)`), and `d_k` the gradient of
+    the undamped sum so far (Quilez, "fbm" and "Value noise derivatives").
+    Up to 11 octaves near the camera (finest cells 3.9 m), fewer with
+    distance (the finest stays two pixels wide, fading in by a fractional
+    count). Hash: PCG, nested for 2-D (Jarzynski and Olano, JCGT 2020), on
+    integers, so CPU and GPU see the same lattice values; quintic blend
+    (Perlin 2002).
+  - **Precision far from the origin.** A first draft shifted each octave
+    by feeding the shift back (`p ← 2Rp + shift`), as fbm code often
+    does: the octaves' coordinates then carry the offset
+    `Σ_{j<k} (2R)^j · shift`, which doubles each octave. With that
+    draft's shift (17.13, -31.71) it is about 27,500 lattice units at
+    octave 10 (0-based), the coordinate of a point 107 km out at the
+    final `SCALE` (54 km at the first draft's 0.0005), and the CPU and
+    GPU disagreed by 4 mm only 1–2 km from the origin (2 cm at 17 km).
+    (Fed back, even today's small shift would add about 395 units, a
+    point 2 km out.) The shift is now
+    added once and kept small, and the octaves are decorrelated by an
+    exact integer cell offset; the coordinates are then `r·SCALE·2^k`,
+    the point's own, and the error grows only with the distance `r`.
+  - **Normals: the exact gradient.** Dropping the damping's own
+    derivative (treating `1/(1+|d|²)` as constant) gave flat, speckled
+    normals: the fine octaves' curvature makes that derivative as large
+    as the rest. `terrain_fbm` keeps it, `∇damp_k = -2 damp_k² D_k d_k`
+    with `D_k = Σ 2^i (R^i)ᵀ H_i R^i`, which needs the noise's Hessian
+    (the quintic's second derivative). Shading evaluates 2 octaves more
+    than the march (up to 13). A CPU test checks the gradient against
+    finite differences (near the origin: far out, the rounding of the
+    coordinates, not the gradient, dominates a 2 cm difference). The
+    design's "normals from the noise derivatives" holds; the derivation
+    of the damped gradient is ours (not found in the cited articles as
+    far as we know; the articles were not re-read, see the hand-over).
+  - **March** (Quilez, "Raymarching terrains"): step `0.35 ×` the height
+    above the terrain. For a height field with slope at most `S`, a point
+    `Δy` above it is at least `Δy/√(1+S²)` from it, so the step is safe up
+    to `S = 2.68` (70°). Measured with all octaves (`slopes_are_as_documented`):
+    median 0.63, 99th percentile 2.35, 99.9th 3.18, maximum 6.15: the
+    slope damping does not bound the slope (no Lipschitz bound holds
+    analytically), so the factor covers 99% of the terrain. A rare
+    overshoot through a steeper spot is caught only when a sample lands
+    below the surface, where the crossing test catches it and two secant
+    steps refine back; a ridge thinner than one step (rising and falling
+    within about `0.35·Δy` along the ray, at slopes of about 3 or more) is
+    tunnelled through, so rare pinholes are possible. A hit is a
+    height below `0.0005·t` (a third of a pixel); `NEAR` 0.5 m, `FAR`
+    24 km, 300 steps; rays above the terrain's top (2,300 m, since
+    `|Σ| ≤ 2`) skip to it or leave.
+  - **Fine-octave bound:** the camera's `terrain::h` uses 9 octaves; octave
+    `k` changes the height by at most `1500 · 0.5^k` (`|n| ≤ 1`, damping
+    `≤ 1`) and never changes earlier octaves, so octaves 9 and 10 add at
+    most 4.4 m, which the camera adds to its clearance.
+  - **Materials, lighting, fog, tone map** (`scene.wgsl`): rock by
+    default; grass on gentle slopes below about 1,100 m, darkening to a
+    forest-floor color below about 800 m (until step 3's trees); snow above
+    a line near 1,450 m that wanders ±200 m by low-frequency noise, lower
+    on flat ground, absent on slopes above about 50°. These rules are
+    ours. Sun, sky and bounce terms (Quilez, "Outdoors lighting"), no
+    shadows yet; fog with exponential height falloff, integrated in
+    closed form, colored towards the sun (Quilez, "Better fog"); Narkowicz's
+    ACES fit as the tone map. The sun is fixed, 20° up, ahead-left of
+    the start heading. The sky is still step 1's placeholder gradient,
+    seen through the fog.
+  - **Flight** (`camera.rs`; ours, as the owner allowed, from first-order
+    smoothing and a look-ahead, no source to cite): yaw rate eases
+    (τ 0.35 s) towards `-0.5 rad/s × steer`; roll `0.6 s × yaw rate` (17°
+    at most); pitch 7° down. Height: the highest `terrain::h` of 12
+    samples along the next 2 s of the arc the camera is on (at least
+    60 m), plus 4.4 m (fine bound) plus 30 m; it rises with τ 0.6 s and
+    sinks with τ 2.5 s. A backstop keeps it 3 m above `h` + the fine
+    bound; the clearance test asserts that it never fires.
+  - **Steering sign:** `steer` is -1 at the window's left edge, so the
+    target yaw rate is `-0.5 × steer` (increasing heading turns left);
+    pinned by `mouse_left_of_center_turns_left` (position and bank). The
+    cursor is ignored while `egui_wants_pointer_input()` (the egui 0.38
+    name) and reads 0 outside the window.
+  - **Tests:** CPU reference against the shader in a compute pass, 1,000
+    points on a spiral to 50 km: max `|Δh|` 1.5 cm, 16% of the tolerance
+    (below). Clearance: 10 min at 80 m/s at 60 Hz with a pseudo-random
+    mouse: lowest 25.1 m above `h` + fine bound, backstop 0 steps. Also:
+    noise and fbm derivatives against finite differences, the fine bound
+    against measurement, the shared WGSL/Rust constants, `--pose` parsing.
+    `cargo test` now needs a GPU.
+  - **Tolerance, not as Validation first stated.** Validation's
+    1e-3 m does not hold beyond about 1 km: Metal compiles with fast math
+    (wgpu does not turn it off), whose division and fused multiply-adds
+    round differently from the CPU's IEEE `f32`, and one rounding of
+    octave `k`'s coordinate (`r·SCALE·2^k`, spacing `2^-23` of it) moves
+    its term by up to `1.7e-7·r` m whatever `k`. The test uses
+    `1e-3 m + 2e-6·r`: 1 mm at the origin, 10 cm at 50 km, against a 30 m
+    clearance. The CPU's own `f32` height is no more exact than that far
+    out; rebasing the origin (Performance, later work) would tighten it.
+    Accepted by the owner at the review (Decisions, 2026-12-13);
+    Validation now says so.
+  - **`--screenshot PATH --pose X,Z,HEADING`** (meters, degrees; the height
+    is the flight model's target there). The owner's three poses:
+    `start` (0,0,0: the start, a valley with peaks ahead), `ridge`
+    (0,5000,0: over grass and rock towards a snow-capped range, the
+    reference's view) and `peaks` (-5000,11000,0: among the snow).
+  - **Frame time, for step 3** (no `--bench` yet; rough): in the window
+    at its full 2560×1440 physical size (`RENDER_SCALE` 1.0) about
+    140 ms; headless at 1280×720, the benchmark's resolution, 35–46 ms
+    per frame over the three poses (ten renders each, setup included). So
+    the step 2 scene alone is over the 33.3 ms budget at the benchmark's
+    resolution before trees and shadows; a coarser level of detail (cells
+    four pixels wide) saved only ~3 ms, so the cost is the march's steps.
+    Step 3's levers (Performance) remain: step and distance caps with
+    fog, the octave count in the march, then reprojection.
+  - **For step 3: the reviewer's frame-time analysis** (an independent
+    read of this PR): about 500–730 octave evaluations per pixel (mean
+    50–68 march steps, 99th percentile about 190–220, 0.1–0.2% of pixels
+    at the 300-step cap); shading is about 2% of the cost; the pass is
+    compute-bound. Render scale is not a lever (the owner fixed the
+    benchmark at 1280×720 shaded pixels). Levers: march on fewer octaves
+    with a bound for the rest and refine near the hit; cheaper hashing
+    (share `pcg(iy)` between a cell's corners, or a noise texture); larger
+    steps far from the surface; a shorter `FAR` with denser fog;
+    reprojection.
+  - **For step 3: fog does not hide the `FAR` cut-off from high poses**,
+    against Design, "Atmosphere" ("fog hides the view-distance
+    cut-off"). With the height falloff, a horizontal ray's fog at `FAR`
+    (24 km) is about 86% from y = 549 m (the start pose) but about 52%
+    from y = 1,967 m (`peaks`).
+  - **Sources not re-read:** iquilezles.org refuses scripts; the
+    articles' URLs (`fbm`, `morenoise`, `terrainmarching`,
+    `outdoorslighting`, `fog`) are as known, not fetched. Sources for the
+    material rules and the flight model: ours, said so in the code.
+  - Beyond the Layout, the code adds `shaders/terrain.wgsl` (the height
+    field shared by the scene shader and the CPU-reference test)
+    (Changes).
+
 ## Open questions
 
 - [ ] **Water:** example 1 is a lake shore; the owner mentioned rivers.
   Neither is in the MVP as drafted. A later proposal, and which first?
-- [ ] **The owner's machine:** which Mac and GPU, and the display's
-  refresh rate; the frame-rate goal is measured there.
+- [ ] **The owner's machine:** an M1 Max (owner, 2026-12-13; Decisions).
+  Still open: the display's refresh rate; the frame-rate goal is measured
+  there.
+- [x] **`cargo test` needs a GPU** (since step 2): the CPU-reference test
+  panics when no adapter is found, so `ci.py` fails on a machine without
+  one. Answered: `cargo test` may assume a GPU (owner, 2026-12-13;
+  Decisions).
 - [ ] **License** of dreamfly's own code.
 
 ## Changes
@@ -412,3 +577,21 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 - 2026-12-13 (step 1, PR #7): beyond the Layout and Context, the code adds
   `src/screenshot.rs` (`--screenshot`) and the `png` crate; frame time is
   measured between presents, as Performance says (Step notes).
+- 2026-12-13 (step 2, PR #8): beyond the Layout, `shaders/terrain.wgsl`,
+  the height field shared by the scene shader and the CPU-reference test
+  (Step notes).
+- 2026-12-13 (owner, step 2's review): the CPU-reference tolerance is
+  `1e-3 m + 2e-6·r`, not a flat 1e-3 m (Validation).
+- 2026-12-13 (step 2, PR #8): `cargo test` now needs a GPU (the
+  CPU-reference test runs a compute pass), where step 1's tests needed
+  none; whether to keep it so is an open question.
+- 2026-12-13 (step 2, PR #8): the lighting already has the sky and bounce
+  terms of "Outdoors lighting", not only the sun that step 2 names; step 3
+  keeps soft shadows and tunes the rest (Step notes).
+- 2026-12-13 (owner, step 2's review): `cargo test` may assume a GPU
+  (Decisions; the open question answered).
+- 2026-12-13 (owner, step 2's review): step 3 split into 3a (`--bench`
+  and the march's budget) and 3b (forest, lighting, sky, the frame
+  budget); the old step 3's content divided between them. Earlier text
+  that says "step 3" means 3a for `--bench`, `render_scale` and the
+  march's levers, 3b for the forest, shadows and sky.
