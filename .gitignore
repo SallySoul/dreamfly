@@ -5,3 +5,8 @@ __pycache__/
 /target/
 # Claude Code worktrees
 /.claude/worktrees/
+# The reference shaders' code and frames, kept for reading only: Rainforest
+# (iq) is "All Rights Reserved" and forbids hosting or redistribution, and
+# this repository is public. The NOTES.md beside them are committed.
+/prompts/example_*/*.txt
+/prompts/example_*/*.png

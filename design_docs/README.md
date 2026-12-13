@@ -20,6 +20,8 @@ and the rules for keeping this index are in
 
 | Doc | Status | Summary |
 |-----|--------|---------|
+| [proposals/mvp-roadmap.md](proposals/mvp-roadmap.md) | Draft | Roadmap to the MVP of both deliverables: references first, then the application and the `procedural-landscape` topic and report |
+| [proposals/app-mvp.md](proposals/app-mvp.md) | Draft | The MVP application: a mouse-steered fly-through of a ray-marched procedural landscape at 30 fps or more |
 
 ## Reports
 
