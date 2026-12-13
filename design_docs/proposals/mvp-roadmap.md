@@ -30,6 +30,9 @@
 | 2026-12-13 | Each step ends in at least one PR, and may end in more: one per item, or one per step of an item's own proposal. | "Steps" |
 | 2026-12-13 | Items of one step run in parallel, each in its own session and worktree, when this roadmap allows it; this overrides `/implement-proposal`'s one-session-at-a-time rule (`sally_workflow-issues.md`, issue 9). | "Steps" |
 | 2026-12-13 | Item 3.1 is done by a session started from dreamfly that works in its own worktree of sally_workflow and opens its PR there; a dreamfly PR then syncs it. | Item 3.1 |
+| 2026-12-13 | Primary sources first: "A priority when building references is that we have a primary source that's available." A web page is cited from a PDF of it that the owner saves, used as the entry's `--pdf` copy. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." | Items 2.1, 4.1 |
+| 2026-12-13 | Talks and slides are cited when they are a primary source; videos are not cited as primary sources. The owner leans towards noting a relevant video in a footnote ("Maybe we can note relevant videos in a footnote?"); how is a question for 2.1. Confirmed by the owner, 2026-12-13: "Those decisions make sense to me." The footnote stays a leaning. | Items 2.1, 4.1 |
+| 2026-12-13 | Software is cited by its GitHub or GitLab repository by preference, crates.io only where no repository serves ("a rule of thumb more than an absolute"). | Items 2.1, 4.1 |
 
 ## Summary
 
@@ -102,7 +105,7 @@ recommendation names what item 2.1 must design.
 
 | # | Item | Kind, file | Settles or builds | Needs | Serves |
 |---|---|---|---|---|---|
-| 2.1 | Citing web sources | Proposal; where it lives is open (sally_workflow, since `bibtool` and `tex/REFERENCES.md` are managed, or here) | How `bibtool` adds the kinds 1.1 found it cannot (likely a web page or article, a Shadertoy shader, a video), what fields each entry has and how they are checked; how an annotation is written when a site refuses scripts (an owner-supplied copy, such as the notes in `prompts/example_*/`); the matching changes to `tex/REFERENCES.md` and `tex/AGENTS.md` | 1.1 | 3.1, 4.1 |
+| 2.1 | Citing web sources | Proposal; where it lives is open (sally_workflow, since `bibtool` and `tex/REFERENCES.md` are managed, or here) | From 1.1's recommendation ([reference-sources-investigation.md](reference-sources-investigation.md)) and the owner's decisions of 2026-12-13: an entry for a web page read from the owner's saved PDF of it (today `MANUAL=misc` is refused, and `bibtool`'s check of the `url` fails on iquilezles.org, which answers scripts with 404); a Shadertoy shader (403 to scripts and the browser), from an owner-supplied copy; a talk or its slides as a kind of its own (today only as `MANUAL=inproceedings`); whether and how a video is noted in a footnote; software by its repository, pinned to the release the build uses; what fields each entry has, how they are checked, and what stands in for the abstract of each kind; the smaller fixes 1.1 found (book and chapter records, Eurographics DOIs as `@misc`, the unknown-host message, a documented scratch `BIB=`; `sally_workflow-issues.md` issues 6, 11–15); the matching changes to `tex/REFERENCES.md` and `tex/AGENTS.md` | 1.1 | 3.1, 4.1 |
 
 ### Step 3: build the tools and start the work
 
@@ -173,7 +176,7 @@ sally_workflow and a sync PR here). Each PR ends at the owner's gate.
 Items of one step may run in parallel, each in its own session and
 worktree (Decisions, 2026-12-13).
 
-- [ ] **1. What goes wrong with our references** (1.1). *Done:* the
+- [x] **1. What goes wrong with our references** (1.1; PR #4). *Done:* the
   investigation's findings and recommendation, and the log updated.
   *Check:* `ci.py`. *Owner reads:* the findings table and recommendation.
 - [ ] **2. A design for those references** (2.1). *Done:* the proposal
@@ -210,6 +213,20 @@ under Changes.
 
 ## Step notes
 
+- **Step 1 / item 1.1** (2026-12-13, PR #4): findings and recommendation
+  in [reference-sources-investigation.md](reference-sources-investigation.md).
+  `bib-add` adds papers with a Crossref DOI cleanly; it adds books,
+  chapters, Eurographics (DataCite) papers, GitHub repositories and
+  talks (as `inproceedings`, from the slides PDF) only with faults; it
+  cannot add iquilezles.org articles (even from a saved PDF), Shadertoy
+  shaders, videos, crates.io or online chapters without a DOI. Every
+  trial ran against a scratch copy,
+  `make -C tex bib-add BIB="$PWD/build/refs/scratch.bib" …`, and
+  `dreamfly.bib` was not changed; PDFs used are in the gitignored
+  `build/refs/pdf/`. Item 2.1's entry was rewritten to these findings
+  and the owner's decisions of 2026-12-13. Logged: issue 6 updated,
+  issues 11–15.
+
 ## Open questions
 
 - [ ] **Where item 2.1's proposal lives:** in sally_workflow (which owns
@@ -226,3 +243,7 @@ under Changes.
 - 2026-12-13 (owner): a step may end in more than one PR; items of a
   step run in parallel sessions; item 3.1 runs from here in a
   sally_workflow worktree.
+- 2026-12-13 (item 1.1, PR #4; owner): item 2.1's entry rewritten from
+  1.1's findings; the owner's decisions on primary sources (a web page
+  from a saved PDF), talks and videos, and software by repository added
+  to Decisions.

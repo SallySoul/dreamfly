@@ -21,6 +21,7 @@ and the rules for keeping this index are in
 | Doc | Status | Summary |
 |-----|--------|---------|
 | [proposals/mvp-roadmap.md](proposals/mvp-roadmap.md) | Accepted | Roadmap to the MVP of both deliverables: references first, then the application and the `procedural-landscape` topic and report |
+| [proposals/reference-sources-investigation.md](proposals/reference-sources-investigation.md) | Proposed | Which kinds of source `procedural-landscape` will cite, and what fails with each in `bibtool` today (roadmap item 1.1) |
 | [proposals/app-mvp.md](proposals/app-mvp.md) | Draft | The MVP application: a mouse-steered fly-through of a ray-marched procedural landscape at 30 fps or more |
 
 ## Reports
