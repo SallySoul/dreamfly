@@ -27,6 +27,25 @@
     "bst": true
   },
   "ci": {
-    "jobs": []
+    "jobs": [
+      {
+        "name": "rust",
+        "paths": [
+          "^Cargo\\.toml$",
+          "^Cargo\\.lock$",
+          "^crates/",
+          "^tools/check_sources\\.py$",
+          "^tools/test_check_sources\\.py$",
+          "^tex/bib/dreamfly\\.bib$"
+        ],
+        "run": [
+          "cargo fmt --all --check",
+          "cargo clippy --all-targets --locked -- -D warnings",
+          "cargo test --locked",
+          "python3 tools/test_check_sources.py",
+          "python3 tools/check_sources.py"
+        ]
+      }
+    ]
   }
 }

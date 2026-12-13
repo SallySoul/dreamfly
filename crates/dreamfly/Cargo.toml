@@ -1,0 +1,21 @@
+[package]
+name = "dreamfly"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "A fly-through of a ray-marched procedural landscape (Rust + wgpu)."
+
+# Versions are pinned exactly (`=`), and Cargo.lock is committed; egui 0.38
+# requires wgpu 30 and winit 0.30, so those two follow egui
+# (design_docs/proposals/app-mvp.md, Step notes, step 1).
+[dependencies]
+bytemuck = { version = "=1.25.2", features = ["derive"] }
+egui = { version = "=0.38.0", features = ["default_fonts"] }
+egui-wgpu = "=0.38.0"
+egui-winit = "=0.38.0"
+env_logger = "=0.11.13"
+log = "=0.4.35"
+png = "=0.18.1"
+pollster = "=1.0.3"
+wgpu = "=30.0.2"
+winit = "=0.30.13"

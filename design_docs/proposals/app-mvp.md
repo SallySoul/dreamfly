@@ -24,6 +24,9 @@
 | 2026-12-12 | Code comments link to the sources the paper cites. | Design, "Sources in the code" |
 | 2026-12-13 | "Yes I accept the app-mvp proposal." (owner, in chat). | Whole proposal |
 | 2026-12-13 | "Yes lets add that feature note to the app-mvp proposal." (owner, in chat): `--bench` can run with features toggled, so frame time by feature can be measured for the report's figure ([procedural-landscape-writing.md](procedural-landscape-writing.md), `procedural-landscape:fig:frametime`). A change after acceptance (Changes). | Validation, "Frame rate"; step 3 |
+| 2026-12-13 | "You recommendations looked good" (owner, 2026-12-13, answering three choices put with recommendations at step 1's review): the camera speed slider is capped at 80 m/s, default 40 m/s, so the clearance test's 10 min at top speed is 48 km, inside the 50 km precision bound. A change after acceptance (Changes). | Design, "Settings panel"; Performance; Validation, "Camera clearance" |
+| 2026-12-13 | "You recommendations looked good" (owner, 2026-12-13, answering three choices put with recommendations at step 1's review): the benchmark's "1280×720" is the rendered (shaded) resolution; `render_scale` reduces the window's physical size to it (a 1280×720 logical window on a Retina display is 2560×1440 physical). Implementing the scale stays with step 3. A change after acceptance (Changes). | Goals, "Frame rate"; Validation, "Frame rate"; step 3 |
+| 2026-12-13 | "You recommendations looked good" (owner, 2026-12-13, answering three choices put with recommendations at step 1's review): the sRGB offscreen format does the gamma encoding; the tone map stays in the scene shader. A change after acceptance (Changes). | Design, "Scene shader" ("Color"), "Frame" |
 
 ## Summary
 
@@ -69,8 +72,9 @@ origin, and the camera flies forever (Performance). Dependencies: `wgpu`,
 
 ## Goals
 
-- **Frame rate:** over a scripted 60 s flight at a 1280×720 window, at
-  least 99% of frame intervals are under 33.3 ms on the owner's Mac,
+- **Frame rate:** over a scripted 60 s flight rendered at 1280×720
+  shaded pixels (the window's physical size reduced by `render_scale`;
+  owner, 2026-12-13), at least 99% of frame intervals are under 33.3 ms on the owner's Mac,
   measured by `dreamfly --bench 60` (Validation).
 - **The scene:** a camera flying forward over procedural mountains with
   snow on high peaks and the slopes that can hold it, dark conifer forest
@@ -173,7 +177,9 @@ comes from; the papers behind them are found by the reference work
 - **Atmosphere:** a sky gradient with a sun disc, and fog that thickens
   with distance and takes the sun's color towards it (Quilez, "Better
   fog"); fog hides the view-distance cut-off.
-- **Color:** tone map and gamma in the scene shader.
+- **Color:** tone map in the scene shader, which writes linear color;
+  the offscreen target's sRGB format does the gamma encoding (owner,
+  2026-12-13; Changes).
 
 Step 3 decides what survives the frame budget and records cuts in Step
 notes.
@@ -203,8 +209,8 @@ the clearance.
 
 ### Settings panel
 
-An egui window with a slider "Camera speed" (m/s; range and default
-chosen in step 1) and a read-only line with the mean frame time over the
+An egui window with a slider "Camera speed" (m/s; 0–80, default 40; owner,
+2026-12-13) and a read-only line with the mean frame time over the
 last second (not a setting; it shows the 30 fps goal).
 
 ### Sources in the code
@@ -279,7 +285,8 @@ a non-goal; rebasing the origin is later work.
   10 min at top speed with a scripted mouse and checks that it stays
   above `terrain::h` plus the fine-octave bound at every step.
 - **Frame rate** (step 3): `cargo run --release -- --bench 60` flies a
-  scripted path at 1280×720, writes `build/bench/frametimes.csv`, prints
+  scripted path with the scene rendered at 1280×720 pixels
+  (`render_scale` × the window's physical size; owner, 2026-12-13), writes `build/bench/frametimes.csv`, prints
   the 50th and 99th percentiles and passes when the 99th is under
   33.3 ms. It needs the owner's Mac and a display; not part of `ci.py`.
   **Note** (owner, 2026-12-13; Changes): `--bench` can also run with
@@ -293,7 +300,7 @@ a non-goal; rebasing the origin is later work.
 
 One PR each, run by `/implement-proposal` once this is Accepted.
 
-- [ ] **1. Skeleton.** Workspace and crate, winit window, wgpu device and
+- [x] **1. Skeleton.** (PR #7) Workspace and crate, winit window, wgpu device and
   surface, the three passes with a placeholder scene shader (a sky
   gradient), the egui panel with the speed slider and frame-time line,
   `--screenshot`, `tools/check_sources.py`, the crate's `AGENTS.md`, the
@@ -316,6 +323,71 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 
 ## Step notes
 
+- **Step 1 / skeleton** (2026-12-13, PR #7).
+  - **Versions** (pinned `=x.y.z`, `Cargo.lock` committed; Rust 1.100.1,
+    edition 2024): `wgpu` 30.0.2, `winit` 0.30.13, `egui`, `egui-wgpu`,
+    `egui-winit` 0.38.0, `bytemuck` 1.25.2, `pollster` 1.0.3, `log`
+    0.4.35, `env_logger` 0.11.13, `png` 0.18.1. egui decides wgpu and
+    winit: egui-wgpu 0.38 needs wgpu 30 (wgpu 31 is out) and egui-winit
+    0.38 needs winit 0.30 (0.31 is in beta). egui 0.38 draws no text
+    unless its `default_fonts` feature is on. `glam` is not used yet
+    (three vectors in `camera.rs` do not need it); step 2 may add it.
+    `png` is added for `--screenshot`, beyond Context's list of small
+    crates (Changes).
+  - **Speed slider:** 0–80 m/s, default 40 m/s (`ui.rs`; owner,
+    2026-12-13, Decisions); a test checks that 10 min at top speed stays
+    inside the 50 km precision bound. The camera flies straight ahead at
+    that speed; nothing on screen shows it until the terrain of step 2.
+    The camera's step is the frame interval clamped to 0.1 s, so a stall
+    (a window drag, App Nap) cannot move it one huge step (a test).
+  - **`RENDER_SCALE`** is 1.0 for now (`scene.rs`); step 3 chooses it.
+  - **Color:** the offscreen target is `Rgba8UnormSrgb`: the scene shader
+    writes linear color, the target's sRGB encoding does the "gamma"
+    of Design, "Color" (the tone map is still the scene shader's, from
+    step 2; accepted by the owner, 2026-12-13), and the blit filters in
+    linear space. The surface is
+    configured with the plain format plus an sRGB view: the blit writes
+    through the sRGB view, egui draws through the plain one, because
+    egui-wgpu blends in gamma space and warns on an sRGB framebuffer.
+  - **`--screenshot [PATH]`** is headless (no window, no surface): the
+    scene and blit passes at the camera's start pose into a 1280×720
+    texture, without the panel; default path
+    `build/shots/screenshot.png`. It lives in `src/screenshot.rs`, a file
+    the Layout did not list (Changes).
+  - **The frame-time line** is the mean interval between presents over
+    the last second, measured on the CPU right after each present
+    (Performance). A Suboptimal surface is reconfigured before the next
+    texture is acquired, not while the acquired one is held (wgpu refuses
+    that on some backends).
+  - **Sources:** the only technique so far is the full-screen triangle
+    (both shaders), credited to Bilodeau's GDC 2014 talk "Vertex Shader
+    Tricks" by link; the attribution is to be checked when the reference
+    list is built (roadmap item 4.1). The link points at the GDC Vault
+    page of the session collection ("Advanced Visual Effects with
+    DirectX 11"), not at the talk: 4.1 should confirm that the slides
+    hold the technique and link them directly. The sky gradient is a placeholder,
+    not a published technique.
+  - **Checks:** `ci.py`'s `rust` job also runs `check_sources.py`'s own
+    unit tests (`tools/test_check_sources.py`). `cargo test` parses and
+    validates both shaders with naga and checks `SceneUniforms`' layout,
+    with no GPU.
+  - **The window** was opened on the owner's Mac from the step session
+    (`cargo run --release`, a 1280×720 window on screen, no warnings in
+    its log); the session could not capture its pixels (no screen
+    recording permission), so the panel was not seen; the owner's run is
+    the check.
+  - **For step 2** (no code yet): `--screenshot` needs pose arguments,
+    since step 2's owner check is screenshots from three poses; pin the
+    steering sign with a test (with `fwd = (sin θ, 0, cos θ)`, increasing
+    yaw turns left, so for "left of center turns left" either `m` is
+    positive left of center or the sign of `k_turn * m` is flipped, and a
+    test says which); mouse
+    steering ignores the pointer while egui wants it
+    (`egui::Context::wants_pointer_input`).
+  - Logged: `sally_workflow-issues.md` issue 21 (a proposal merged at
+    Proposed); recorded the owner's acceptance of
+    [procedural-landscape-writing.md](procedural-landscape-writing.md).
+
 ## Open questions
 
 - [ ] **Water:** example 1 is a lake shore; the owner mentioned rivers.
@@ -330,3 +402,13 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 
 - 2026-12-13 (owner): `--bench` can run with features toggled, for the
   report's frame-time figure (Validation, "Frame rate"; step 3).
+- 2026-12-13 (owner, step 1's review): camera speed 0–80 m/s, default 40,
+  so 10 min at top speed stays inside the 50 km bound (Settings panel).
+- 2026-12-13 (owner, step 1's review): the benchmark's 1280×720 is the
+  rendered resolution, after `render_scale` (Goals, Validation).
+- 2026-12-13 (owner, step 1's review): the sRGB offscreen format does the
+  gamma encoding; the tone map stays in the scene shader (Design,
+  "Color").
+- 2026-12-13 (step 1, PR #7): beyond the Layout and Context, the code adds
+  `src/screenshot.rs` (`--screenshot`) and the `png` crate; frame time is
+  measured between presents, as Performance says (Step notes).

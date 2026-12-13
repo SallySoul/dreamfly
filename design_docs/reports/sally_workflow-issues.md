@@ -429,6 +429,28 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   `workflow.json` setting) whatever `--bib` is, or document the copy
   with issue 15's trial run.
 
+### 21. A proposal can be merged at Proposed, and nothing asks for acceptance first
+
+- **Where:** `workflow/design_docs.md` ("Statuses"), `workflow/AGENTS.md`
+  ("Pull requests"), `.claude/skills/implement-proposal/SKILL.md` (§3,
+  the hand-over; §1 stops when a proposal is not Accepted, but only
+  before steps start), `tools/workflow/ci.py`.
+- **What:** met with PR #6 (2026-12-13): the owner merged
+  `procedural-landscape-writing.md` at Proposed, and asked afterwards
+  said: "Ah, I keep forgetting to accept proposals prior to merging. But
+  both are merged, looks good." Nothing in the workflow asks the owner to
+  accept a proposal before its PR merges, and nothing catches a merged
+  proposal still at Proposed: the status is fixed only if a later session
+  happens to notice it.
+- **Meanwhile:** the acceptance was recorded after the merge, in the next
+  PR (app-mvp.md step 1): Status `Accepted (2026-12-13, owner)`, a
+  Decisions row quoting the owner, the index row.
+- **Possible fix:** the coordinator or step session asks for acceptance
+  in the hand-over and marks it in the PR before the owner merges; or
+  `ci.py` warns when a proposal whose step a merged PR ticks is still
+  Proposed (or when `main` holds a proposal at Proposed that other
+  proposals' steps depend on).
+
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1
