@@ -55,6 +55,33 @@ where a page prints "Inigo" (iquilezles.org's headings and
 author (owner, 2026-12-13: "Let's use his own spelling."). The key is
 unchanged (`quilez<year><word>`).
 
+### Software authors: "<Project> contributors" by default
+
+When a project's `Cargo.toml` names no authors, or names one that does
+not stand for the project (a maintainer of a large project, or the
+GitHub organisation `bib-add` falls back to), its author is
+"<Project> contributors", braced as an organisation
+(`AUTHOR='{gfx-rs contributors}'` for wgpu), unless the owner says
+otherwise (owner, 2026-12-13: "When in doubt, a sensible default for
+<SoftwareProject> authors is <SoftwareProject Contributors>."). Authors
+that `Cargo.toml` gives and that stand for the project are kept as given
+(`{The winit contributors}`).
+
+Not every dependency is cited: the report cites the software it
+discusses (owner, 2026-12-13: "I don't think we need to include every
+software dependency in the pdf file. WGPU sure, but env_logger I'm not
+so sure."). Which ones it discusses is decided per dependency, by the
+owner: so far wgpu, winit and egui (owner, 2026-12-13: "Yes, they
+stand").
+
+### Demoscene authors: the handle as the work shows it
+
+A demoscene work (a demo's slides, a production) is cited under the
+author's handle, written as the work shows it and braced
+(`AUTHOR='{Seven/Fulcrum}'`, handle and group, as the slides' title
+page prints it; key `sevenfulcrum<year><word>`), not tied to a real
+name unless the owner says so (owner, 2026-12-13: "Sounds good.").
+
 ## Kept for the templates
 
 `tex/shards/example*/` use this one; keep it while they do.

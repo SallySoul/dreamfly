@@ -178,3 +178,13 @@ and a display; it is not part of `ci.py`.
   the application was built and on its sources, set as a SIGGRAPH paper
   (`acmart`, `sigconf`). Its shards live in
   `tex/shards/` and the document in `tex/docs/`.
+
+### Writing
+
+One topic, `procedural-landscape`
+([procedural-landscape-writing.md](proposals/procedural-landscape-writing.md)):
+a design write-up of how the fly-through is built and where each
+technique comes from. Today it has its annotated reference list,
+`tex/shards/procedural-landscape/references.tex` (stage 1), whose entries
+are in `tex/bib/dreamfly.bib`; the long form, short form and the report
+document `tex/docs/report/` come later.
