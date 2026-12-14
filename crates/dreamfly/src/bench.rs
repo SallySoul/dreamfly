@@ -67,9 +67,11 @@ pub const WARMUP: Duration = Duration::from_secs(1);
 /// The share of the requested time a run must record to count as whole
 /// (or all but one `HEADLESS_DT` frame, whichever is less strict, for very
 /// short runs). A run that goes the distance records at least the
-/// requested time: it stops at the first frame that ends past it (`done`).
-/// So a shortfall means it was cut short; the slack only absorbs the
-/// clock's `f32` rounding. At 60 s it is 0.6 s.
+/// requested time exactly: `done` and the frame's `time_s` read the same
+/// `f32` elapsed time, and the run stops at the first frame that ends
+/// past it. So any shortfall means it was cut short, and there is no
+/// rounding to absorb; the slack is a margin, chosen so that only a
+/// material shortfall fails. At 60 s it is 0.6 s.
 pub const COMPLETE_SHARE: f64 = 0.99;
 
 /// The simulated step of a headless frame: the flight as it would be at

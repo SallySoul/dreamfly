@@ -762,15 +762,17 @@ const SUN_COS_INNER: f32 = 0.99997;
 // fade into the background meets it), deepening to the zenith's blue
 // above it; a glow around the sun (a broad and a narrow lobe) and its
 // disc. Off (FEATURE_SKY), the horizon's color everywhere. The glow
-// follows "Better fog": it colors the fog towards the sun by a power of
-// the cosine between the ray and the sun (fog_color), and says varying
-// that exponent can fake a glow; the two lobes' exponents and weights
-// are ours. The gradient and the sun's disc (a smoothstep on the same
+// builds on "Better fog", which colors the fog towards the sun by a power
+// of the cosine between the ray and the sun (fog_color); the article
+// varies that exponent with distance, which with the right settings fakes
+// glowing or blooming, while our glow's two lobes are fixed exponents in
+// angle, our own. The gradient and the sun's disc (a smoothstep on the same
 // cosine at the sun's angular radius) are ours: no source read describes
 // them. "Outdoors lighting" treats the sky as the fill light only, not as
 // what is seen, so it is not cited here.
 // Source: quilez2010better https://iquilezles.org/articles/fog/
-// (Quilez, "Better fog": a power of the cosine to the sun; the glow.)
+// (Quilez, "Better fog": the power of the cosine to the sun the glow
+// builds on.)
 fn sky(rd: vec3<f32>) -> vec3<f32> {
     let horizon = fog_color(rd);
     if (!FEATURE_SKY) {
