@@ -467,15 +467,16 @@ top (our argument), and the tree distance is capped there.
 Figure~\ref{procedural-landscape:short:fig:forest} shows the layout.
 
 \begin{figure}[t]
-  \figureplaceholder[5cm]{A 2D section through the forest: the terrain as
+  \input{figures/procedural-landscape/forest}
+  \Description{A 2D section through the forest: the terrain as
     a thick filled line; tree cells as thin dotted vertical lines
     \SI{10}{\meter} apart; in each cell a cone (thick outline) offset from
     the cell's center by its random jitter, of random height; the canopy
     band as two thin dotted lines (the terrain, and the terrain raised by
     the tallest tree); one sample point (filled dot) with its dashed
-    distance bound reaching the nearest cone, and the $2\times2$ cells it
-    reads. Data: the shader's cell hash and cone distance at one line of
-    cells.}
+    distance bound reaching the nearest cone, and, in a plan inset, the
+    $2\times2$ cells it reads. Data: the shader's cell hash and cone
+    distance at one line of cells.}
   \caption{The tree layer: tree distance functions placed by domain
     repetition with a random offset per cell, inside the canopy
     band.}\label{procedural-landscape:short:fig:forest}

@@ -57,8 +57,9 @@ usage: dreamfly [--screenshot [PATH] [--pose X,Z,HEADING]]
                         application's own code, as pgfplots tables with
                         a manifest.json, to DIR/procedural-landscape/
                         (design_docs/proposals/report-figures.md). NAME:
-                        octaves, heightfield-march (the others come in
-                        later steps); with none, every derived figure
+                        octaves, heightfield-march, forest (the others
+                        come in later steps); with none, every derived
+                        figure
     --out DIR           where to write (default build/figures; the
                         committed copies are in tex/figures)
     --check DIR         then compare what was written with DIR (e.g.

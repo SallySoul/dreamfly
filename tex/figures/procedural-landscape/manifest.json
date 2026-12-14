@@ -39,6 +39,19 @@
       "rule": "hit within 500 m, lod_octaves 11 at every point, no rejected relaxed step, and a crossing refined by the secant; the row chosen among the candidates that meet it is the one in design_docs/proposals/report-figures.md, Step notes, step 2",
       "profile": { "step_m": 0.25, "simplification": "Douglas-Peucker on the vertical distance", "tolerance_m": 0.05 },
       "gpu_numbers": "written to the millimeter; --check compares them within 1 mm"
+    },
+    "forest": {
+      "kind": "derived",
+      "command": "cargo run --release -- --figures forest",
+      "data": "forest-data.tex",
+      "drawing": "forest.tex",
+      "functions": "scene.wgsl tree_cell and tree_at (each tree at its own foot, no fade), terrain_height at 11 octaves, forest_line and clearing_noise, and forest_sdf and tree_skip at the sample point; evaluated on the GPU by a compute entry point appended to the scene shader (figures/forest.rs)",
+      "row": { "first_cell": [0, -10], "cells": 8, "along": "+x", "center_line_z": -95, "terrain_step_m": 0.25 },
+      "row_why": "in the forest valley at the start pose 0,0,0, 95 m behind it: eight cells at full forest density (the forest line's term and the clearing term 1 at every foot, so tree_at gives each tree the same size wherever it is evaluated), the flattest such row within a few hundred meters of the start (1 m of relief at the feet)",
+      "sample": { "tree_cell": [6, -10], "u_m": -4.8, "dy_m": 12 },
+      "sample_why": "in the vertical plane of its nearest tree's axis, parallel to the elevation (z equal to the foot's), so the drawn circle is tangent to the drawn triangle; u along the row from the foot, where the terrain is back at the foot's height, since the shader measures a point's height above the terrain under it, not above the foot; dy in the canopy band, nearest that tree's side, below tree_skip",
+      "checks": "the trees are tree_at's; the bound is forest_sdf's distance; the drawn circle is tangent to its tree's drawn triangle within 1 cm (figures/forest.rs tests)",
+      "gpu_numbers": "written to the millimeter; --check compares them within 1 mm"
     }
   }
 }

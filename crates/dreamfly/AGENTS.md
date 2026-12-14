@@ -99,7 +99,10 @@ stop and ask.
   runs a compute entry point appended to `SCENE_WGSL` (never one in
   `scene.wgsl`, whose render path stays as it is), with the uniforms, the
   cone texture, an output buffer and the lattice bound. The GPU tests use
-  it, and so does `--figures`. The march figure's `traced_march`
+  it, and so does `--figures` (the forest figure evaluates `tree_at`,
+  `forest_sdf` and `tree_skip` this way: `src/figures/forest.rs`; a
+  change to the forest's layout or distance changes that figure, which
+  `--figures --out tex/figures` regenerates). The march figure's `traced_march`
   (`src/figures/march.rs`) is a copy of `march`'s loop, so **a change to
   `march` is made in the copy too**, in the same PR:
   `traced_march_agrees_with_march` fails when they differ.
@@ -137,6 +140,6 @@ cargo run --release -- --bench 60                          # the frame-rate chec
 cargo run --release -- --bench 60 --headless               # offscreen cost, the same frames every run
 cargo run --release -- --bench 60 --disable shading,fog    # a feature's cost
 cargo run --release -- --figures                           # the report's figure data, into build/figures/
-cargo run --release -- --figures octaves --out tex/figures # regenerate the committed copy (also heightfield-march)
+cargo run --release -- --figures octaves --out tex/figures # regenerate the committed copy (also heightfield-march, forest)
 cargo run --release -- --figures --check tex/figures       # the figures job: regenerate and compare
 ```

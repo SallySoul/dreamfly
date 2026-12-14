@@ -24,7 +24,7 @@
 //! checks: no rejected relaxed step, a crossing refined by the secant,
 //! every sample at 11 octaves, the hit within `MAX_HIT_M`.
 
-use super::{Compare, Generated};
+use super::{Compare, Generated, Lines, mm};
 use crate::camera::Camera;
 use crate::compute::scene_compute;
 use crate::gpu::Gpu;
@@ -657,33 +657,6 @@ impl HeightfieldMarch {
     }
 }
 
-/// A data file's lines and how `--check` compares each.
-#[derive(Default)]
-struct Lines {
-    text: String,
-    modes: Vec<Compare>,
-}
-
-impl Lines {
-    fn push(&mut self, lines: &str, mode: Compare) {
-        for line in lines.split('\n') {
-            self.text.push_str(line);
-            self.text.push('\n');
-            self.modes.push(mode.clone());
-        }
-    }
-
-    /// Computed on the CPU, or fixed text: compared exactly.
-    fn cpu(&mut self, lines: &str) {
-        self.push(lines, Compare::Exact);
-    }
-
-    /// GPU numbers: compared within a millimeter.
-    fn gpu(&mut self, lines: &str) {
-        self.push(lines, Compare::Numbers(super::MILLIMETER));
-    }
-}
-
 /// The camera at `POSE`, as the CPU's flight model places it (the GPU's
 /// `u.cam_pos` is this position, exactly).
 fn camera() -> Camera {
@@ -727,11 +700,6 @@ fn ground_track(s: f64) -> (f32, f32) {
     let x = f64::from(pos[0]) + s * sh;
     let z = f64::from(pos[2]) + s * ch;
     (x as f32, z as f32)
-}
-
-/// A GPU number to the millimeter.
-fn mm(v: f32) -> String {
-    format!("{v:.3}")
 }
 
 #[cfg(test)]

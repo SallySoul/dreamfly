@@ -43,6 +43,7 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 | `src/screenshot.rs` | `--screenshot`: renders a pose offscreen at 1280×720, writes a PNG |
 | `src/figures.rs` | `--figures`: the report's figure data as pgfplots tables and `manifest.json` ([report-figures.md](proposals/report-figures.md)); the octaves figure (`terrain::profile_height` along a line, simplified by Douglas–Peucker); `--check` compares with the committed copies |
 | `src/figures/march.rs` | The height-field march figure: a traced copy of `march`'s loop, appended to the scene shader as a compute entry point and run with `compute::scene_compute` beside `march` itself (checked bit for bit), on one ray from a pose's camera; the terrain under it from `terrain::height` |
+| `src/figures/forest.rs` | The forest figure: a compute entry point appended to the scene shader and run with `compute::scene_compute`, evaluating `tree_at`, `terrain_height`, `forest_sdf` and `tree_skip` for one row of eight tree cells and one sample point |
 | `shaders/terrain.wgsl` | The height field: value noise (lattice values from the lattice texture, a cell's four in one gather; quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
 | `shaders/scene.wgsl` | The forest (cones on a 10 m grid with a hashed offset, height and threshold per cell, in the terrain's frame, so a height field on the terrain; `forest_sdf` reads the 2×2 nearest cells); the cone pre-pass (`fs_cone`: one cone-marched ray per 4×4 pixels, its start distance); one ray per pixel: the march of terrain and forest together (`scene_ball`: the terrain's ball, or the trees' distance where less; from its block's start distance, again from the camera if that start is below the terrain or in a tree; over-relaxed steps, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting with soft shadows (a march towards the sun against the terrain, its steps growing with the distance, to 12 km or the terrain's top; a short one against the trees), the sky (gradient, sun glow and disc), height fog fading into the background before `FAR`, ACES tone map; the `FEATURE_*` toggles |
 | `shaders/blit.wgsl` | Bilinear upscale of the offscreen target to the output |
@@ -140,8 +141,19 @@ hit differed by a few ulps. The ray is the image's center column at one
 row from a pose's camera, chosen from candidate rows so that its march
 hits within 500 m (every point at 11 octaves), rejects no relaxed step
 and ends at a crossing refined by the secant; the terrain along its ground
-track is `terrain::height(·, 11)`. GPU numbers are written to the
-millimeter. `--out` and `--check` may not name the same directory. The
+track is `terrain::height(·, 11)`. And `forest`: a compute entry point
+appended to the scene shader evaluates the shader's own forest for one
+row of eight tree cells along +x in the forest valley at the start pose,
+at full forest density (so `tree_at` gives each tree the same size
+wherever it is evaluated): each cell's tree from `tree_at` at its own
+foot, the terrain there and under the row's center line from
+`terrain_height` (11 octaves), and at one sample point `forest_sdf`'s
+distance and nearest tree, `tree_skip`, and the trees of the 2×2 cells it
+reads. The sample point is in the vertical plane of its nearest tree's
+axis, where the terrain is at the foot's height (the shader measures
+height above the terrain under a point), so the drawn bound is tangent
+to the drawn cone; the tests check it within 1 cm. GPU numbers are
+written to the millimeter. `--out` and `--check` may not name the same directory. The
 committed copies are in `tex/figures/` (below); `--check tex/figures`
 regenerates into `build/figures/` and compares, byte for byte for data
 computed on the CPU and within 1 mm for GPU data, and is the `figures`
@@ -242,7 +254,7 @@ own float. `preamble/dreamfly-local.sty` loads pgfplots and defines the
 figure vocabulary as TikZ styles (`df camera`, `df ray`, `df sample`,
 `df bound`, `df surface`, `df terrain`, `df cell`);
 `tex/texlive-packages-project.txt` lists `pgf` and `pgfplots`. Made so
-far: the octaves and height-field march figures. The rest are
-placeholders: two in
+far: the octaves, height-field march and forest figures. The rest are
+placeholders: one in
 `short.tex`, and the teaser in `tex/docs/report/main.tex` (`acmart`
 sets a teaser only before `\maketitle`).
