@@ -82,7 +82,9 @@ stop and ask.
   records the commit; the `figures` job warns (never fails) when its
   inputs (`shaders/`, `scene.rs`, `terrain.rs`, `camera.rs`,
   `screenshot.rs`) changed since, and the owner decides when to remake
-  it (`tex/WORKFLOW-project.md`, "Screenshots").
+  it (`tex/WORKFLOW-project.md`, "Screenshots"). `ci.py` prints only
+  `pass` for the job: read `build/ci/figures.log` for the warning
+  (sally_workflow issue 53).
 
 ## Conventions
 

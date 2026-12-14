@@ -87,7 +87,10 @@ Q6; it was a Known open item here since 2026-12-12):
   failure, when a file it depends on (`crates/dreamfly/shaders/`,
   `src/scene.rs`, `src/terrain.rs`, `src/camera.rs`, `src/screenshot.rs`)
   changed since its commit. Remaking it needs the owner's eye: the
-  caption and `\Description` are read against the new frame.
+  caption and `\Description` are read against the new frame. `ci.py`
+  prints only `pass` for the job, so a session that changes one of those
+  files reads `build/ci/figures.log` for the warning and names a stale
+  figure in its hand-over (sally_workflow issue 53).
 - A caption or `\Description` says only what the frame shows.
 
 ## Known open items
