@@ -714,35 +714,63 @@ its figure in both forms.
   25 meet the rule (560.5, 565.5–568.5, 573.5–575.5, 579.5, 580.5, 584.5,
   585.5, 589.5, 592.5, 595.5, 597.5, 600.5, 601.5, 603.5, 607.5, 612.5,
   613.5, 615.5, 617.5, 618.5). Row 600.5 is drawn: 27.97° down, the hit at
-  465.8 m; its steps shrink from 31 m to 6 m as it skims a slope, then grow,
-  and the last one lands 15.6 m below the terrain. The generator asserts
+  465.8 m. Its steps (along the ray) first grow, 30.8, 35.7 and 41.6 m up
+  to 44.6 m, then shrink to 6.3 m as it skims a slope, grow again to
+  17.0 m, and the last, 16.1 m, lands 15.6 m below the terrain. The generator asserts
   the rule for that row and fails, naming the candidates, if it no longer
   holds. `cargo test --release survey_rows -- --ignored --nocapture`
   repeats the survey.
 - *The samples:* 24 samples (the first from `NEAR`, 23 reached by relaxed
   steps), no rejected relaxed step, then the two refinement points. The
   terrain under the ray, `terrain::height(·, 11)` every 0.25 m along its
-  ground track, is simplified to within 5 cm (206 vertices); a test
-  checks that each sample's terrain is that function's within 1 cm and
-  that its ball is `0.35 dy`.
+  ground track, is simplified to within 5 cm; a test checks that each
+  sample's terrain is that function's within 1 cm and that its ball is
+  `0.35 dy`. The ground track is computed on the CPU alone, from the
+  pose: the camera's position from `Camera::at` (which the GPU's
+  `u.cam_pos` is, exactly) along the heading's `(sin, cos)`, since the
+  ray through the center column lies in the heading's vertical plane;
+  the test checks it against the GPU's sample points within 1 cm. So the
+  profile's heights depend on no GPU number and are compared exactly.
+  (Its extent, `\dfMarchXmax`, is the hit's distance plus 8%, rounded
+  up to 10 m: a GPU number, which could change the profile only by
+  crossing a 10 m boundary, and then fails the check on its own line.)
 - *Drawn:* at 1:1 (`axis equal image`). The crossing is a few meters
   across, under a point at this scale, so an inset magnifies it, still at
   1:1, with its window marked in the main plot; the ray goes on past the
-  hit, as a plain line, to the first sample below. The description gains
-  "magnified in an inset", both captions "over-relaxed".
-- *How the GPU numbers are compared:* written to the millimeter;
-  `--check` compares every number within 1 mm (plus a hair, for two
-  roundings a millimeter apart), now including numbers inside a word such
-  as `\def\dfMarchHitS{411.403}`, which step 1's comparison read as
-  text. With that value moved by 1 mm the check passes; by 3 mm it fails.
+  hit, as a plain line, to the first sample below. In the inset the ray
+  has no arrowhead, which hid the second refinement point. Both axes are
+  drawn on top of the terrain's fill (`axis on top`), so the inset's
+  frame shows on every side. Ticks are every 100 m at both widths and the
+  axis is `\linewidth` less 13 mm: with pgfplots' own ticks, the long
+  form's article build labelled 450 at the right end and the figure ran
+  12.4 pt past the text width; neither log now has an overfull box from
+  it. The description gains "magnified in an inset", both captions
+  "over-relaxed".
+- *How the data file is compared:* line by line (`Compare::PerLine`).
+  The comments, the table headers, the terrain profile, the camera's
+  height (`Camera::at`), `\dfMarchYmin` (from the profile) and the
+  pitch in the header (computed on the CPU from the camera's basis) are
+  compared exactly, byte for byte. The GPU's numbers (the samples, the
+  secant's ends, the refinement points, the hit, the first sample below,
+  and the drawn range and inset window rounded out from them) are
+  written to the millimeter and compared within 1 mm (plus a hair, for
+  two roundings a millimeter apart), numbers inside a word such as
+  `\def\dfMarchHitS{411.403}` included. Checked by hand: a terrain
+  height moved by 0.9 mm fails (`line 26 differs`), so does the camera's
+  height moved by 0.9 mm (`line 16 differs`) and one space added to a
+  comment (`line 2 differs`); the hit moved by 0.9 mm passes, by 3 mm it
+  fails. Before the review's fix, the whole file was compared within
+  1 mm, CPU data and comments included.
 - *Review fixes from step 1:* `--out` equal to `--check` is refused (the
-  check would compare the files with themselves); the `figures` job's
+  check would compare the files with themselves), however the two paths
+  are written (`./tex/figures`, a trailing slash, an absolute path: both
+  are resolved before they are compared); the `figures` job's
   paths gain `^Cargo\.toml$`; the root `AGENTS.md` "Layout" lists
   `tex/figures/` and `tex/texlive-packages-project.txt`.
 - *chktex:* run by hand (issue 52), it follows `\input` into the data
   files and found `}\dfMarchTerrain` (and step 1's `}\dfOctaves…`) ending
   a line, warning 1; the generators now end those lines with `%`, so the
-  octaves data changed by that character. `chktex` reports nothing on
+  octaves data changed by that character on its 8 table lines. `chktex` reports nothing on
   `heightfield-march.tex` or `octaves.tex`. No managed file was edited.
 
 ## Open questions
