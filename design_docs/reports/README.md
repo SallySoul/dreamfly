@@ -9,6 +9,7 @@ add one, add its row here in the same change
 | Doc | Summary |
 |-----|---------|
 | [sally_workflow-issues.md](sally_workflow-issues.md) | Living log of where sally_workflow's managed files, bibtool or stages got in the way here |
+| [mvp-work.md](mvp-work.md) | The coordinator's observations on roadmap steps 1–4: what independent reads caught, session topology, gates, measurement, bibtool on real sources, open items |
 
 ## Related work
 
