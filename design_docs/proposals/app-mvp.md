@@ -1,6 +1,6 @@
 # The MVP application: a fly-through of a procedural landscape
 
-- **Status:** Implemented (2026-12-13; accepted by the owner 2026-12-13; steps in PRs #7, #8, #10, #13, #12 and #PRNUM)
+- **Status:** Implemented (2026-12-13; accepted by the owner 2026-12-13; steps in PRs #7, #8, #10, #13, #12 and #15)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-12
 - **Last updated:** 2026-12-13
@@ -373,7 +373,9 @@ added against a measured baseline with headroom.
   with frame times before and after. *Check:* `ci.py`; `--bench 60` on
   the owner's Mac (owner runs it). *Owner reads:* the benchmark's
   percentiles and CSV, before and after.
-- [ ] **3b. Forest, lighting and the frame budget.** Trees, soft shadows,
+- [x] **3b. Forest, lighting and the frame budget.** (PR #15: one march
+  for terrain and forest, windowed `--bench 60` 100% within two refreshes)
+  Trees, soft shadows,
   outdoor lighting, sky with the sun; cut or tune until the frame-rate
   goal holds, recording cuts in Step notes. *Check:* `ci.py`;
   `--bench 60` on the owner's Mac (owner runs it). *Owner reads:*
@@ -382,7 +384,7 @@ added against a measured baseline with headroom.
 
 ## Outcome
 
-Measured at step 3b's end (2026-12-13, PR #PRNUM) on the owner's M1 Max
+Measured at step 3b's end (2026-12-13, PR #15) on the owner's M1 Max
 (the machine shared with other sessions; load average 8–20), each goal
 against what was measured:
 
@@ -859,7 +861,7 @@ against what was measured:
   - Beyond the Layout: nothing new (`src/bench.rs` is listed); the march
     test lives in `src/scene.rs`.
 
-- **Step 3b / forest, lighting and the frame budget** (2026-12-13, PR #PRNUM).
+- **Step 3b / forest, lighting and the frame budget** (2026-12-13, PR #15).
   - **Forest** (`scene.wgsl`, "The forest"): one conifer per 10 m cell,
     a cone (Quilez, "Distance functions") of 13–24 m with a base radius
     of 0.22 × its height, its foot offset up to 2 m from the cell's
@@ -1153,7 +1155,7 @@ against what was measured:
   (Design, "Frame": pass 0, and pass 1's march; the scene pass's group 0
   gains the cone texture at binding 1; `--disable cone`;
   [march-start-bounds.md](march-start-bounds.md)).
-- 2026-12-13 (step 3b, PR #PRNUM): the forest is marched by the terrain's
+- 2026-12-13 (step 3b, PR #15): the forest is marched by the terrain's
   march, not by a march of its own through the canopy layer (Design,
   "Forest"): the cones widen into the ground, so the forest is a height
   field on the terrain, and the march's safe ball is the terrain's or the
@@ -1161,15 +1163,15 @@ against what was measured:
   the cone pre-pass marches the same balls (march-start-bounds.md, Open
   questions). The separate canopy march was built first and cost 13 ms a
   frame (Step notes).
-- 2026-12-13 (step 3b, PR #PRNUM): no smooth minimum between trees and
+- 2026-12-13 (step 3b, PR #15): no smooth minimum between trees and
   ground (the cones go into the ground; Design, "Forest"), and the trees'
   normals are the cones' exact ones, not finite differences (Design,
   "Lighting").
-- 2026-12-13 (step 3b, PR #PRNUM): beyond half of `FAR` the terrain fades
+- 2026-12-13 (step 3b, PR #15): beyond half of `FAR` the terrain fades
   into the background (the sky fogged over `FAR`), so fog hides the
   cut-off from every height, as Design, "Atmosphere" says it should;
   the sky's horizon is the fog's color (Step notes).
-- 2026-12-13 (step 3b, PR #PRNUM): the march test's reference marches the
+- 2026-12-13 (step 3b, PR #15): the march test's reference marches the
   forest too and calls a tree hit within a third of a pixel; its
   tunnelling bound covers trees and terrain together; the march test
   also checks that no shadow ray starts inside the terrain, and a new
