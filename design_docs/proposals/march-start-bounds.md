@@ -471,6 +471,14 @@ without it in the same session: under app-mvp's 14 ms target.
 - [x] **The cone's soundness rests on the march's slope bound.**
   Answered: accepted, with the restart fallback kept (owner, 2026-12-13;
   Decisions).
-- [ ] **Later:** the same start texture could start step 3b's canopy and
+- [x] **Later:** the same start texture could start step 3b's canopy and
   shadow rays; a second, coarser cone level. Worth a step when 3b is
-  measured?
+  measured? *Step 3b (app-mvp.md, Step notes):* the canopy, yes, and
+  done there: the forest is a height field on the terrain, and the cone
+  pass's ball is now the scene's (the terrain's, or the trees' distance
+  where less), so a block's rays start near the treetops; the march test
+  still counts no ray started past its surface. Shadow rays, no: they
+  start at surface points towards the sun, and the camera's cones do not
+  hold them. The coarser cone level is not tried. Answered here, from
+  app-mvp.md's Step notes, step 3b (PR #15); the coarser level stays
+  untried, in Alternatives.
