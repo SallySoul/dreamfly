@@ -1031,3 +1031,20 @@ Appended at the end, as the section above is; move them up with it.
 - **Possible fix:** say in `tex/AGENTS.md` that data a figure reads must
   be `\input` or inline; or have `arxiv-smoke` also copy the files the
   log's `(./…)` lines show were opened under `tex/`.
+
+### 52. A `.tex` file outside `shards/` and `docs/` is never linted
+
+- **Where:** `tex/Makefile` (`SHARDS` is `shards/*/*.tex`; `check-shard`
+  and `check-doc` run `chktex -I0`, which does not follow `\input`), at
+  report-figures.md step 1 (2026-12-14).
+- **What:** a figure's hand-written drawing file,
+  `tex/figures/<topic>/<name>.tex`, is `\input` by shards and compiled
+  by every check, but no check runs `chktex` on it: `-I0` stops at the
+  shard's `\input`, and the file is neither a shard nor a document. A
+  chktex warning in it would pass every check.
+- **Meanwhile:** run by hand at step 1 (`cd tex && chktex -q -I0 -l
+  .chktexrc figures/procedural-landscape/octaves.tex`: nothing reported).
+  The generated `-data.tex` files are numbers only and need no lint.
+- **Possible fix:** with issue 50's "Figures" section, have `make check`
+  lint the hand-written files under `tex/figures/` (all but
+  `*-data.tex`), as it lints shards.

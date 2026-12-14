@@ -7,6 +7,7 @@
 mod app;
 mod bench;
 mod camera;
+mod figures;
 mod gpu;
 mod scene;
 mod screenshot;
@@ -23,6 +24,7 @@ const DEFAULT_SCREENSHOT: &str = "build/shots/screenshot.png";
 const USAGE: &str = "\
 usage: dreamfly [--screenshot [PATH] [--pose X,Z,HEADING]]
        dreamfly --bench SECONDS [--headless] [--no-vsync] [--disable LIST] [--csv PATH]
+       dreamfly --figures [NAME...] [--out DIR] [--check DIR]
 
   (no arguments)        open the window and fly
   --bench SECONDS       fly a scripted path for SECONDS (after a 1 s
@@ -50,6 +52,16 @@ usage: dreamfly [--screenshot [PATH] [--pose X,Z,HEADING]]
                         heading in degrees (0 looks along +z, 90 along +x);
                         the height is the one the flight model aims for
                         there. Default: the start pose, 0,0,0
+  --figures [NAME...]   write the report's figure data, computed by the
+                        application's own code, as pgfplots tables with
+                        a manifest.json, to DIR/procedural-landscape/
+                        (design_docs/proposals/report-figures.md). NAME:
+                        octaves (the others come in later steps); with
+                        none, every derived figure
+    --out DIR           where to write (default build/figures; the
+                        committed copies are in tex/figures)
+    --check DIR         then compare what was written with DIR (e.g.
+                        tex/figures) and fail when a file differs
   -h, --help            print this message";
 
 /// A screenshot's pose: `(x, z, heading in degrees)`.
@@ -60,6 +72,7 @@ enum Command {
     Run,
     Screenshot(PathBuf, Pose),
     Bench(bench::Options),
+    Figures(figures::Options),
     Help,
 }
 
@@ -111,6 +124,9 @@ fn parse_args(args: &[String]) -> Result<Command, String> {
         [flag, seconds, rest @ ..] if flag == "--bench" => {
             parse_bench(seconds, rest).map(Command::Bench)
         }
+        [flag, rest @ ..] if flag == "--figures" => {
+            figures::Options::parse(rest).map(Command::Figures)
+        }
         [flag, rest @ ..] if flag == "--screenshot" => {
             let (path, rest) = match rest {
                 [path, rest @ ..] if !path.starts_with('-') => (PathBuf::from(path), rest),
@@ -139,6 +155,7 @@ fn main() -> ExitCode {
         Ok(Command::Run) => app::run(None),
         Ok(Command::Bench(options)) if options.headless => bench::run_headless(options),
         Ok(Command::Bench(options)) => app::run(Some(options)),
+        Ok(Command::Figures(options)) => figures::run(options),
         Ok(Command::Screenshot(path, (x, z, heading))) => {
             let camera = camera::Camera::at(x, z, heading.to_radians());
             screenshot::capture(&path, &camera).map(|()| {
@@ -219,6 +236,11 @@ mod tests {
             ])),
             Ok(Command::Bench(expected))
         );
+        assert_eq!(
+            parse_args(&args(&["--figures"])),
+            Ok(Command::Figures(figures::Options::new()))
+        );
+        assert!(parse_args(&args(&["--figures", "clouds"])).is_err());
         assert!(parse_args(&args(&["--screenshot", "--help"])).is_err());
         assert!(parse_args(&args(&["--screenshot", "a.png", "--pose", "1,2"])).is_err());
         assert!(parse_args(&args(&["--screenshot", "a.png", "--pose", "1,x,2"])).is_err());

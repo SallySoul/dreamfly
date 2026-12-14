@@ -1,0 +1,70 @@
+% octaves.tex: terrain profiles by octave (the figure of
+% design_docs/proposals/report-figures.md, section 3.1). Hand-written: it
+% draws octaves-data.tex, which `cargo run --release -- --figures octaves
+% --out tex/figures` generates from terrain::profile_height. Not a shard
+% (no float, no \shardtopic): the long and the short form each \input it
+% into their own figure float, with their own caption and label.
+%
+% Four panels sharing the x axis, one per octave count; in each, the
+% damped profile as the vocabulary's terrain (a thick line filled below)
+% and the undamped one as a thin line. The panels share one vertical range
+% and plot height, which the data file sets (\dfOctavesYmin, \dfOctavesYmax,
+% \dfOctavesPanelHeight): the polylines were simplified to within 0.05 pt
+% at that vertical scale, so it must not change here. The axis width is
+% \linewidth less the room the y tick labels and the y label take, so the
+% figure fits a sigconf column and the long form's text width alike.
+\input{figures/procedural-landscape/octaves-data}%
+\begin{tikzpicture}[font=\footnotesize]
+  \begin{groupplot}[
+    group style={group size=1 by 4, vertical sep=3pt,
+      xticklabels at=edge bottom},
+    scale only axis,
+    width=\linewidth-14.5mm,
+    height=\dfOctavesPanelHeight,
+    xmin=0, xmax=4000,
+    ymin=\dfOctavesYmin, ymax=\dfOctavesYmax,
+    xtick={0,1000,2000,3000,4000},
+    ytick={1000,2000},
+    tick align=inside,
+    scaled ticks=false,
+    /pgf/number format/1000 sep={},
+    every axis plot/.append style={line join=round},
+  ]
+    % The fill and the thick line are drawn apart, so that the closed
+    % fill's edges along the frame are not drawn thick.
+    \nextgroupplot[
+      legend style={draw=none, fill=none, at={(rel axis cs:1,1.03)},
+        anchor=south east, inner sep=1pt,
+        legend columns=2, column sep=4pt},
+      legend cell align=left,
+    ]
+    \addlegendimage{df terrain, area legend}
+    \addlegendentry{damped}
+    \addlegendimage{thin}
+    \addlegendentry{undamped}
+    \addplot[df terrain, draw=none] table {\dfOctavesDampedOne} \closedcycle;
+    \addplot[df surface] table {\dfOctavesDampedOne};
+    \addplot[thin] table {\dfOctavesUndampedOne};
+    \node[anchor=north west, inner sep=2pt] at (rel axis cs:0,1) {1 octave};
+
+    \nextgroupplot
+    \addplot[df terrain, draw=none] table {\dfOctavesDampedTwo} \closedcycle;
+    \addplot[df surface] table {\dfOctavesDampedTwo};
+    \addplot[thin] table {\dfOctavesUndampedTwo};
+    \node[anchor=north west, inner sep=2pt] at (rel axis cs:0,1) {2 octaves};
+
+    \nextgroupplot
+    \addplot[df terrain, draw=none] table {\dfOctavesDampedFour} \closedcycle;
+    \addplot[df surface] table {\dfOctavesDampedFour};
+    \addplot[thin] table {\dfOctavesUndampedFour};
+    \node[anchor=north west, inner sep=2pt] at (rel axis cs:0,1) {4 octaves};
+
+    \nextgroupplot[xlabel={distance along the line (m)}]
+    \addplot[df terrain, draw=none] table {\dfOctavesDampedEleven} \closedcycle;
+    \addplot[df surface] table {\dfOctavesDampedEleven};
+    \addplot[thin] table {\dfOctavesUndampedEleven};
+    \node[anchor=north west, inner sep=2pt] at (rel axis cs:0,1) {11 octaves};
+  \end{groupplot}
+  \path (group c1r2.south west) -- (group c1r3.north west)
+    node[midway, rotate=90, anchor=south, xshift=0pt, yshift=18pt] {height (m)};
+\end{tikzpicture}%

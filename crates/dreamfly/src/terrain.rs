@@ -174,6 +174,41 @@ pub fn height(x: f32, z: f32, octaves: u32) -> f32 {
     BASE + AMPLITUDE * sum
 }
 
+/// `height` with the slope damping as a switch, for the octaves figure
+/// (`figures.rs`; report-figures.md §3.1): with `damped`, the same
+/// operations in the same order as `height`, so the two agree to the bit
+/// (`figures::tests::octaves_damped_profiles_are_the_height_function`);
+/// without, every octave's `damp` is
+/// 1, the plain fbm the damping changes. `height` stays as it is: its
+/// agreement with the shader is tested on it, not on this twin.
+pub fn profile_height(x: f32, z: f32, octaves: u32, damped: bool) -> f32 {
+    let mut q = (x * SCALE, z * SCALE);
+    let mut sum = 0.0f32;
+    let mut gain = 1.0f32;
+    let mut d = (0.0f32, 0.0f32);
+    let mut rot = (1.0f32, 0.0f32);
+    for k in 0..octaves as i32 {
+        let n = value_noise_d2(q.0 + SHIFT.0, q.1 + SHIFT.1, octave_cells(k));
+        let (c, s) = rot;
+        let gx = c * n.dx + s * n.dy;
+        let gy = c * n.dy - s * n.dx;
+        d = (d.0 + gx, d.1 + gy);
+        let damp = if damped {
+            1.0 / (1.0 + (d.0 * d.0 + d.1 * d.1))
+        } else {
+            1.0
+        };
+        sum += gain * n.v * damp;
+        gain *= 1.0 / LACUNARITY;
+        q = (
+            LACUNARITY * (ROT.0 * q.0 - ROT.1 * q.1),
+            LACUNARITY * (ROT.1 * q.0 + ROT.0 * q.1),
+        );
+        rot = (c * ROT.0 - s * ROT.1, s * ROT.0 + c * ROT.1);
+    }
+    BASE + AMPLITUDE * sum
+}
+
 /// Value noise and its first and second derivatives (the second only for
 /// `fbm`).
 #[derive(Clone, Copy, Debug)]

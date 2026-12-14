@@ -45,6 +45,17 @@
           "python3 tools/test_check_sources.py",
           "python3 tools/check_sources.py"
         ]
+      },
+      {
+        "name": "figures",
+        "paths": [
+          "^crates/",
+          "^Cargo\\.lock$",
+          "^tex/figures/"
+        ],
+        "run": [
+          "cargo run --release --locked -- --figures --check tex/figures"
+        ]
       }
     ]
   }

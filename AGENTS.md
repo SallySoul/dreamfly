@@ -69,6 +69,15 @@ fill, not a detail. See `design_docs/architecture.md`.
 - Generated output goes to the repo-root `build/` (gitignored), never into
   source directories. The exception is Cargo's, which stays in its default
   `target/` (gitignored; owner, 2026-12-12).
+- **Second exception: the report's figure data** (owner, 2026-12-14;
+  `design_docs/proposals/report-figures.md`, Decisions, Q2). The files
+  `dreamfly --figures` generates for the report are committed under
+  `tex/figures/<topic>/` (each with a header naming its command, and a
+  `manifest.json` per topic), so the TeX build and arXiv need no Cargo or
+  GPU. They are written there only by `--figures --out tex/figures`,
+  never by hand; the `figures` job of `ci.py` regenerates them into
+  `build/figures/` and fails when a derived one no longer matches the
+  code.
 
 ## Build, test and lint
 
