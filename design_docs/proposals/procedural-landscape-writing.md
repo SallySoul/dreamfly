@@ -475,7 +475,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - [x] **Step 2: Code** (roadmap 3.2 and 4.2; PRs #7, #8, #10, #13, #12, #15): app-mvp.md's steps 1–3,
   under that proposal and its reviews ("The code stage"). Ticked here
   with their PR numbers when app-mvp.md's step 3 merges.
-- [ ] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2). §4,
+- [x] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2; PR #18). §4,
   citing only approved keys; independent read before hand-over. **Owner
   review.**
 - [ ] **Step 4: Short form and report** (roadmap 6.1). §5, from the
@@ -629,7 +629,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     the Archive timeouts above (issue 39).
   - Logged: issues 29–41; 29, 32 and 34 updated with the owner's
     answers.
-- **Step 3 / long form** (2026-12-14, roadmap item 5.1). `long.tex`,
+- **Step 3 / long form** (2026-12-14, roadmap item 5.1, PR #18). `long.tex`,
   sections 1–8 in §4's order, each technique section closing with its
   sources paragraph; the lineage table (`…:tab:lineage`) at the end of
   the introduction, beside the shader-art history; a second table

@@ -194,7 +194,7 @@ worktree (Decisions, 2026-12-13).
   reference list approved; app-mvp.md's steps 2, 3a and 3b merged and its
   frame-rate goal met. *Owner reads:* the reference list PDF; screenshots
   and the benchmark.
-- [ ] **5. Long form** (5.1). *Done:* approved. *Owner reads:* its PDF.
+- [x] **5. Long form** (5.1, PR #18). *Done:* approved. *Owner reads:* its PDF.
 - [ ] **6. Short form, report and close-out** (6.1, 6.2). *Done:* the
   short form approved; the report builds; Outcome filled in. *Owner
   reads:* the report PDF.
