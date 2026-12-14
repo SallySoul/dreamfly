@@ -4,7 +4,7 @@
 - **Kind:** Design write-up
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
-- **Last updated:** 2026-12-13
+- **Last updated:** 2026-12-14
 - **Related:** item 3.3 of [mvp-roadmap.md](mvp-roadmap.md) (this
   proposal), then items 4.1, 5.1 and 6.1; the design written up,
   [app-mvp.md](app-mvp.md); how its sources are cited,
@@ -629,6 +629,50 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     the Archive timeouts above (issue 39).
   - Logged: issues 29–41; 29, 32 and 34 updated with the owner's
     answers.
+- **Step 3 / long form** (2026-12-14, roadmap item 5.1). `long.tex`,
+  sections 1–8 in §4's order, each technique section closing with its
+  sources paragraph; the lineage table (`…:tab:lineage`) at the end of
+  the introduction, beside the shader-art history; a second table
+  (`…:tab:march-history`) for the terrain's scene pass by change; the
+  five figure placeholders with §4's labels and captions, the figure
+  vocabulary in the first geometric figure's caption and the header
+  comment (still provisional: Open question 4).
+  - **The outline against the code.** §4 was written before the code;
+    the text follows the code (app-mvp.md, Decisions and Changes): one
+    march for terrain and trees, not a canopy march (13.4 ms against
+    4.5 ms); no smooth minimum; cones, not ellipsoids, with no crown
+    noise; the cones' analytic normals, not finite differences; the far
+    fade, not the fog, hides the cut-off; render scale is not a lever.
+    Each cut is said in the text with its measurement. §2's
+    "canopy layer" is now the test that skips the trees
+    (`canopy_free`), and over-relaxation, the cone pre-pass, the lattice
+    texture, Lipschitz bounds and the far fade are terms §2 did not
+    list; each is defined.
+  - **Read past annotations, and widened in `references.tex`:**
+    `hart1996sphere` (Theorem 1, the recurrence, "unbounding sphere";
+    the owner's PDF); `keinert2014enhanced` (§3.1, over-relaxation and
+    its fallback; the paper's PDF from the Eurographics Digital Library,
+    downloaded 2026-12-14 to `build/refs/pdf/keinert2014/` in the main
+    checkout, not committed, as the owner allowed); `quilez2008value`
+    (its erosion listing); `quilez2002raymarching` (refinement, error
+    linear in distance, material rules), whose "why" was also wrong:
+    the code's step is proportional to the height above the terrain,
+    which the article does not have (sphere tracing on a slope bound,
+    `hart1996sphere`); `quilez2016rainforest` (its tags, from the
+    owner's notes, include reprojection).
+  - **Footnotes.** The Rainforest making-of: title and channel from
+    YouTube's oEmbed, upload date 2022-04-10 from the page's JSON, read
+    2026-12-14. Bilodeau: title, speaker, company and event from the GDC
+    Vault page (re-read by script 2026-12-14); channel and upload year
+    are not on the page (issue 42), so put to the owner.
+  - **Numbers.** None was measured for the text: every number comes
+    from app-mvp.md's Step notes or Outcome, march-start-bounds.md or
+    cheaper-lattice.md, each named in a `%` comment beside it (issue 44).
+    No new `--bench` run was needed; the frame-time figure stays a
+    placeholder.
+  - **Not cited: the JCGT hash** (issue 30); the text names it as a PCG
+    hash from a JCGT article not yet in the bibliography.
+  - Logged: issues 43, 44; 42 met again.
 
 ## Open questions
 

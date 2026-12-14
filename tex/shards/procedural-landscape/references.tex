@@ -30,7 +30,8 @@ with what each waits for.
     the terrain and the clouds, its art composed to the camera; all
     rights reserved (the owner's notes; its code's header, in the owner's
     copy, links the fbm and value-noise-derivative articles and a
-    making-of video). The second reference shader: dreamfly's terrain
+    making-of video; its tags, in the owner's notes, include
+    reprojection). The second reference shader: dreamfly's terrain
     normals are analytic, as its are, and \texttt{app-mvp.md} plans trees
     of ellipsoids with noise.
   \item[\citet{quilez2008rendering}] Slides of a talk on 4\,KB demos that
@@ -75,7 +76,13 @@ with what each waits for.
     surfaces whose derivatives jump or vanish; it approximates cone
     tracing for antialiasing, and derives signed distance functions for
     primitives and operations (its abstract, in the owner's PDF of the
-    paper). The topic's central paper: our scene march is sphere tracing
+    paper). Full text (the owner's PDF): its Theorem~1, that $f/\lambda$
+    is a signed distance bound of the surface of a function $f$ with
+    Lipschitz constant $\lambda$; the recurrence
+    $t_{i+1}=t_i+F(t_i)$, which converges to the first root if and only
+    if the ray meets the surface, with a maximum distance to stop rays
+    that do not; and the name unbounding sphere, from
+    \citet{hart1989ray}. The topic's central paper: our scene march is sphere tracing
     (\texttt{scene.wgsl}), its terrain step taken from a bound on the
     slope, and \citet{keinert2014enhanced} and the cone pre-pass build
     on it.
@@ -86,8 +93,16 @@ with what each waits for.
     shrinks on screen; then normals by central differences, a sun and a
     dim sky light, shadows softened from how deep the shadow ray went,
     and materials from altitude and slope (the owner's saved PDF of the
-    page). Our terrain march is this march, its steps growing with
-    distance (\texttt{scene.wgsl}). The code's comment on the octave
+    page). Full text (the same PDF): the refinement interpolates the
+    heights of the last sample above and the first below; the step, and
+    so the error, grows linearly with distance, since details shrink
+    inversely with it; the materials' altitude and slope rules are
+    randomized with noise, and snow and grass kept off steep slopes. Our
+    terrain march's crossing test and refinement come from it, and its
+    hit tolerance grows with distance as the article's error does
+    (\texttt{scene.wgsl}); its step, proportional to the height above
+    the terrain, is not the article's but sphere tracing on a slope
+    bound (\citet{hart1996sphere}). The code's comment on the octave
     count cites it only for that reasoning: the article lets the step
     grow with distance and drops no octaves; dropping octaves by the
     pixel's footprint is ours.
@@ -107,9 +122,16 @@ with what each waits for.
     self-intersections; faster intersection of convex objects in convex
     bounding volumes; a screen-space metric for a good hit candidate when
     the march does not converge; and fewer discontinuity artifacts by a
-    fixed-point iteration. Our terrain march takes over-relaxed
+    fixed-point iteration. Full text (the paper's PDF from the
+    Eurographics Digital Library, read 14 December 2026): an over-relaxed step
+    is $\omega$ times the distance bound, $\omega$ from 1 up to 2;
+    the unbounding spheres of two consecutive points that overlap leave
+    no surface between them; when the two bounds sum to less than the
+    step between the points, the march falls back to conventional sphere
+    tracing; re-enabling over-relaxation after a fallback is left to
+    future work. Our terrain march takes over-relaxed
     steps and checks each against the safe step, falling back when it
-    fails (\texttt{scene.wgsl}).
+    fails and relaxing again after the next step (\texttt{scene.wgsl}).
   \item[\citet{amanatides1984ray}] Extends a ray into a cone with a
     spread angle and a virtual origin, for better anti-aliasing, fuzzy
     shadows and dull reflections, the right level of detail in
@@ -161,7 +183,10 @@ with what each waits for.
     discontinuous second derivative showing as artifacts that the
     quintic removes. It names \citet{quilez2016rainforest} as rendered
     with analytic normals from these derivatives (the owner's saved PDF
-    of the page). Our noise, its derivatives, the terrain's analytic
+    of the page). Its erosion listing (the same PDF) adds each octave's
+    derivatives to a running sum $\mathbf{d}$ and divides the octave's
+    value by $1+\|\mathbf{d}\|^2$, halving the amplitude and doubling
+    and rotating the domain from one octave to the next. Our noise, its derivatives, the terrain's analytic
     normals and its slope-damped octaves come from it
     (\texttt{terrain.wgsl}, \texttt{terrain.rs}).
   \item[\citet{perlin2002improving}] Corrects two deficiencies of the

@@ -193,5 +193,7 @@ One topic, `procedural-landscape`
 a design write-up of how the fly-through is built and where each
 technique comes from. Today it has its annotated reference list,
 `tex/shards/procedural-landscape/references.tex` (stage 1), whose entries
-are in `tex/bib/dreamfly.bib`; the long form, short form and the report
-document `tex/docs/report/` come later.
+are in `tex/bib/dreamfly.bib`, and its long form,
+`tex/shards/procedural-landscape/long.tex` (stage 3, awaiting the
+owner's review); the short form and the report document
+`tex/docs/report/` come later.
