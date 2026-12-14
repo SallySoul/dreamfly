@@ -42,6 +42,13 @@ stop and ask.
   (`the_march_matches_a_fine_reference_march`; step 2's march: 0.019% at
   worst; the bound was set after seeing step 3a's results). Its step factor rests on the terrain's slope
   (`slopes_are_as_documented`).
+- **The cone pre-pass never starts a ray past its surface:** the march
+  test counts, with the pre-pass, the rays whose start distance is beyond
+  the reference march's hit, and that count is 0 at every pose. The
+  pre-pass rests on the march's slope bound (owner, 2026-12-13;
+  [march-start-bounds.md](../../design_docs/proposals/march-start-bounds.md)),
+  and the march keeps its fallback: a ray whose first point is below the
+  terrain is marched again from the camera.
 - **Output:** benchmark CSVs and screenshots go to the repo-root
   `build/`; Cargo's output stays in `target/`.
 
@@ -51,6 +58,12 @@ stop and ask.
   looks along `+z` at heading 0, so its right is `-x`.
 - `SceneUniforms` (`src/scene.rs`) and `SceneUniforms` in
   `shaders/scene.wgsl` change together; a test checks the Rust layout.
+- The cone pre-pass and the scene pass share `cone_start`, `cone_delta`
+  and `CONE_BLOCK` (scene.wgsl; `CONE_BLOCK` in scene.rs is the same,
+  `cone_block_matches_the_shader`). The scene pass's group 0 binds the
+  cone texture at binding 1; the cone pass's group 0 holds the uniforms
+  only. `--disable cone` skips the pre-pass (the march from the camera,
+  as before) for A/B runs in one binary.
 - Bind group 1 is the lattice texture and its sampler
   (`terrain::lattice_layout`); every pipeline whose shader includes
   `terrain.wgsl` binds it, compute pipelines in tests too

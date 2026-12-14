@@ -138,10 +138,16 @@ tools/check_sources.py          every source key in code is in dreamfly.bib
 
 Each frame, in one command encoder:
 
+0. **Cone pre-pass** (PR #12; [march-start-bounds.md](march-start-bounds.md);
+   Changes). A full-screen triangle into an `R32Float` texture of a
+   quarter of the offscreen size in each axis: one cone-marched ray per
+   4×4 block of pixels writes the distance before which no ray of the
+   block meets the terrain (on the march's slope bound).
 1. **Scene pass.** A full-screen triangle into an offscreen color
    texture of `render_scale` × the window size (`render_scale` a constant
    in the MVP, chosen in step 3 to meet the frame budget). The fragment
-   shader casts one ray per pixel and shades it.
+   shader casts one ray per pixel, marches it from its block's start
+   distance and shades it.
 2. **Blit pass.** Samples the offscreen texture (bilinear) onto the
    surface texture (sRGB).
 3. **egui pass.** Draws the panel over it.
@@ -350,10 +356,10 @@ One PR each, run by `/implement-proposal` once this is Accepted.
 Step 3 is split in two (owner, 2026-12-13; Decisions), so the forest is
 added against a measured baseline with headroom.
 
-- [ ] **3a. Benchmark and the march's budget.** (PR #10: `--bench`, the
+- [x] **3a. Benchmark and the march's budget.** (PR #10: `--bench`, the
   march test, over-relaxation and the hit threshold, p99 26.7 ms; PR #13:
-  the texture lattice, p99 15.4 ms; open until the cone pre-pass lands and the terrain
-  is measured at p99 ≤ 14 ms, the owner's target) `--bench`, as
+  the texture lattice, p99 15.4 ms; PR #12: the cone pre-pass, p99
+  9.9 ms, under the owner's 14 ms target) `--bench`, as
   Validation, "Frame rate" describes, able to run with features toggled;
   then the march optimisations (fewer octaves while marching, with a bound
   and refinement near the hit; cheaper hashing; and the other levers of
@@ -792,6 +798,24 @@ added against a measured baseline with headroom.
     (the march test's too); the march tunnels 2 / 11 / 9 rays of 57,600
     there (0.019% at worst). The lattice is new bind group 1 at the
     Rust–WGSL boundary.
+  - **The cone pre-pass** (PR #12; [march-start-bounds.md](march-start-bounds.md),
+    Implemented): a pass at a quarter of the resolution marches one cone
+    per 4×4 block of pixels and writes the distance each block's rays
+    start from; the march restarts from the camera if a start is below
+    the terrain (none was, at the three poses). On the texture lattice:
+    octave evaluations per ray 413 / 388 / 360 → 203 / 182 / 118 at start
+    / ridge / peaks (the pre-pass's included); tunnelling 3 / 9 / 7 rays
+    of 57,600 (was 2 / 11 / 9), no ray started past its hit. Paired
+    against main (`a8abfaf`), six alternating 6 s headless rounds:
+    **0.682×** the scene pass (0.668–0.705). 60 s headless, scene pass:
+    **mean 6.87 ms, p99 9.89 ms** (load average 29, then 23), against
+    10.24 / 14.95 ms for main in the same session (load average 36, then
+    29). **Under the 14 ms target**, so step 3a is done. Screenshots
+    differ from main's only in single-pixel speckle on far detail. The
+    owner's bounding-mesh question is answered there, measured; the
+    mesh is not adopted (Decisions above; march-start-bounds.md,
+    Decisions). Not measured: the windowed `--bench 60`, which needs
+    the owner's display.
   - **Sources:** over-relaxation, Keinert et al., "Enhanced Sphere
     Tracing" (STAG 2014), `https://doi.org/10.2312/stag.20141233`: the
     DOI is Keinert et al.'s (bibtool fetched its DataCite record at trial
@@ -897,3 +921,8 @@ added against a measured baseline with headroom.
   "Scene shader": "Terrain"); the landscape changed, and the screenshot and march-test
   poses are now start `0,0,0`, ridge `0,-2000,136`, peaks
   `3500,-5750,131` ([cheaper-lattice.md](cheaper-lattice.md)).
+- 2026-12-13 (PR #12, owner's plan for 3a): a cone pre-pass runs before
+  the scene pass and gives each 4×4 block of rays its start distance
+  (Design, "Frame": pass 0, and pass 1's march; the scene pass's group 0
+  gains the cone texture at binding 1; `--disable cone`;
+  [march-start-bounds.md](march-start-bounds.md)).

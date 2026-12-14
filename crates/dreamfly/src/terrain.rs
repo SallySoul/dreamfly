@@ -339,32 +339,29 @@ pub fn lattice_bind_group(
 }
 
 /// A compute pipeline over the terrain for the GPU tests: bind group 0
-/// holds buffers of the given types at bindings 0, 1, ...; bind group 1 is
-/// the lattice. Returns the pipeline, group 0's layout and group 1's bind
-/// group.
+/// holds bindings of the given types at 0, 1, ...; bind group 1 is the
+/// lattice; `constants` are the shader's pipeline-overridable constants.
+/// Returns the pipeline, group 0's layout and group 1's bind group.
 #[cfg(test)]
 pub(crate) fn terrain_compute_pipeline(
     gpu: &crate::gpu::Gpu,
     module: &wgpu::ShaderModule,
     entry_point: &str,
-    buffers: &[wgpu::BufferBindingType],
+    bindings: &[wgpu::BindingType],
+    constants: &[(&str, f64)],
 ) -> (
     wgpu::ComputePipeline,
     wgpu::BindGroupLayout,
     wgpu::BindGroup,
 ) {
     let device = &gpu.device;
-    let entries: Vec<_> = buffers
+    let entries: Vec<_> = bindings
         .iter()
         .enumerate()
         .map(|(i, &ty)| wgpu::BindGroupLayoutEntry {
             binding: i as u32,
             visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
+            ty,
             count: None,
         })
         .collect();
@@ -384,10 +381,23 @@ pub(crate) fn terrain_compute_pipeline(
         layout: Some(&pipeline_layout),
         module,
         entry_point: Some(entry_point),
-        compilation_options: Default::default(),
+        compilation_options: wgpu::PipelineCompilationOptions {
+            constants,
+            ..Default::default()
+        },
         cache: None,
     });
     (pipeline, layout0, lattice)
+}
+
+/// A buffer binding of type `ty`, for `terrain_compute_pipeline`.
+#[cfg(test)]
+pub(crate) fn buffer_binding(ty: wgpu::BufferBindingType) -> wgpu::BindingType {
+    wgpu::BindingType::Buffer {
+        ty,
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    }
 }
 
 /// The random value at a lattice point, in `[-1, 1)`: the top 24 bits of
@@ -586,9 +596,10 @@ mod tests {
             &module,
             "main",
             &[
-                wgpu::BufferBindingType::Storage { read_only: true },
-                wgpu::BufferBindingType::Storage { read_only: false },
+                buffer_binding(wgpu::BufferBindingType::Storage { read_only: true }),
+                buffer_binding(wgpu::BufferBindingType::Storage { read_only: false }),
             ],
+            &[],
         );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("terrain reference"),

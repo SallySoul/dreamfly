@@ -17,7 +17,8 @@
 //!   proxy, not a frame interval: no PASS or FAIL.
 //! - **GPU time** (GPU timestamps, where the adapter has
 //!   `TIMESTAMP_QUERY`): the scene pass, from its start to its end (the ray
-//!   march and shading: what the march optimisations move), and the
+//!   march and shading: what the march optimisations move; with the cone
+//!   pre-pass, from the cone pass's start, so both passes), and the
 //!   frame's GPU span, from the scene pass's start to the blit pass's end.
 //!   The blit pass alone is not reported: on Apple's tile-based GPUs its
 //!   start timestamp is taken when its vertex stage starts, which overlaps
