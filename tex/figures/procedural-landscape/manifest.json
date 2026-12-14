@@ -23,6 +23,22 @@
         "y_range_m": [200, 2100],
         "tolerance_m": 3.392857142857143
       }
+    },
+    "heightfield-march": {
+      "kind": "derived",
+      "command": "cargo run --release -- --figures heightfield-march",
+      "data": "heightfield-march-data.tex",
+      "drawing": "heightfield-march.tex",
+      "functions": "scene.wgsl march, traced (figures/march.rs, checked against march bit for bit), with lod_octaves, terrain_height and scene_ball; terrain::height(x, z, 11) for the profile",
+      "features": "FEATURE_TREES and FEATURE_CONE off: the height-field march alone, from NEAR",
+      "pose": { "name": "heightfield-march", "x": -2100, "z": -1400, "heading_deg": 225 },
+      "ray": "through the image's center column (the heading's vertical plane) at a pixel row of 1280x720, fov 60 degrees",
+      "candidate_rows": { "first": 560.5, "last": 623.5, "step": 1 },
+      "row": 600.5,
+      "pitch_down_deg": 27.97,
+      "rule": "hit within 500 m, lod_octaves 11 at every point, no rejected relaxed step, and a crossing refined by the secant; the row chosen among the candidates that meet it is the one in design_docs/proposals/report-figures.md, Step notes, step 2",
+      "profile": { "step_m": 0.25, "simplification": "Douglas-Peucker on the vertical distance", "tolerance_m": 0.05 },
+      "gpu_numbers": "written to the millimeter; --check compares them within 1 mm"
     }
   }
 }

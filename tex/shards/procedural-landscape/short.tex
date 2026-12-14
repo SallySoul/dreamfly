@@ -195,16 +195,17 @@ on every fourth pixel's ray at three poses (57,600 rays each), the march
 passes through the terrain on 4, 2 and 7 rays.
 
 \begin{figure}[t]
-  \figureplaceholder[5cm]{A 2D vertical profile: the terrain as a thick
+  \input{figures/procedural-landscape/heightfield-march}
+  \Description{A 2D vertical profile: the terrain as a thick
     line filled below; a ray from the camera (hollow circle) as an arrow;
     its sample points as filled dots, each with its dashed distance bound,
     a circle of radius 0.35 times its height above the terrain; the steps
     shrinking as the ray nears a slope; the last point above and the
     first below the terrain, and the secant between them that refines the
-    crossing. Data: the CPU height function along one line, and the
-    march's samples for one ray.}
-  \caption{A ray marching a height field: steps proportional to its
-    height above the terrain, refined where it
+    crossing, magnified in an inset. Data: the CPU height function along
+    one line, and the march's samples for one ray.}
+  \caption{A ray marching a height field: over-relaxed steps
+    proportional to its height above the terrain, refined where it
     crosses.}\label{procedural-landscape:short:fig:heightfield-march}
 \end{figure}
 

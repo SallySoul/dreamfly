@@ -49,6 +49,7 @@
       {
         "name": "figures",
         "paths": [
+          "^Cargo\\.toml$",
           "^crates/",
           "^Cargo\\.lock$",
           "^tex/figures/"

@@ -1,0 +1,97 @@
+% heightfield-march.tex: a ray marching the height field (the figure of
+% design_docs/proposals/report-figures.md, section 3.2). Hand-written: it
+% draws heightfield-march-data.tex, which `cargo run --release --
+% --figures heightfield-march --out tex/figures` generates from a traced
+% copy of the scene shader's march (checked against march bit for bit)
+% and terrain::height. Not a shard (no float, no \shardtopic): the long and
+% the short form each \input it into their own figure float, with their
+% own caption and label.
+%
+% The ray's vertical plane at 1:1 (axis equal image), so that each
+% distance bound is a circle: a vertical exaggeration would turn them into
+% ellipses and misstate the bound. In the vocabulary: the terrain as a
+% thick line filled below, the camera as a hollow circle, the ray as an
+% arrow from it to the hit, each sample a filled dot with its safe ball
+% (radius 0.35 times its height above the terrain) as a dashed circle; the
+% first sample below the terrain has no ball. The steps are over-relaxed
+% (1.5 times the ball), so consecutive circles overlap. At the crossing,
+% the secant (a thin line) joins the terrain under the last sample above
+% and under the first below; the ray meets it at the first refinement,
+% and the two refinement points are smaller dots. The crossing is a few
+% meters across, so an inset magnifies it, still at 1:1, its window marked
+% by a thin rectangle in the main plot. The axis width is
+% \linewidth less the room the tick labels and the y label take, so the
+% figure fits a sigconf column and the long form's text width alike.
+\input{figures/procedural-landscape/heightfield-march-data}%
+\begin{tikzpicture}[font=\footnotesize]
+  % What both the main plot and the inset draw, inside an axis.
+  \def\dfMarchDraw#1{%
+    % The terrain: the fill and the thick line drawn apart, so that the
+    % fill's edges along the frame are not drawn thick.
+    \addplot[df terrain, draw=none] table {\dfMarchTerrain}
+      -- (axis cs:\dfMarchXmax,\dfMarchYmin)
+      -- (axis cs:0,\dfMarchYmin) -- cycle;
+    \addplot[df surface] table {\dfMarchTerrain};
+    % Each sample above the terrain: its safe ball.
+    \pgfplotstablegetrowsof{\dfMarchSamples}%
+    \pgfmathtruncatemacro\dfLast{\pgfplotsretval-1}%
+    \pgfplotsforeachungrouped \dfRow in {0,...,\dfLast}{%
+      \pgfplotstablegetelem{\dfRow}{s}\of\dfMarchSamples
+      \let\dfS\pgfplotsretval
+      \pgfplotstablegetelem{\dfRow}{y}\of\dfMarchSamples
+      \let\dfY\pgfplotsretval
+      \pgfplotstablegetelem{\dfRow}{r}\of\dfMarchSamples
+      \let\dfR\pgfplotsretval
+      \pgfmathparse{\dfR > 0 ? 1 : 0}%
+      \ifnum\pgfmathresult=1
+        \edef\dfBall{\noexpand\draw[df bound]
+          (axis cs:\dfS,\dfY) circle[radius=\dfR];}%
+        \dfBall
+      \fi
+    }
+    % The ray, from the camera to the hit, and on (a plain line) to the
+    % first sample below the terrain, which the last step overshot to.
+    \draw[df ray] (axis cs:0,\dfMarchCameraY) -- (axis cs:\dfMarchHitS,\dfMarchHitY);
+    \draw[semithick] (axis cs:\dfMarchHitS,\dfMarchHitY) -- (axis cs:\dfMarchBelowS,\dfMarchBelowY);
+    % The secant at the crossing.
+    \addplot[thin] table {\dfMarchSecant};
+    % The samples and the refinement points.
+    \addplot[only marks, mark=*, mark size=#1] table[x=s, y=y] {\dfMarchSamples};
+    \addplot[only marks, mark=*, mark size=0.6*#1] table[x=s, y=y] {\dfMarchRefine};
+  }
+  \begin{axis}[
+    name=main,
+    axis equal image,
+    scale only axis,
+    width=\linewidth-12mm,
+    xmin=0, xmax=\dfMarchXmax,
+    ymin=\dfMarchYmin, ymax=\dfMarchYmax,
+    tick align=inside,
+    scaled ticks=false,
+    /pgf/number format/1000 sep={},
+    xlabel={horizontal distance from the camera (m)},
+    ylabel={height (m)},
+    every axis plot/.append style={line join=round},
+  ]
+    \dfMarchDraw{1pt}
+    \node[df camera] at (axis cs:0,\dfMarchCameraY) {};
+    % The inset's window.
+    \draw[very thin] (axis cs:\dfMarchZoomXmin,\dfMarchZoomYmin)
+      rectangle (axis cs:\dfMarchZoomXmax,\dfMarchZoomYmax);
+  \end{axis}
+  % The crossing, magnified at 1:1, in the main plot's upper right corner.
+  \begin{axis}[
+    at={(main.north east)}, anchor=north east,
+    xshift=-10pt, yshift=-2pt,
+    axis equal image,
+    scale only axis,
+    height=0.32\linewidth,
+    xmin=\dfMarchZoomXmin, xmax=\dfMarchZoomXmax,
+    ymin=\dfMarchZoomYmin, ymax=\dfMarchZoomYmax,
+    ticks=none,
+    axis background/.style={fill=white},
+    every axis plot/.append style={line join=round},
+  ]
+    \dfMarchDraw{1.5pt}
+  \end{axis}
+\end{tikzpicture}%

@@ -112,7 +112,7 @@ impl Features {
     }
 
     /// The pipeline-overridable constants of scene.wgsl.
-    fn constants(&self) -> [(&'static str, f64); 7] {
+    pub(crate) fn constants(&self) -> [(&'static str, f64); 7] {
         let b = |on: bool| if on { 1.0 } else { 0.0 };
         [
             ("FEATURE_TERRAIN", b(self.terrain)),
@@ -377,7 +377,6 @@ impl ScenePasses {
 
     /// The cone pre-pass's start distances, one texel per block (the
     /// 1×1 placeholder when the pass is off).
-    #[cfg(test)]
     pub fn cone_view(&self) -> &wgpu::TextureView {
         &self.cone_view
     }
@@ -712,6 +711,7 @@ fn blit_bind_group(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compute::scene_compute;
 
     #[test]
     fn uniforms_match_the_wgsl_layout() {
@@ -903,103 +903,6 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             (cols.div_ceil(8), rows.div_ceil(8)),
         );
         out.as_chunks::<3>().0.to_vec()
-    }
-
-    /// Runs the compute entry point `entry` of `source` (the scene shader
-    /// plus a test's own code) for `camera` at 1280×720 with `features`,
-    /// after the cone pre-pass when it is on: group 0 holds the uniforms
-    /// (binding 0), the cone texture (1) and an output of `len` `vec4`s
-    /// (2); group 1 the lattice. Returns the output.
-    fn scene_compute(
-        gpu: &crate::gpu::Gpu,
-        source: &str,
-        entry: &str,
-        camera: &Camera,
-        features: Features,
-        len: u32,
-        workgroups: (u32, u32),
-    ) -> Vec<[f32; 4]> {
-        use wgpu::util::DeviceExt;
-        let device = &gpu.device;
-        let (w, h) = (1280u32, 720u32);
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(entry),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
-        let passes = ScenePasses::new(device, &gpu.queue, OFFSCREEN_FORMAT, (w, h), 1.0, features);
-        let uniforms_data = SceneUniforms::new(camera, (w, h), 0.0);
-        passes.write_uniforms(&gpu.queue, &uniforms_data);
-        let uniforms = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("test uniforms"),
-            contents: bytemuck::bytes_of(&uniforms_data),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
-        let size = u64::from(len) * 16;
-        let output = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("test output"),
-            size,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("test readback"),
-            size,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let (pipeline, layout0, lattice) = crate::terrain::terrain_compute_pipeline(
-            gpu,
-            &module,
-            entry,
-            &[
-                crate::terrain::buffer_binding(wgpu::BufferBindingType::Uniform),
-                wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                crate::terrain::buffer_binding(wgpu::BufferBindingType::Storage {
-                    read_only: false,
-                }),
-            ],
-            &features.constants(),
-        );
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(entry),
-            layout: &layout0,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniforms.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(passes.cone_view()),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: output.as_entire_binding(),
-                },
-            ],
-        });
-        let mut encoder = device.create_command_encoder(&Default::default());
-        passes.encode_cone(&mut encoder, None);
-        {
-            let mut pass = encoder.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&pipeline);
-            pass.set_bind_group(0, &bind_group, &[]);
-            pass.set_bind_group(1, &lattice, &[]);
-            pass.dispatch_workgroups(workgroups.0, workgroups.1, 1);
-        }
-        encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, size);
-        gpu.queue.submit([encoder.finish()]);
-        let slice = readback.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |r| r.expect("map the readback"));
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("wait for the GPU");
-        let mapped = slice.get_mapped_range().expect("read the readback");
-        bytemuck::cast_slice(&mapped).to_vec()
     }
 
     /// The forest's layout, checked at 64×64 cells and 4,096 points on the

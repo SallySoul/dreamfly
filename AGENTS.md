@@ -56,7 +56,11 @@ fill, not a detail. See `design_docs/architecture.md`.
   are fetched with `make -C tex bib-add`, never written by hand),
   `tex/bib/corrections.json`, its corrections table, and the companions
   `tex/STYLE-project.md`, `tex/WORKFLOW-project.md` and
-  `tex/preamble/dreamfly-local.sty`.
+  `tex/preamble/dreamfly-local.sty`; and `tex/figures/`, the report's
+  figures (each topic's drawings, written by hand, and the data and
+  `manifest.json` that `dreamfly --figures` generates: "Conventions",
+  below), and `tex/texlive-packages-project.txt`, the TeX Live packages
+  only this project needs (`pgf`, `pgfplots`).
 - Managed by sally_workflow, never edited here (`workflow.lock` lists
   them): `workflow/`, `.claude/skills/`, `design_docs/_*template.md`,
   `tools/workflow/`, `tools/bibtool/`, and in `tex/` the guides, the build

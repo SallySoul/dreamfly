@@ -93,8 +93,16 @@ stop and ask.
   as before) for A/B runs in one binary.
 - Bind group 1 is the lattice texture and its sampler
   (`terrain::lattice_layout`); every pipeline whose shader includes
-  `terrain.wgsl` binds it, compute pipelines in tests too
+  `terrain.wgsl` binds it, compute pipelines in tests and `--figures` too
   (`terrain::terrain_compute_pipeline`).
+- **Evaluating the shader's own WGSL from Rust:** `compute::scene_compute`
+  runs a compute entry point appended to `SCENE_WGSL` (never one in
+  `scene.wgsl`, whose render path stays as it is), with the uniforms, the
+  cone texture, an output buffer and the lattice bound. The GPU tests use
+  it, and so does `--figures`. The march figure's `traced_march`
+  (`src/figures/march.rs`) is a copy of `march`'s loop, so **a change to
+  `march` is made in the copy too**, in the same PR:
+  `traced_march_agrees_with_march` fails when they differ.
 - Dependencies are pinned exactly (`=x.y.z`) and `Cargo.lock` is
   committed. egui decides the wgpu and winit versions (egui-wgpu and
   egui-winit depend on them); upgrade the three together.
@@ -129,6 +137,6 @@ cargo run --release -- --bench 60                          # the frame-rate chec
 cargo run --release -- --bench 60 --headless               # offscreen cost, the same frames every run
 cargo run --release -- --bench 60 --disable shading,fog    # a feature's cost
 cargo run --release -- --figures                           # the report's figure data, into build/figures/
-cargo run --release -- --figures octaves --out tex/figures # regenerate the committed copy
+cargo run --release -- --figures octaves --out tex/figures # regenerate the committed copy (also heightfield-march)
 cargo run --release -- --figures --check tex/figures       # the figures job: regenerate and compare
 ```

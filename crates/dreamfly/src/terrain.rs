@@ -373,11 +373,11 @@ pub fn lattice_bind_group(
     })
 }
 
-/// A compute pipeline over the terrain for the GPU tests: bind group 0
+/// A compute pipeline over the terrain, for the GPU tests and
+/// `compute::scene_compute`: bind group 0
 /// holds bindings of the given types at 0, 1, ...; bind group 1 is the
 /// lattice; `constants` are the shader's pipeline-overridable constants.
 /// Returns the pipeline, group 0's layout and group 1's bind group.
-#[cfg(test)]
 pub(crate) fn terrain_compute_pipeline(
     gpu: &crate::gpu::Gpu,
     module: &wgpu::ShaderModule,
@@ -426,7 +426,6 @@ pub(crate) fn terrain_compute_pipeline(
 }
 
 /// A buffer binding of type `ty`, for `terrain_compute_pipeline`.
-#[cfg(test)]
 pub(crate) fn buffer_binding(ty: wgpu::BufferBindingType) -> wgpu::BindingType {
     wgpu::BindingType::Buffer {
         ty,

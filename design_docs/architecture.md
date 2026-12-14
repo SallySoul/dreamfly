@@ -34,13 +34,15 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 | `src/main.rs` | Arguments: none (open the window), `--screenshot [PATH] [--pose X,Z,HEADING]`, `--bench SECONDS [--headless] [--no-vsync] [--disable LIST] [--csv PATH]`, `--figures [NAME…] [--out DIR] [--check DIR]` |
 | `src/app.rs` | winit event loop; one frame per redraw; the cursor's horizontal position as the steering input (ignored while egui wants the pointer); frame time as the mean interval between presents over the last second; the camera step clamped to 0.1 s |
 | `src/gpu.rs` | Instance, adapter, device (with `TIMESTAMP_QUERY` when the adapter has it); the window surface (`Fifo`; `AutoNoVsync` for `--bench --no-vsync`), its resize |
-| `src/scene.rs` | `SceneUniforms`, the cone pre-pass (`ConePass`) and its texture, the scene pass into an offscreen target, the blit pass, their GPU timestamps; the render scale; the feature toggles (`Features`); the march test |
+| `src/scene.rs` | `SceneUniforms`, the cone pre-pass (`ConePass`) and its texture, the scene pass into an offscreen target, the blit pass, their GPU timestamps; the render scale; the feature toggles (`Features`); the march, forest and shadow tests |
+| `src/compute.rs` | `scene_compute`: runs a compute entry point appended to the scene shader (never one in `scene.wgsl`), with the uniforms, the cone texture, an output buffer and the lattice bound, after the cone pre-pass when it is on; the GPU tests and `--figures` evaluate the shader's own WGSL functions with it |
 | `src/bench.rs` | `--bench`: the scripted flight, frame intervals and GPU times per frame, percentiles, the CSV; the headless loop and the timestamp readback |
 | `src/camera.rs` | The flight model: forward at the slider's speed, yaw rate eased towards the mouse's, roll into the turn, a fixed pitch down; height from `ground` (`terrain::h`, its fine bound, and the tallest tree where trees may stand) along the next 2 s of the path plus a clearance |
 | `src/terrain.rs` | The CPU port of `terrain.wgsl`: the height `h` from the first 9 octaves (the camera's), the bound on the octaves it leaves out, the full fbm with its gradient (tests); `profile_height`, the height with the slope damping as a switch (the octaves figure); the lattice (a PCG hash of the cell wrapped to 256), the lattice texture made from it and its bind group |
 | `src/ui.rs` | The egui panel: "Camera speed" slider (0–80 m/s, default 40), frame-time line |
 | `src/screenshot.rs` | `--screenshot`: renders a pose offscreen at 1280×720, writes a PNG |
-| `src/figures.rs` | `--figures`: the report's figure data as pgfplots tables and `manifest.json` ([report-figures.md](proposals/report-figures.md)); so far the octaves figure (`terrain::profile_height` along a line, simplified by Douglas–Peucker); `--check` compares with the committed copies |
+| `src/figures.rs` | `--figures`: the report's figure data as pgfplots tables and `manifest.json` ([report-figures.md](proposals/report-figures.md)); the octaves figure (`terrain::profile_height` along a line, simplified by Douglas–Peucker); `--check` compares with the committed copies |
+| `src/figures/march.rs` | The height-field march figure: a traced copy of `march`'s loop, appended to the scene shader as a compute entry point and run with `compute::scene_compute` beside `march` itself (checked bit for bit), on one ray from a pose's camera; the terrain under it from `terrain::height` |
 | `shaders/terrain.wgsl` | The height field: value noise (lattice values from the lattice texture, a cell's four in one gather; quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
 | `shaders/scene.wgsl` | The forest (cones on a 10 m grid with a hashed offset, height and threshold per cell, in the terrain's frame, so a height field on the terrain; `forest_sdf` reads the 2×2 nearest cells); the cone pre-pass (`fs_cone`: one cone-marched ray per 4×4 pixels, its start distance); one ray per pixel: the march of terrain and forest together (`scene_ball`: the terrain's ball, or the trees' distance where less; from its block's start distance, again from the camera if that start is below the terrain or in a tree; over-relaxed steps, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting with soft shadows (a march towards the sun against the terrain, its steps growing with the distance, to 12 km or the terrain's top; a short one against the trees), the sky (gradient, sun glow and disc), height fog fading into the background before `FAR`, ACES tone map; the `FEATURE_*` toggles |
 | `shaders/blit.wgsl` | Bilinear upscale of the offscreen target to the output |
@@ -125,10 +127,25 @@ every 1 m, after 1, 2, 4 and 11 octaves, damped and undamped, both from
 `terrain::profile_height` (the damped values equal `terrain::height`'s
 bit for bit, a test checks), each simplified by
 Douglas–Peucker to within 0.05 pt of the 1 m samples at the printed
-vertical scale. The committed copies are in `tex/figures/` (below);
-`--check tex/figures` regenerates into `build/figures/` and compares,
-byte for byte for data computed on the CPU (within 1 mm for GPU data,
-from report-figures.md step 2), and is the `figures` job of `ci.py`.
+vertical scale; and `heightfield-march`: one ray's march, sample by
+sample. `march` keeps no record of its steps, so a compute entry point
+appended to the scene shader (with trees and the cone pre-pass off, the
+march from `NEAR`) runs a traced copy of its loop, calling the shader's
+own `lod_octaves`, `terrain_height` and `scene_ball` and writing each
+step to a storage buffer, then `march` itself on the same ray; a test
+requires the same hit, `march_steps` and `march_octaves`, bit for bit.
+The refinement points are written once the march returns: written
+inside the loop, they changed the GPU compiler's rounding and the copy's
+hit differed by a few ulps. The ray is the image's center column at one
+row from a pose's camera, chosen from candidate rows so that its march
+hits within 500 m (every point at 11 octaves), rejects no relaxed step
+and ends at a crossing refined by the secant; the terrain along its ground
+track is `terrain::height(·, 11)`. GPU numbers are written to the
+millimeter. `--out` and `--check` may not name the same directory. The
+committed copies are in `tex/figures/` (below); `--check tex/figures`
+regenerates into `build/figures/` and compares, byte for byte for data
+computed on the CPU and within 1 mm for GPU data, and is the `figures`
+job of `ci.py`.
 
 **`--bench SECONDS`** flies the camera from the start pose along a
 scripted path (80 m/s, a slow weave; `bench.rs`) for `SECONDS` after a
@@ -225,6 +242,7 @@ own float. `preamble/dreamfly-local.sty` loads pgfplots and defines the
 figure vocabulary as TikZ styles (`df camera`, `df ray`, `df sample`,
 `df bound`, `df surface`, `df terrain`, `df cell`);
 `tex/texlive-packages-project.txt` lists `pgf` and `pgfplots`. Made so
-far: the octaves figure. The rest are placeholders: three in
+far: the octaves and height-field march figures. The rest are
+placeholders: two in
 `short.tex`, and the teaser in `tex/docs/report/main.tex` (`acmart`
 sets a teaser only before `\maketitle`).
