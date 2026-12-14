@@ -61,13 +61,35 @@ geometry. The templates
 italic ($a$, $b$, $c$), and a directed line as an arrow from its first
 point to its second.
 
+## Screenshots
+
+How a figure taken from the running application is made so that it can
+be reproduced (owner, 2026-12-14: "Accept all, valley", accepting
+`design_docs/proposals/report-figures.md`, §4 and its Decisions, Q3 and
+Q6; it was a Known open item here since 2026-12-12):
+
+- A screenshot in a document is made only by `dreamfly --figures teaser`
+  (or a later `--figures` name for a rendered figure), never by hand or
+  from the window. It renders as `--screenshot` does: 1280×720, every
+  feature, render scale 1, time 0, no panel.
+- It is made from a clean tree: the tool refuses while
+  `git status --porcelain -- crates Cargo.lock` lists anything, so the
+  commit it records is what made it.
+- It records the commit, the pose `X,Z,HEADING` and the camera position
+  the flight model gives it, the size, render scale, features and time,
+  and the GPU adapter, in the topic's `tex/figures/<topic>/manifest.json`
+  (with the date) and in the PNG's own text chunks.
+- Remaking it is `git checkout <commit>` and
+  `cargo run --release -- --figures teaser --out tex/figures`. On the same
+  machine the PNG is byte-identical (checked at the proposal's step 4);
+  on another GPU or driver, close.
+- The `figures` job of `ci.py` reports it **stale**, a warning and not a
+  failure, when a file it depends on (`crates/dreamfly/shaders/`,
+  `src/scene.rs`, `src/terrain.rs`, `src/camera.rs`, `src/screenshot.rs`)
+  changed since its commit. Remaking it needs the owner's eye: the
+  caption and `\Description` are read against the new frame.
+- A caption or `\Description` says only what the frame shows.
+
 ## Known open items
 
-Not decided; do not decide them in a stage.
-
-- How figures taken from the running application (screenshots) are made
-  so they can be reproduced: the commit, settings and camera they record
-  (owner, 2026-12-12: later). Decided by the owner's acceptance of
-  `design_docs/proposals/report-figures.md` (2026-12-14, "Accept all,
-  valley"; its §4 and Decisions); the rule is written here at that
-  proposal's step 4, when it is built.
+None.

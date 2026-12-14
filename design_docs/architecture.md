@@ -43,6 +43,7 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 | `src/screenshot.rs` | `--screenshot`: renders a pose offscreen at 1280×720, writes a PNG |
 | `src/figures.rs` | `--figures`: the report's figure data as pgfplots tables and `manifest.json` ([report-figures.md](proposals/report-figures.md)); the octaves figure (`terrain::profile_height` along a line, simplified by Douglas–Peucker); `--check` compares with the committed copies |
 | `src/figures/march.rs` | The height-field march figure: a traced copy of `march`'s loop, appended to the scene shader as a compute entry point and run with `compute::scene_compute` beside `march` itself (checked bit for bit), on one ray from a pose's camera; the terrain under it from `terrain::height` |
+| `src/figures/teaser.rs` | The teaser (and the long form's frame): the `valley` pose rendered by `screenshot::render`, written as a PNG with its provenance in text chunks; refused unless `crates/` and `Cargo.lock` are clean; its manifest entry records the commit, and `--check` warns when the frame's inputs changed since |
 | `src/figures/forest.rs` | The forest figure: a compute entry point appended to the scene shader and run with `compute::scene_compute`, evaluating `tree_at`, `terrain_height`, `forest_sdf` and `tree_skip` for one row of eight tree cells and one sample point |
 | `shaders/terrain.wgsl` | The height field: value noise (lattice values from the lattice texture, a cell's four in one gather; quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
 | `shaders/scene.wgsl` | The forest (cones on a 10 m grid with a hashed offset, height and threshold per cell, in the terrain's frame, so a height field on the terrain; `forest_sdf` reads the 2×2 nearest cells); the cone pre-pass (`fs_cone`: one cone-marched ray per 4×4 pixels, its start distance); one ray per pixel: the march of terrain and forest together (`scene_ball`: the terrain's ball, or the trees' distance where less; from its block's start distance, again from the camera if that start is below the terrain or in a tree; over-relaxed steps, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting with soft shadows (a march towards the sun against the terrain, its steps growing with the distance, to 12 km or the terrain's top; a short one against the trees), the sky (gradient, sun glow and disc), height fog fading into the background before `FAR`, ACES tone map; the `FEATURE_*` toggles |
@@ -159,6 +160,24 @@ regenerates into `build/figures/` and compares, byte for byte for data
 computed on the CPU and within 1 mm for GPU data, and is the `figures`
 job of `ci.py`.
 
+**`--figures teaser`** is the one rendered figure, made only when named:
+the `valley` pose `1200,-900,200` rendered by `screenshot::render`
+(1280×720, every feature, render scale 1, time 0, no panel), written as
+`teaser.png` with tEXt chunks naming the commit, pose, camera position,
+size, render scale, features, time and GPU adapter. It refuses to run
+while `git status --porcelain -- crates Cargo.lock` lists anything, so
+the commit is what made it. Its `manifest.json` entry (`"kind":
+"rendered"`, the same provenance and the date) is kept when the derived
+figures are regenerated: `--figures` reads the manifest back from
+`--check`'s directory, else `--out`'s, and writes a rendered entry as it
+stands unless the figure is remade. `--check` does not compare the PNG
+(a GPU's rounding moves pixels); it requires the PNG to be there and to
+name the manifest's commit, and warns, without failing, when a file the
+frame depends on (`crates/dreamfly/shaders/`, `src/scene.rs`,
+`src/terrain.rs`, `src/camera.rs`, `src/screenshot.rs`) differs from that
+commit in the working tree (`git diff --name-only`, and untracked files
+there). The rule is `tex/WORKFLOW-project.md`, "Screenshots".
+
 **`--bench SECONDS`** flies the camera from the start pose along a
 scripted path (80 m/s, a slow weave; `bench.rs`) for `SECONDS` after a
 1 s warm-up, and records every frame: on the CPU clock, the **frame
@@ -254,7 +273,9 @@ own float. `preamble/dreamfly-local.sty` loads pgfplots and defines the
 figure vocabulary as TikZ styles (`df camera`, `df ray`, `df sample`,
 `df bound`, `df surface`, `df terrain`, `df cell`);
 `tex/texlive-packages-project.txt` lists `pgf` and `pgfplots`. Made so
-far: the octaves, height-field march and forest figures. The rest are
-placeholders: one in
-`short.tex`, and the teaser in `tex/docs/report/main.tex` (`acmart`
-sets a teaser only before `\maketitle`).
+far: the octaves, height-field march and forest figures, and the teaser,
+`teaser.png`, which the report's `teaserfigure` in
+`tex/docs/report/main.tex` (`acmart` sets a teaser only before
+`\maketitle`) and the long form's frame figure both
+`\includegraphics`. The frame-time figure is still a placeholder in both
+forms.

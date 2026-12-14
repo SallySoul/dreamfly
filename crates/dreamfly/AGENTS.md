@@ -77,7 +77,12 @@ stop and ask.
   what `--figures` generates. A change to `terrain.rs` (or anything a
   figure reads) that changes a figure is followed by
   `cargo run --release -- --figures --out tex/figures` in the same PR,
-  and the figure is read again.
+  and the figure is read again. The teaser, `teaser.png`, is rendered,
+  not derived: `--figures teaser` makes it only from a clean tree and
+  records the commit; the `figures` job warns (never fails) when its
+  inputs (`shaders/`, `scene.rs`, `terrain.rs`, `camera.rs`,
+  `screenshot.rs`) changed since, and the owner decides when to remake
+  it (`tex/WORKFLOW-project.md`, "Screenshots").
 
 ## Conventions
 
@@ -141,5 +146,6 @@ cargo run --release -- --bench 60 --headless               # offscreen cost, the
 cargo run --release -- --bench 60 --disable shading,fog    # a feature's cost
 cargo run --release -- --figures                           # the report's figure data, into build/figures/
 cargo run --release -- --figures octaves --out tex/figures # regenerate the committed copy (also heightfield-march, forest)
-cargo run --release -- --figures --check tex/figures       # the figures job: regenerate and compare
+cargo run --release -- --figures --check tex/figures       # the figures job: regenerate and compare; warn if the teaser is stale
+cargo run --release -- --figures teaser --out tex/figures  # the teaser, from a clean tree (crates/, Cargo.lock), at the valley pose
 ```

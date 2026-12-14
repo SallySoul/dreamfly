@@ -52,6 +52,23 @@
       "sample_why": "in the vertical plane of its nearest tree's axis, parallel to the elevation (z equal to the foot's), so the drawn circle is tangent to the drawn triangle; u along the row from the foot, where the terrain is back at the foot's height, since the shader measures a point's height above the terrain under it, not above the foot; dy in the canopy band, nearest that tree's side, below tree_skip",
       "checks": "the trees are tree_at's; the bound is forest_sdf's distance; the drawn circle is tangent to its tree's drawn triangle within 1 cm (figures/forest.rs tests)",
       "gpu_numbers": "written to the millimeter; --check compares them within 1 mm"
+    },
+    "teaser": {
+      "kind": "rendered",
+      "command": "cargo run --release -- --figures teaser",
+      "file": "teaser.png",
+      "render": "screenshot::render, the code path of --screenshot; no panel",
+      "pose": { "name": "valley", "x": 1200, "z": -900, "heading_deg": 200 },
+      "camera_m": [1200, 708.4112, -900],
+      "size": [1280, 720],
+      "render_scale": 1,
+      "features": "all: terrain, shading, fog, cone, trees, shadows, sky",
+      "time_s": 0,
+      "commit": "3a82e6b2229cfb5bc048c3d5664b31c3ce702314",
+      "date": "2026-12-14",
+      "adapter": "Apple M1 Max (Metal)",
+      "inputs": ["crates/dreamfly/shaders/", "crates/dreamfly/src/scene.rs", "crates/dreamfly/src/terrain.rs", "crates/dreamfly/src/camera.rs", "crates/dreamfly/src/screenshot.rs"],
+      "stale_when": "a file in inputs changed since commit: --check warns (Decisions, Q6)"
     }
   }
 }
