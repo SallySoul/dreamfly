@@ -13,9 +13,13 @@
 //! dreamfly --figures [NAME…] [--out DIR] [--check DIR]
 //! ```
 //!
-//! Made so far: `octaves` (step 1). The others are refused with the step
-//! that adds them.
+//! Made so far: `octaves` (step 1) and `heightfield-march` (step 2, in
+//! `figures/march.rs`). The others are refused with the step that adds
+//! them.
 
+mod march;
+
+use crate::gpu::Gpu;
 use crate::terrain;
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -40,7 +44,11 @@ const PLANNED: &[(&str, &str)] = &[
 
 /// The figures this build can make. With no `NAME`, all of them that are
 /// derived (computed from the code; report-figures.md §1).
-const MADE: &[&str] = &["octaves"];
+const MADE: &[&str] = &["octaves", "heightfield-march"];
+
+/// A millimeter, in the figures' unit (meters): GPU numbers are written to
+/// it and compared within it (report-figures.md §7).
+const MILLIMETER: f64 = 1e-3;
 
 /// `--figures` and its options.
 #[derive(Debug, PartialEq)]
@@ -99,21 +107,52 @@ impl Options {
                 }
             }
         }
+        if options
+            .check
+            .as_ref()
+            .is_some_and(|c| same_dir(c, &options.out))
+        {
+            // Compared with itself, the check would always pass.
+            return Err(format!(
+                "--out and --check are both {}: the check would compare the \
+                 files with themselves",
+                options.out.display()
+            ));
+        }
         Ok(options)
     }
 }
 
+/// Whether `a` and `b` name the same directory, however they are written
+/// (`tex/figures`, `./tex/figures/`, an absolute path, a symlink): both
+/// resolved by the file system when they exist, else made absolute with
+/// their `.` components dropped.
+fn same_dir(a: &std::path::Path, b: &std::path::Path) -> bool {
+    let resolve = |p: &std::path::Path| {
+        std::fs::canonicalize(p).unwrap_or_else(|_| {
+            std::path::absolute(p)
+                .unwrap_or_else(|_| p.to_path_buf())
+                .components()
+                .collect()
+        })
+    };
+    resolve(a) == resolve(b)
+}
+
 /// How `--check` compares a generated file with the committed one
 /// (report-figures.md §7).
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Clone, Debug, PartialEq)]
 enum Compare {
     /// Data computed on the CPU: byte for byte.
     Exact,
-    /// Data from the GPU (from step 2): the same text, but each number
+    /// Data from the GPU (the march figure): the same text, but each number
     /// within this many units (1 mm, as the data is in meters), so that a
     /// last-bit difference in a GPU's arithmetic does not fail the check.
     Numbers(f64),
+    /// Line by line, each line its own way: a file that mixes GPU numbers
+    /// with text and CPU data (the march figure's), so that only the GPU
+    /// numbers have a tolerance. One entry per line.
+    PerLine(Vec<Compare>),
 }
 
 /// One generated file: its name in `<out>/<topic>/` and its text.
@@ -132,9 +171,17 @@ pub fn run(options: Options) -> Result<(), String> {
         options.names.iter().map(String::as_str).collect()
     };
     let mut files = Vec::new();
+    let mut gpu = None;
     for name in &names {
         match *name {
             "octaves" => files.push(Octaves::compute().data_file()),
+            "heightfield-march" => {
+                if gpu.is_none() {
+                    gpu = Some(pollster::block_on(Gpu::new(Gpu::instance(), None))?);
+                }
+                let gpu = gpu.as_ref().expect("opened above");
+                files.push(march::HeightfieldMarch::compute(gpu)?.data_file());
+            }
             other => unreachable!("{other} is refused by Options::parse"),
         }
     }
@@ -164,7 +211,7 @@ pub fn run(options: Options) -> Result<(), String> {
     for f in &files {
         let path = committed.join(&f.file);
         let old = std::fs::read_to_string(&path).unwrap_or_default();
-        if let Err(why) = same(&f.text, &old, f.compare) {
+        if let Err(why) = same(&f.text, &old, &f.compare) {
             stale.push(format!("{}: {why}", path.display()));
         }
     }
@@ -188,11 +235,30 @@ pub fn run(options: Options) -> Result<(), String> {
 
 /// Whether `new` and `old` agree under `compare`; if not, where they first
 /// differ.
-fn same(new: &str, old: &str, compare: Compare) -> Result<(), String> {
+fn same(new: &str, old: &str, compare: &Compare) -> Result<(), String> {
     if old.is_empty() {
         return Err("missing or empty".into());
     }
+    agree(new, old, compare)
+}
+
+/// `same`, for text that may be empty (one line of a `PerLine` file).
+fn agree(new: &str, old: &str, compare: &Compare) -> Result<(), String> {
     match compare {
+        Compare::PerLine(modes) => {
+            let (a, b): (Vec<_>, Vec<_>) = (new.lines().collect(), old.lines().collect());
+            if a.len() != b.len() || new.ends_with('\n') != old.ends_with('\n') {
+                return Err(format!("{} lines, not {}", a.len(), b.len()));
+            }
+            assert_eq!(modes.len(), a.len(), "one comparison per line");
+            for (i, ((x, y), mode)) in a.iter().zip(&b).zip(modes).enumerate() {
+                agree(x, y, mode).map_err(|why| match mode {
+                    Compare::Exact => format!("line {} differs", i + 1),
+                    _ => format!("line {}: {why}", i + 1),
+                })?;
+            }
+            Ok(())
+        }
         Compare::Exact if new == old => Ok(()),
         Compare::Exact => {
             let line = new
@@ -208,17 +274,68 @@ fn same(new: &str, old: &str, compare: Compare) -> Result<(), String> {
             if a.len() != b.len() {
                 return Err(format!("{} words, not {}", a.len(), b.len()));
             }
+            // Numbers written to the millimeter and a millimeter apart may
+            // parse a hair more than `tolerance` apart.
+            let tolerance = tolerance * (1.0 + 1e-6);
             for (x, y) in a.iter().zip(&b) {
-                match (x.parse::<f64>(), y.parse::<f64>()) {
-                    (Ok(u), Ok(v)) if (u - v).abs() <= tolerance => {}
-                    (Ok(u), Ok(v)) => return Err(format!("{v} is now {u}")),
-                    _ if x == y => {}
-                    _ => return Err(format!("{y} is now {x}")),
+                if x == y {
+                    continue;
+                }
+                // A word may hold a number inside other text, as
+                // `\def\dfMarchHitS{411.403}` does: the text around the
+                // numbers must match, and the numbers within tolerance.
+                let (p, q) = (pieces(x), pieces(y));
+                let close = p.len() == q.len()
+                    && p.iter().zip(&q).all(|pair| match pair {
+                        (Piece::Number(u), Piece::Number(v)) => (u - v).abs() <= tolerance,
+                        (Piece::Text(u), Piece::Text(v)) => u == v,
+                        _ => false,
+                    });
+                if !close {
+                    return Err(format!("{y} is now {x}"));
                 }
             }
             Ok(())
         }
     }
+}
+
+/// A word of a data file, split into numbers and the text between them.
+#[derive(Debug, PartialEq)]
+enum Piece<'a> {
+    Text(&'a str),
+    Number(f64),
+}
+
+/// Splits `word` into its numbers (an optional `-`, digits, and a `.` with
+/// more digits) and the text around them.
+fn pieces(word: &str) -> Vec<Piece<'_>> {
+    let bytes = word.as_bytes();
+    let mut out = Vec::new();
+    let (mut i, mut text) = (0, 0);
+    while i < bytes.len() {
+        let start = i;
+        let mut j = i + usize::from(bytes[i] == b'-');
+        let digits = j;
+        while j < bytes.len() && (bytes[j].is_ascii_digit() || bytes[j] == b'.') {
+            j += 1;
+        }
+        match word[start..j].parse::<f64>() {
+            Ok(v) if j > digits => {
+                if text < start {
+                    out.push(Piece::Text(&word[text..start]));
+                }
+                out.push(Piece::Number(v));
+                i = j;
+                text = j;
+            }
+            _ => i += 1,
+        }
+    }
+    if text < bytes.len() {
+        out.push(Piece::Text(&word[text..]));
+    }
+    out
 }
 
 /// `manifest.json`: per generated file, what made it (report-figures.md
@@ -253,7 +370,8 @@ fn manifest() -> String {
         "y_range_m": [{ymin}, {ymax}],
         "tolerance_m": {tol_m}
       }}
-    }}
+    }},
+{march}
   }}
 }}
 "#,
@@ -267,6 +385,7 @@ fn manifest() -> String {
         ymin = o.ymin,
         ymax = o.ymax,
         tol_m = o.tolerance_m(),
+        march = march::manifest_entry(),
     )
 }
 
@@ -393,7 +512,8 @@ impl Octaves {
             for (s, h) in vertices {
                 let _ = writeln!(t, "{s} {h}");
             }
-            let _ = writeln!(t, "}}{}", Self::table_name(*octaves, *damped));
+            // `%`: no command name ends the line (chktex warning 1).
+            let _ = writeln!(t, "}}{}%", Self::table_name(*octaves, *damped));
         }
         Generated {
             file: "octaves-data.tex".into(),
@@ -471,6 +591,22 @@ mod tests {
         assert!(later.contains("step 3"), "{later}");
         assert!(Options::parse(&args(&["--out"])).is_err());
         assert!(Options::parse(&args(&["--fast"])).is_err());
+        // Compared with itself, the check would always pass.
+        let same_dir = Options::parse(&args(&["--out", "tex/figures", "--check", "tex/figures"]));
+        assert!(same_dir.unwrap_err().contains("both"));
+        let cwd = std::env::current_dir().unwrap();
+        let absolute = cwd.join("tex/figures").display().to_string();
+        for (out, check) in [
+            ("./tex/figures", "tex/figures"),
+            ("tex/figures/", absolute.as_str()),
+            ("no-such-dir/./x", "no-such-dir/x"),
+        ] {
+            let parsed = Options::parse(&args(&["--out", out, "--check", check]));
+            assert!(parsed.is_err(), "{out} and {check}");
+        }
+        assert!(
+            Options::parse(&args(&["--out", "build/figures", "--check", "tex/figures"])).is_ok()
+        );
     }
 
     /// The damped curves' vertices are `terrain::height` itself, bit for
@@ -509,7 +645,7 @@ mod tests {
         for (octaves, damped, vertices) in &figure.curves {
             let name = Octaves::table_name(*octaves, *damped);
             let end = text
-                .find(&format!("}}{name}\n"))
+                .find(&format!("}}{name}%\n"))
                 .expect("the table is there");
             let start = text[..end].rfind("\ns h\n").expect("its header") + 5;
             let read: Vec<(u32, f32)> = text[start..end]
@@ -586,13 +722,35 @@ mod tests {
 
     #[test]
     fn compares_exactly_or_within_a_millimeter() {
-        assert!(same("a 1.000\n", "a 1.000\n", Compare::Exact).is_ok());
-        assert!(same("a 1.000\n", "a 1.001\n", Compare::Exact).is_err());
-        assert!(same("a\n", "", Compare::Exact).is_err());
+        assert!(same("a 1.000\n", "a 1.000\n", &Compare::Exact).is_ok());
+        assert!(same("a 1.000\n", "a 1.001\n", &Compare::Exact).is_err());
+        assert!(same("a\n", "", &Compare::Exact).is_err());
         let mm = Compare::Numbers(1e-3);
-        assert!(same("t 1.0005 2", "t 1.000 2", mm).is_ok());
-        assert!(same("t 1.002 2", "t 1.000 2", mm).is_err());
-        assert!(same("u 1.000 2", "t 1.000 2", mm).is_err());
-        assert!(same("t 1.000", "t 1.000 2", mm).is_err());
+        assert!(same("t 1.0005 2", "t 1.000 2", &mm).is_ok());
+        assert!(same("t 1.002 2", "t 1.000 2", &mm).is_err());
+        // A millimeter apart, as two roundings to the millimeter can be.
+        assert!(same("t 812.414 2", "t 812.413 2", &mm).is_ok());
+        // Numbers inside a word, as in a \def, compare as numbers.
+        assert!(same("\\def\\x{-51.088}", "\\def\\x{-51.087}", &mm).is_ok());
+        assert!(same("\\def\\x{-51.089}", "\\def\\x{-51.087}", &mm).is_err());
+        assert!(same("\\def\\y{-51.087}", "\\def\\x{-51.087}", &mm).is_err());
+        assert_eq!(
+            pieces("\\def\\x{-5.5}"),
+            vec![
+                Piece::Text("\\def\\x{"),
+                Piece::Number(-5.5),
+                Piece::Text("}")
+            ]
+        );
+        assert!(same("u 1.000 2", "t 1.000 2", &mm).is_err());
+        assert!(same("t 1.000", "t 1.000 2", &mm).is_err());
+        // Line by line: the text and CPU lines exactly, the GPU line
+        // within a millimeter.
+        let lines = Compare::PerLine(vec![Compare::Exact, mm.clone(), Compare::Exact]);
+        let old = "% a comment\n1.000 2.000\n3.5 812.4130\n";
+        assert!(same("% a comment\n1.001 2.000\n3.5 812.4130\n", old, &lines).is_ok());
+        assert!(same("% a comment\n1.000 2.000\n3.5 812.4139\n", old, &lines).is_err());
+        assert!(same("% a  comment\n1.000 2.000\n3.5 812.4130\n", old, &lines).is_err());
+        assert!(same("% a comment\n1.000 2.000\n", old, &lines).is_err());
     }
 }

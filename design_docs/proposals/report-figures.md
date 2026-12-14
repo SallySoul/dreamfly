@@ -32,6 +32,7 @@
 | 2026-12-14 | Q6, stale figures: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (a): the `figures` job warns when a rendered or measured figure predates a change to its inputs; derived (computed) figures fail when stale. | §4; §7 |
 | 2026-12-14 | The proposal: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). Accepted, with the answers above; the Known open item on reproducible screenshots (`tex/WORKFLOW-project.md`) is decided by §4, its rule written there at step 4. | Whole proposal |
 | 2026-12-14 | At step 1's gate, the owner chose not to add "vertical scale compressed" to the octaves captions: "Fixes only" (owner, 2026-12-14). The captions stay unchanged. | §3.1; step 1 |
+| 2026-12-14 | The march figure's ray: no ray from the named poses crosses the terrain. Of 1,440 rays (the image's center column, every row of its lower half, at start, ridge, peaks and valley), none ends at a crossing refined by the secant; all stop within the hit tolerance. Over a grid of 12 × 12 positions × 8 headings (414,720 rays), 1,010 cross (0.24%) and 64 meet §3.2's rule. So the march figure uses a pose of its own, `-2100,-1400,225` at row 600.5 (28.0° down, hit at 466 m), recorded in `manifest.json` and not in the tests: "(a1) New pose, 28° (Recommended)" (owner, 2026-12-14, answering the step 2 session's options, relayed by the coordinator session). The captions keep "refined where it crosses" and the description its secant. | §3.2; step 2 |
 
 ## Summary
 
@@ -605,7 +606,7 @@ its figure in both forms.
   the job passes and fails on a deliberately stale data file. *Check:*
   `ci.py`, `arxiv-smoke/report`. *Owner reads:* the report PDF (the
   octaves figure) and the long form's.
-- [ ] **2. The height-field march figure.** `scene_compute` moved from
+- [x] **2. The height-field march figure.** (#24) `scene_compute` moved from
   `scene.rs`'s tests into library code (`src/compute.rs`) used by tests
   and `--figures`; the traced march entry point and its agreement test;
   the ray chosen; `heightfield-march.tex`. *Done:* placeholders gone;
@@ -684,6 +685,93 @@ its figure in both forms.
   the 1-octave undamped curve). No managed file was edited; issue 52
   (no lint of `tex/figures/*.tex`) was logged, and `chktex` run by hand
   on `octaves.tex` reports nothing.
+
+**Step 2, 2026-12-14 (#24): the height-field march figure.**
+
+- *The traced copy:* `traced_march` (`src/figures/march.rs`) is `march`'s
+  loop, appended to the scene shader with an entry point that runs it and
+  then `march` on the same ray, with `FEATURE_TREES` and the cone
+  pre-pass off (from `NEAR`). `traced_march_agrees_with_march` requires
+  the same hit, `march_steps` and `march_octaves`, bit for bit, and every
+  point at 11 octaves. *A rounding fix:* with the two refinement points
+  written to the buffer inside the copy's refinement loop, the copy's hit
+  differed from `march`'s by 1 to 21 ulps (same steps and octaves) on 231
+  of the 1,010 rays that cross in the grid below, 23%: the stores changed
+  how the GPU's compiler rounded the loop's arithmetic. The copy now keeps
+  each refinement point's `t` in a private array and the entry point
+  records them once the march returns, recomputing the point and its
+  height with `march`'s own operations; then all 414,720 rays agree bit
+  for bit.
+- *The survey and the ray:* rays through the image's center column, every
+  row of its lower half (360.5 to 719.5). At the named poses (start,
+  ridge, peaks, valley; 1,440 rays) none crosses the terrain: every one
+  stops within the hit tolerance. Over a grid of 12 × 12 positions 700 m
+  apart × 8 headings (414,720 rays), 1,010 cross (0.24%; 699 within
+  500 m) and 64 meet the rule (hit within 500 m, 11 octaves at every point,
+  no rejected relaxed step, a crossing). The owner chose a pose of the
+  figure's own, `-2100,-1400,225` (Decisions, 2026-12-14), in the
+  manifest and not in the tests. Its candidate rows are 560.5 to 623.5;
+  25 meet the rule (560.5, 565.5–568.5, 573.5–575.5, 579.5, 580.5, 584.5,
+  585.5, 589.5, 592.5, 595.5, 597.5, 600.5, 601.5, 603.5, 607.5, 612.5,
+  613.5, 615.5, 617.5, 618.5). Row 600.5 is drawn: 27.97° down, the hit at
+  465.8 m. Its steps (along the ray) first grow, 30.8, 35.7 and 41.6 m up
+  to 44.6 m, then shrink to 6.3 m as it skims a slope, grow again to
+  17.0 m, and the last, 16.1 m, lands 15.6 m below the terrain. The generator asserts
+  the rule for that row and fails, naming the candidates, if it no longer
+  holds. `cargo test --release survey_rows -- --ignored --nocapture`
+  repeats the survey.
+- *The samples:* 24 samples (the first from `NEAR`, 23 reached by relaxed
+  steps), no rejected relaxed step, then the two refinement points. The
+  terrain under the ray, `terrain::height(·, 11)` every 0.25 m along its
+  ground track, is simplified to within 5 cm; a test checks that each
+  sample's terrain is that function's within 1 cm and that its ball is
+  `0.35 dy`. The ground track is computed on the CPU alone, from the
+  pose: the camera's position from `Camera::at` (which the GPU's
+  `u.cam_pos` is, exactly) along the heading's `(sin, cos)`, since the
+  ray through the center column lies in the heading's vertical plane;
+  the test checks it against the GPU's sample points within 1 cm. So the
+  profile's heights depend on no GPU number and are compared exactly.
+  (Its extent, `\dfMarchXmax`, is the hit's distance plus 8%, rounded
+  up to 10 m: a GPU number, which could change the profile only by
+  crossing a 10 m boundary, and then fails the check on its own line.)
+- *Drawn:* at 1:1 (`axis equal image`). The crossing is a few meters
+  across, under a point at this scale, so an inset magnifies it, still at
+  1:1, with its window marked in the main plot; the ray goes on past the
+  hit, as a plain line, to the first sample below. In the inset the ray
+  has no arrowhead, which hid the second refinement point. Both axes are
+  drawn on top of the terrain's fill (`axis on top`), so the inset's
+  frame shows on every side. Ticks are every 100 m at both widths and the
+  axis is `\linewidth` less 13 mm: with pgfplots' own ticks, the long
+  form's article build labelled 450 at the right end and the figure ran
+  12.4 pt past the text width; neither log now has an overfull box from
+  it. The description gains "magnified in an inset", both captions
+  "over-relaxed".
+- *How the data file is compared:* line by line (`Compare::PerLine`).
+  The comments, the table headers, the terrain profile, the camera's
+  height (`Camera::at`), `\dfMarchYmin` (from the profile) and the
+  pitch in the header (computed on the CPU from the camera's basis) are
+  compared exactly, byte for byte. The GPU's numbers (the samples, the
+  secant's ends, the refinement points, the hit, the first sample below,
+  and the drawn range and inset window rounded out from them) are
+  written to the millimeter and compared within 1 mm (plus a hair, for
+  two roundings a millimeter apart), numbers inside a word such as
+  `\def\dfMarchHitS{411.403}` included. Checked by hand: a terrain
+  height moved by 0.9 mm fails (`line 26 differs`), so does the camera's
+  height moved by 0.9 mm (`line 16 differs`) and one space added to a
+  comment (`line 2 differs`); the hit moved by 0.9 mm passes, by 3 mm it
+  fails. Before the review's fix, the whole file was compared within
+  1 mm, CPU data and comments included.
+- *Review fixes from step 1:* `--out` equal to `--check` is refused (the
+  check would compare the files with themselves), however the two paths
+  are written (`./tex/figures`, a trailing slash, an absolute path: both
+  are resolved before they are compared); the `figures` job's
+  paths gain `^Cargo\.toml$`; the root `AGENTS.md` "Layout" lists
+  `tex/figures/` and `tex/texlive-packages-project.txt`.
+- *chktex:* run by hand (issue 52), it follows `\input` into the data
+  files and found `}\dfMarchTerrain` (and step 1's `}\dfOctaves…`) ending
+  a line, warning 1; the generators now end those lines with `%`, so the
+  octaves data changed by that character on its 8 table lines. `chktex` reports nothing on
+  `heightfield-march.tex` or `octaves.tex`. No managed file was edited.
 
 ## Open questions
 
