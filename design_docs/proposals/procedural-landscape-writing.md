@@ -673,6 +673,25 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
   - **Not cited: the JCGT hash** (issue 30); the text names it as a PCG
     hash from a JCGT article not yet in the bibliography.
   - Logged: issues 43, 44; 42 met again.
+  - **Review round** (2026-12-14, the coordinator's review of PR #18).
+    Three `%` comments placed mid-line had deleted prose from the PDF;
+    each comment is now on its own line, and no other prose line holds a
+    `%` (issue 45). Two errors in app-mvp.md, found against the code and
+    corrected there with a dated note: the sun's disc is 0.89–1.15°
+    across (`2 acos` of `SUN_COS_INNER` and `SUN_COS_OUTER`), not 0.6°,
+    which `scene.wgsl`'s comment still says (a code follow-up); and the
+    terrain's top is 3,700 m (`700 + 1500 × 2`), not 2,300 m. The text
+    now names each measurement's configuration where two differ (the
+    canopy march's 13.4 ms with shadows off, the single march's 4.5 ms
+    with shading also off; the features' 10 s paired runs against the
+    terrain's 60 s mean), and the lineage table follows the code's
+    `Source:` lines (`sky` and `quilez2010better`, `lod_octaves` and
+    `quilez2002raymarching`, `scene_ball` for the step, a PCG row
+    without a key). `quilez2008value`'s annotation now gives its
+    listing's rotation, `mat2(0.8,-0.6,0.6,0.8)`, read from the owner's
+    PDF; the text credits it. "Fractal Brownian motion" is now
+    "fractional", as the article and annotation say. ACES's expansion is
+    general knowledge, noted in a `%` comment.
 
 ## Open questions
 

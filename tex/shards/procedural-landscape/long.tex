@@ -73,7 +73,9 @@ $\min$ and $\max$ (the article names Ricci, 1972, and the Wyvills, 1989),
 ray marching distance fields to render 3D fractals (Sandin, Hart and
 Kauffman), sphere tracing (Section~\ref{procedural-landscape:sec:marching};
 the article dates Hart's to 1995; we cite \citet{hart1996sphere}), then the author's own art-directed scenes from
-2007 on, with soft shadows, smooth blending and domain repetition, and
+2007 on, with soft shadows, smooth blending and domain repetition
+(one shape evaluated as infinitely many copies;
+Section~\ref{procedural-landscape:sec:forest}), and
 after them the demoscene's and Shadertoy's. Further back,
 \citet{perlin1985image} composed naturalistic images from non-linear
 functions and stochastic primitives, with algorithms parallel at the
@@ -88,15 +90,19 @@ with islands, at daytime, sunrise and sunset; the look dreamfly leans
 towards (low sun, snow on the peaks) is this one's. Its code's header
 says it referenced the examples of iq (Quilez's user name) and used
 nimitz's method for clouds;
-% iq is Quilez: the project's citing rule (tex/STYLE-project.md, owner). clouds and water are not in dreamfly. The second,
+% iq is Quilez: the project's citing rule (tex/STYLE-project.md, owner).
+clouds and water are not in dreamfly. The second,
 \citet{quilez2016rainforest}, is a terrain with cheap trees made of
 ellipsoids and noise, and analytic normals for terrain and
 clouds.\footnote{Video: \emph{I painted a Landscape with Mathematics},
   Inigo Quilez on YouTube, 2022,
   \url{https://www.youtube.com/watch?v=BFld4EBO2RE}. The shader's
   description links it as its making-of tutorial.} Its code's header links two of Quilez's
-articles, on fbm (\citet{quilez2019fbm}) and on value noise derivatives
-(\citet{quilez2008value}). From it dreamfly takes the plan of its scene: a
+articles, on fractional Brownian motion \citep{quilez2019fbm}, or fbm,
+which sums \emph{octaves} of a noise function, each finer than the last,
+and on the derivatives of value noise \citep{quilez2008value}, a noise
+that blends random values given at the corners of a lattice (both are
+defined in Section~\ref{procedural-landscape:sec:terrain}). From it dreamfly takes the plan of its scene: a
 terrain of noise with analytic normals, and trees made of simple shapes.
 
 We took techniques from these shaders, never code or frames. The first
@@ -130,7 +136,8 @@ comment.
     Marching a height field, refined at the crossing & --- &
       \citet{quilez2002raymarching} & \texttt{march} \\
     Step proportional to the height above the terrain & \citet{hart1996sphere}
-      (a slope bound; ours) & --- & \texttt{STEP\_FACTOR} \\
+      (a slope bound; ours) & \citet{quilez2008raymarching} &
+      \texttt{scene\_ball} \\
     Over-relaxed steps & \citet{keinert2014enhanced} & --- & \texttt{march} \\
     Cone pre-pass & \citet{amanatides1984ray} &
       \citet{sevenfulcrum2012rendering} & \texttt{cone\_start} \\
@@ -140,24 +147,29 @@ comment.
       \texttt{value\_noise} \\
     Lattice values in a texture & \citet{green2005implementing},
       \citet{baker2026webgpu} & --- & \texttt{lattice\_corners} \\
-    Fractal Brownian motion & --- & \citet{quilez2019fbm} &
+    Fractional Brownian motion & --- & \citet{quilez2019fbm} &
       \texttt{terrain\_height}, \texttt{terrain\_fbm} \\
     Slope-damped octaves & --- & \citet{quilez2008value} &
       \texttt{terrain\_height}, \texttt{terrain\_fbm} \\
-    Octaves by distance & --- & \citet{quilez2019fbm} (one sentence); ours &
+    Octaves by distance & --- & \citet{quilez2002raymarching} (error
+      growing with distance), \citet{quilez2019fbm} (one sentence); ours &
       \texttt{lod\_octaves} \\
     Tree cone & --- & \citet{quilez2026distance} & \texttt{cone\_sdf} \\
     Domain repetition & --- & \citet{quilez2023domain} &
       \texttt{forest\_sdf} \\
+    Integer hash (PCG) & A JCGT article, not yet in our bibliography
+      (Section~\ref{procedural-landscape:sec:terrain}) & --- &
+      \texttt{pcg2d}, the lattice in \texttt{terrain.rs} \\
     Soft shadows & --- & \citet{quilez2010soft} &
       \texttt{terrain\_shadow}, \texttt{canopy\_shadow} \\
     Sun, sky and bounce light & --- & \citet{quilez2013outdoors} &
       \texttt{lighting} \\
-    Height fog, colored towards the sun & --- & \citet{quilez2010better} &
-      \texttt{apply\_fog}, \texttt{fog\_color} \\
+    Height fog, colored towards the sun; the sky's glow around the sun
+      & --- & \citet{quilez2010better} &
+      \texttt{apply\_fog}, \texttt{fog\_color}, \texttt{sky} \\
     Tone map & --- & \citet{narkowicz2016aces} & \texttt{tone\_map} \\
-    Materials, forest layout, sky gradient, far fade, flight model &
-      --- & Ours & \texttt{albedo}, \texttt{forest\_line},
+    Materials, forest layout, sky gradient and sun disc, far fade,
+      flight model & --- & Ours & \texttt{albedo}, \texttt{forest\_line},
       \texttt{sky}, \texttt{atmosphere}, \texttt{camera.rs} \\
     \bottomrule
   \end{tabular}
@@ -267,7 +279,8 @@ to plain sphere tracing from the previous point. They leave relaxing
 again after a fallback to future work. Our march applies their check to
 the bound of Equation~\eqref{procedural-landscape:eq:height-step} with
 $\omega=1.5$, and relaxes again after the step that follows a fallback.
-Over-relaxation removed about 30\% of the march's noise evaluations and
+Over-relaxation removed about 30\% of the march's noise evaluations (one
+per octave at each step; Section~\ref{procedural-landscape:sec:terrain}) and
 cut the scene pass's time to 0.72 of what it was; $\omega$ between 1.4
 and 1.6 performed within 3\% of each other, and from 1.8 the checks
 failed so often that the march slowed. It also tunnelled less, since
@@ -323,12 +336,12 @@ skips down to it, or leaves if it is rising. With the pre-pass, the forest
 and over-relaxation, a ray takes on average 9 to 13 steps at the three
 test poses.
 % app-mvp.md, Step notes, step 3b ("Grazes and the march test": 12.6 / 11.7 / 8.9).
-Each step evaluates the terrain, an fbm of up to 11 octaves
+Each step evaluates the terrain, a sum of up to 11 octaves of noise
 (Section~\ref{procedural-landscape:sec:terrain}), and, near the forest,
 the trees.
 
-\paragraph{Sources.} Sphere tracing is \citet{hart1996sphere}'s, a paper
-that also derives distance bounds from Lipschitz constants, which is how
+\paragraph{Sources.} We follow \citet{hart1996sphere}'s account of sphere
+tracing, a paper that also derives distance bounds from Lipschitz constants, which is how
 we justify marching a height field by its height.
 \citet{quilez2008raymarching}'s article teaches it and tells its history,
 and \citet{quilez2008rendering}'s talk shows ray marching of distance
@@ -390,14 +403,16 @@ fine detail recurs, modulated by the coarse octaves, on scales of 1 to
 \SI{20}{\kilo\meter}.
 % cheaper-lattice.md, "Periodicity".
 
-\paragraph{Fractal Brownian motion.} \emph{Fractal Brownian motion}
+\paragraph{Fractional Brownian motion.} \emph{Fractional Brownian motion}
 (fbm) gives a terrain detail at many scales by summing
 \emph{octaves} of a noise function, each at twice the previous frequency
 and its amplitude multiplied by a gain $G$; \citet{quilez2019fbm} relates
-the gain to the Hurst exponent $H$ of the motion, $G=2^{-H}$, and notes
+the gain to the Hurst exponent $H$ of the motion, which sets how rough
+it is (from rough at small $H$ to smooth at large), $G=2^{-H}$, and notes
 that in 2D the domain can also be rotated a little between octaves. Our
 terrain takes $G=1/2$ ($H=1$) and rotates each octave by $36.87^\circ$
-($\cos=0.8$, $\sin=0.6$):
+($\cos=0.8$, $\sin=0.6$), the rotation of
+\citet{quilez2008value}'s erosion listing:
 \begin{equation}\label{procedural-landscape:eq:fbm}
   h(x,z) = \SI{700}{\meter} + \SI{1500}{\meter}\cdot\sum_{k=0}^{K-1}
     \frac{2^{-k}\,n_k(\mathbf{p}_k)}{1+\|\mathbf{d}_k\|^2},
@@ -535,7 +550,8 @@ differs from its neighbors breaks the distance, since the nearest tree
 may stand in the next cell; \citet{quilez2023domain}'s fix is to check
 the neighboring cells too. Our forest has one tree per \SI{10}{\meter}
 cell. A hash of the cell gives the tree's offset (its foot up to
-\SI{2}{\meter} from the cell's center), its height, a tint and a
+\SI{2}{\meter} from the cell's center along each axis, so up to
+\SI{2.8}{\meter} diagonally), its height, a tint and a
 threshold. We use an integer hash, not the terrain's lattice texture,
 which repeats every 256 cells, \SI{2.56}{\kilo\meter} of forest. The tree
 distance reads the $2\times2$ cells whose centers are nearest the point.
@@ -601,11 +617,14 @@ start near the treetops.
 
 \paragraph{What was planned and cut.} Our first design asked for more.
 It marched the trees in a second march through the canopy layer, after the
-terrain's. Built that way, the second march cost \SI{13.4}{\milli\second}
-a frame over the forest valley at the flight's start: the camera then
-flew only about \SI{10}{\meter} above the canopy, so every ray marched about
-25 canopy steps, each a full terrain evaluation. The single march costs
-\SI{4.5}{\milli\second} there.
+terrain's. Built that way, with shadows off, the trees cost
+\SI{13.4}{\milli\second} a frame over the forest valley at the flight's
+start (22.8 against \SI{9.4}{\milli\second} without them): the camera
+then flew only about \SI{10}{\meter} above the canopy, so every ray
+marched about 25 canopy steps, each a full terrain evaluation. With one
+march, measured with shading also off, the trees cost
+\SI{4.5}{\milli\second} there (13.6 against \SI{9.1}{\milli\second});
+the two configurations differ, so the comparison is indicative.
 % app-mvp.md, Step notes, step 3b ("What was tried first, and cut"), headless, first 5 s.
 The design also blended trees into the ground with a smooth minimum
 (\citet{quilez2013smooth}'s operators blend two distance functions
@@ -721,10 +740,11 @@ trees' shading, are ours.
 \paragraph{Sky.} A ray that meets nothing shows the sky: the fog's color
 at the horizon, deepening towards a zenith blue above it; a glow around
 the sun, as two lobes, powers 12 and 300 of the cosine between the ray
-and the sun; and the sun's disc, $0.6^\circ$ across (a little more than
-the real sun's, so a pixel still draws it round), with a soft edge.
-% The sun's angular size: our code's comment, a common figure. The
-glow builds on \citet{quilez2010better}'s fog, which colors the fog by a
+and the sun; and the sun's disc, a soft edge from $0.89^\circ$ to
+$1.15^\circ$ across, about twice the real sun's size.
+% 2 acos(0.99997) = 0.89 deg and 2 acos(0.99995) = 1.15 deg (scene.wgsl,
+% SUN_COS_INNER and SUN_COS_OUTER); the real sun's 0.53 deg is a common figure.
+The glow builds on \citet{quilez2010better}'s fog, which colors the fog by a
 power of that cosine and notes that varying the exponent can fake a glow;
 our lobes' fixed exponents, the gradient and the disc are ours.
 
@@ -759,7 +779,10 @@ ours.
 
 \paragraph{Tone map and gamma.} The scene's light is linear radiance,
 unbounded above. A \emph{tone map} maps it to displayable values in
-$[0,1]$; we use \citet{narkowicz2016aces}'s fit to ACES's transforms,
+$[0,1]$;
+% ACES's expansion is general knowledge, not from the post's annotation.
+we use \citet{narkowicz2016aces}'s fit to the transforms of ACES, the
+Academy Color Encoding System,
 \begin{equation}\label{procedural-landscape:eq:aces}
   T(x) = \frac{x\,(2.51\,x + 0.03)}{x\,(2.43\,x + 0.59) + 0.14},
 \end{equation}
@@ -842,10 +865,11 @@ viewport\footnote{Video: \emph{Advanced Visual Effects with DirectX 11:
   Vertex Shader Tricks -- New Ways to Use the Vertex Shader to Improve % chktex 8: the page's spaced hyphen
   Performance}, Bill Bilodeau (AMD), GDC Vault, GDC 2014,
   \url{https://www.gdcvault.com/play/1020624/Advanced-Visual-Effects-with-DirectX}.}:
-two triangles would shade the pixel quads along their shared diagonal
-twice.
+two triangles would shade the pixel quads (the $2\times2$ blocks of pixels
+a GPU shades together) along their shared diagonal twice.
 % The diagonal's cost is our code's reasoning (scene.wgsl, vs_main), not
-% read from the talk, which we know only as a recording. All of it runs on wgpu \citep{gfxrscontributors2026wgpu}, a Rust
+% read from the talk, which we know only as a recording.
+All of it runs on wgpu \citep{gfxrscontributors2026wgpu}, a Rust
 graphics API based on the WebGPU standard that runs natively on Vulkan,
 Metal, D3D12 and OpenGL, here on Metal; the shaders are WGSL
 \citep{baker2026webgpu}.
@@ -893,9 +917,10 @@ and~\ref{procedural-landscape:sec:terrain}, for the terrain alone.
 \begin{table}[t]
   \small
   \caption{The terrain's scene pass over a 60\,s headless flight on the
-    M1 Max, GPU time in milliseconds, as each change was added. Each row
-    is compared with the one before in the same session; rows from
-    different sessions ran under different loads.}\label{procedural-landscape:tab:march-history}
+    M1 Max, GPU time in milliseconds, as each change was added. The
+    rows of the second and third groups are each a pair measured in one
+    session; the first group's come from one table, which does not
+    record its sessions. Groups ran under different loads.}\label{procedural-landscape:tab:march-history}
   \begin{tabular}{@{}lrr@{}}
     \toprule
     Build & Mean & $p_{99}$ \\
@@ -915,13 +940,15 @@ and~\ref{procedural-landscape:sec:terrain}, for the terrain alone.
 % app-mvp.md, Step notes, step 3a: the 60 s headless table; "The cheaper
 % lattice"; "The cone pre-pass".
 
-The forest and the shadows then added to the terrain's
-\SI{6.9}{\milli\second}. Compiled out one at a time over the forest
-valley, in paired headless runs, the trees cost 1.44 times the scene
-pass without them (\SI{5.0}{\milli\second}), the shadows 1.29 times
-(\SI{3.6}{\milli\second}), and the sky and fog nothing measurable; the
-longer shadow march then cost 1.15 times more
-(Section~\ref{procedural-landscape:sec:shading}).
+The forest and the shadows were then added to the terrain alone, whose
+scene pass averaged \SI{6.9}{\milli\second} over the 60\,s flight. Each
+feature's cost was measured differently: over the first 10\,s of the
+flight, the forest valley, in paired headless runs of the build with all
+features against the build without one. The trees cost 1.44 times the
+scene pass without them (\SI{5.0}{\milli\second}), the shadows 1.29
+times (\SI{3.6}{\milli\second}), and the sky and fog nothing measurable.
+The longer shadow march then cost 15\% more than the 16-step one, in
+paired 60\,s runs (Section~\ref{procedural-landscape:sec:shading}).
 % app-mvp.md, Step notes, step 3b ("Each feature's cost", "Long shadows").
 Figure~\ref{procedural-landscape:fig:frametime} shows the frame time as
 each feature is added. Over the whole 60\,s flight, headless, the final

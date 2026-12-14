@@ -186,7 +186,8 @@ with what each waits for.
     of the page). Its erosion listing (the same PDF) adds each octave's
     derivatives to a running sum $\mathbf{d}$ and divides the octave's
     value by $1+\|\mathbf{d}\|^2$, halving the amplitude and doubling
-    and rotating the domain from one octave to the next. Our noise, its derivatives, the terrain's analytic
+    and rotating the domain from one octave to the next, by the matrix
+    \texttt{mat2(0.8,-0.6,0.6,0.8)}. Our noise, its derivatives, the terrain's analytic
     normals and its slope-damped octaves come from it
     (\texttt{terrain.wgsl}, \texttt{terrain.rs}).
   \item[\citet{perlin2002improving}] Corrects two deficiencies of the

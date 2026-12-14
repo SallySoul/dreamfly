@@ -873,6 +873,22 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   naming the design doc and section for each measured number), and have
   the independent read check it.
 
+### 45. `check-shard` passes prose deleted by a `%` on its line
+
+- **Where:** `make check-shard` (managed `tex/Makefile`), at the long
+  form of `procedural-landscape` (2026-12-14, PR #18's review).
+- **What:** a `%` comment added at the end of a prose line, with the
+  rest of that line's prose after it, silently removes that prose from
+  the PDF. The shard still compiles, chktex is silent and no reference
+  breaks, so three sentence fragments went missing in one long form and
+  only a reader comparing the PDF with the source caught them.
+- **Meanwhile:** every comment sits on a line of its own; a grep for an
+  unescaped `%` after text on a line lists the rest (here, one
+  intentional `% chktex 8`).
+- **Possible fix:** a check-shard lint that flags an unescaped `%`
+  after non-blank text unless what follows is `% chktex N`, or a
+  STYLE.md rule that comments go on their own lines.
+
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1
