@@ -616,7 +616,7 @@ its figure in both forms.
   and the sample point, the tangency test; `forest.tex` with its plan
   inset. *Check:* `ci.py`, `arxiv-smoke/report`. *Owner reads:* the
   report PDF.
-- [ ] **4. The teaser and the long form's frame.** `--figures teaser` at
+- [x] **4. The teaser and the long form's frame.** (#26) `--figures teaser` at
   the `valley` pose `1200,-900,200` (Decisions, Q3), with provenance;
   both forms' captions checked against the frame;
   `\includegraphics` in `main.tex` and `long.tex`; the Known open item
@@ -849,6 +849,82 @@ its figure in both forms.
   description gains "in a plan inset"; the captions are unchanged.
   `chktex` reports nothing on `forest.tex` (issue 52). No managed file
   was edited.
+
+**Step 4, 2026-12-14 (#26): the teaser and the long form's frame.**
+
+- *The render:* `--figures teaser` (`src/figures/teaser.rs`) renders the
+  `valley` pose `1200,-900,200` with `screenshot::render`, made
+  `pub(crate)` for it and otherwise unchanged (its pixels equal
+  `--screenshot --pose 1200,-900,200`'s, decoded and compared): 1280×720,
+  every feature, render scale 1, time 0, no panel; camera at
+  (1200, 708.4112, −900) m. The PNG (1.37 MB) carries tEXt chunks for the
+  commit, pose, camera, size, render scale, features, time and adapter
+  (Apple M1 Max, Metal), and no date, so that a rerun gives the same
+  bytes; the manifest's entry adds the date and the inputs.
+- *The commit:* rendered at `3a82e6b2229cfb5bc048c3d5664b31c3ce702314`,
+  the PR's first commit, from a clean tree; the tool refuses while
+  `git status --porcelain -- crates Cargo.lock` lists anything (tried
+  before that commit: it listed the four changed files and stopped). A
+  rerun at that commit on the M1 Max gave a **byte-identical** PNG
+  (`cmp`). No later commit of the PR touches a watched file.
+- *The manifest read back:* `--figures` takes each rendered entry from the
+  committed manifest (`--check`'s directory, else `--out`'s), as it
+  stands, between its first line and its closing `    }` (the manifest's
+  fixed form; there is no JSON parser in the crate's dependencies, and
+  none was added), and writes it unchanged unless the figure is remade.
+  `cargo run --release -- --figures --out tex/figures` at the PR's head
+  leaves `tex/figures/` unchanged, the teaser's commit, date and adapter
+  included; `manifest_keeps_a_rendered_entry` tests the round trip.
+- *Staleness:* `--check` does not compare the PNG (a GPU's rounding moves
+  pixels). It fails if the PNG is missing or its `Commit` chunk is not
+  the manifest's, and warns, exiting 0, when `git diff --name-only
+  <commit>` (the working tree against the commit, so uncommitted edits
+  count) or untracked files list anything under `crates/dreamfly/shaders/`
+  or in `src/scene.rs`, `src/terrain.rs`, `src/camera.rs`,
+  `src/screenshot.rs` (pathspecs from the repository's root, `:(top)`). A
+  commit not in the repository gives a warning that staleness cannot be
+  told. Shown on a scratch branch, since deleted, with a comment appended
+  to `scene.wgsl` and committed: `warning: tex/figures/procedural-landscape/teaser.png
+  is stale: rendered at 3a82e6b…, and its inputs changed since:
+  crates/dreamfly/shaders/scene.wgsl`, the check passing. `ci.py` shows
+  only `pass` for the job, so the warning is in `build/ci/figures.log`
+  alone (sally_workflow issue 53). Not watched, though the frame depends
+  on them: `src/ui.rs` (`DEFAULT_SPEED` sets the camera's height in
+  `Camera::at`) and `src/gpu.rs` (the adapter's choice); §4's list was
+  kept as accepted.
+- *The page count* (as for issue 47): the report is 8 pages with
+  references; the text ends on page 8, left column, after 9 lines, and
+  the references start there, so 7 pages and 9 lines without citations,
+  under 8. On `main` the references began on page 7; the full 16:9
+  teaser moved them a page. Not cropped (Decisions, Q3). The frame-time
+  figure's placeholder already holds its 5 cm.
+- *The captions,* compared with the frame (full sun; a hill of conifer
+  forest with bare rock at its top and the trees' shadows on it; forest
+  filling the valley to its right; one snow-capped peak at the right
+  edge, small snowy peaks in the distance; no low sun, no mountain
+  shadow, the forest mid-green, not dark). Both forms, the same words:
+  - caption, old: "A frame of the fly-through: snow-capped peaks above
+    dark conifer forest in the valleys." New: "A frame of the
+    fly-through: a forested hill and valley in full sun, below a
+    snow-capped peak." The teaser's vocabulary sentence follows,
+    unchanged.
+  - description, old: "A frame of the fly-through rendered by the
+    application at a fixed pose (its screenshot mode): snow-capped peaks
+    in low sunlight, soft mountain shadows, and dark conifer forest
+    filling the valley in front of the camera." New: "A frame of the
+    fly-through rendered by the application at a fixed pose (its
+    screenshot mode), in full sun: in front, a hill covered in conifer
+    forest, with bare rock at its top and the trees' shadows on the rock;
+    to its right, conifer forest filling the valley; at the right edge, a
+    snow-capped peak, and more snowy peaks in the distance."
+- *Checks:* no overfull box from the figure in the report's log (none at
+  all) or the long form's (its four are in prose elsewhere); only the
+  frame-time placeholder is left in `check-doc DOC=report`;
+  `arxiv-smoke/report` copies `figures/procedural-landscape/teaser.png`
+  into the bundle. No `.tex` file was added under `tex/figures/`, so
+  there was nothing for `chktex` by hand (issue 52). The rule is in
+  `tex/WORKFLOW-project.md`, "Screenshots"; the Known open items there
+  are now none. No managed file was edited.
 
 ## Open questions
 

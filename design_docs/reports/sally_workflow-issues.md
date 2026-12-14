@@ -1048,3 +1048,26 @@ Appended at the end, as the section above is; move them up with it.
 - **Possible fix:** with issue 50's "Figures" section, have `make check`
   lint the hand-written files under `tex/figures/` (all but
   `*-data.tex`), as it lints shards.
+
+### 53. `ci.py` shows nothing of a passing job's warnings
+
+- **Where:** `tools/workflow/ci.py` (`run_job` writes a job's output to
+  `build/ci/<job>.log`; the summary prints only `pass` or `FAIL` and, on
+  failure, the log's tail), at report-figures.md step 4 (2026-12-14).
+- **What:** a project job may need to warn without failing. dreamfly's
+  `figures` job reports the rendered teaser **stale** when its inputs
+  changed since its commit, a warning and not a failure by the owner's
+  decision (report-figures.md, Decisions, Q6), and the hand-over is to
+  say so. Under `ci.py` the warning goes only to
+  `build/ci/figures.log`: the run prints `figures pass`, and nothing
+  tells the session or the owner to look.
+- **Meanwhile:** the `figures` job prints `warning: … is stale` on
+  stderr; a session that changes the renderer reads
+  `build/ci/figures.log` (or runs `cargo run --release -- --figures
+  --check tex/figures` itself) and names a stale figure in its
+  hand-over. `crates/dreamfly/AGENTS.md` and `tex/WORKFLOW-project.md`
+  say so.
+- **Possible fix:** `ci.py` greps a passing job's log for lines that
+  start with `warning:` and prints them under the job's `pass` line (and
+  counts them in the summary line), so a warning reaches the PR's
+  summary line too.
