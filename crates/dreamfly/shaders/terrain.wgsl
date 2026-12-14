@@ -41,11 +41,11 @@ const LATTICE_SIZE: u32 = 256u;
 // components are (min x, max y), (max, max), (max, min), (min, min). Four
 // textureLoads give the same values and measured 11% slower
 // (cheaper-lattice.md, Performance).
-// Source: https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-26-implementing-improved-perlin-noise
+// Source: green2005implementing https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-26-implementing-improved-perlin-noise
 // (Green, "Implementing Improved Perlin Noise", GPU Gems 2, 2005: noise's
 // tables in wrap-addressed textures, a 256x256 2D table read by one
 // lookup. Gathering a cell's four lattice values at once is ours.)
-// Source: https://www.w3.org/TR/WGSL/#texturegather
+// Source: baker2026webgpu https://www.w3.org/TR/WGSL/#texturegather
 // (WGSL, textureGather: the footprint and the order of its components.)
 fn lattice_corners(i: vec2<i32>) -> vec4<f32> {
     let m = vec2<f32>(bitcast<vec2<u32>>(i) & vec2<u32>(LATTICE_SIZE - 1u));
@@ -56,9 +56,9 @@ fn lattice_corners(i: vec2<i32>) -> vec4<f32> {
 // Value noise and its analytic derivatives: (n, dn/dx, dn/dy), n in
 // [-1, 1], reading the lattice shifted by `cells`. The quintic blend's first and second derivatives vanish at the
 // cell's edges, so the derivative is continuous across lattice lines.
-// Source: https://iquilezles.org/articles/morenoise/
+// Source: quilez2008value https://iquilezles.org/articles/morenoise/
 // (Quilez, "Value noise derivatives".)
-// Source: https://doi.org/10.1145/566654.566636
+// Source: perlin2002improving https://doi.org/10.1145/566654.566636
 // (Perlin, "Improving Noise", SIGGRAPH 2002: the quintic blend.)
 fn value_noise(p: vec2<f32>, cells: vec2<i32>) -> vec3<f32> {
     let f = floor(p);
@@ -91,7 +91,7 @@ struct Noise2 {
 
 // As value_noise, plus the Hessian, from the quintic's second derivative
 // u'' = 60 t (2t^2 - 3t + 1).
-// Source: https://iquilezles.org/articles/morenoise/
+// Source: quilez2008value https://iquilezles.org/articles/morenoise/
 // (Quilez, "Value noise derivatives".)
 fn value_noise_d2(p: vec2<f32>, cells: vec2<i32>) -> Noise2 {
     let f = floor(p);
@@ -126,9 +126,9 @@ fn value_noise_d2(p: vec2<f32>, cells: vec2<i32>) -> Noise2 {
 // octave's frame (amplitude x frequency is 1, so it is the sum of the
 // octaves' noise gradients rotated back): smooth on steep slopes, rough on
 // flat ground, as erosion leaves it.
-// Source: https://iquilezles.org/articles/fbm/
+// Source: quilez2019fbm https://iquilezles.org/articles/fbm/
 // (Quilez, "fbm".)
-// Source: https://iquilezles.org/articles/morenoise/
+// Source: quilez2008value https://iquilezles.org/articles/morenoise/
 // (Quilez, "Value noise derivatives": slope-damped octaves.)
 fn terrain_height(xz: vec2<f32>, octaves: f32) -> f32 {
     var q = xz * TERRAIN_SCALE; // 2^k R^k p
@@ -162,9 +162,9 @@ fn terrain_height(xz: vec2<f32>, octaves: f32) -> f32 {
 // -2 damp_k^2 D_k d_k, with D_k = sum 2^i (R^i)^T H_i R^i the Jacobian of
 // d_k (H_i octave i's Hessian). Dropping it gave flat, speckled normals
 // (app-mvp.md, Step notes, step 2).
-// Source: https://iquilezles.org/articles/fbm/
+// Source: quilez2019fbm https://iquilezles.org/articles/fbm/
 // (Quilez, "fbm".)
-// Source: https://iquilezles.org/articles/morenoise/
+// Source: quilez2008value https://iquilezles.org/articles/morenoise/
 // (Quilez, "Value noise derivatives": slope-damped octaves, analytic
 // normals.)
 fn terrain_fbm(xz: vec2<f32>, octaves: f32) -> vec3<f32> {

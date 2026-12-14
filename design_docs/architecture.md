@@ -124,11 +124,15 @@ and,
 where the adapter has `TIMESTAMP_QUERY`, the **GPU time** of the scene
 pass (from the cone pre-pass's start: the terrain's whole cost) and from its start to the blit pass's end (render-pass timestamp
 writes, read back through a ring of buffers without stalling). It prints
-percentiles and writes `build/bench/frametimes.csv`. In the window it
-also records the display's refresh rate and prints PASS when at least
+percentiles and writes `build/bench/frametimes.csv`. The summary
+starts with the time recorded and its frame count, beside the time
+requested; a run that recorded less than 99% of it (the window closed
+early) is reported as cut short. In the window it
+also records the display's refresh rate and prints PASS when the run is
+whole and at least
 99% of the intervals take at most the refreshes that fit in 33.3 ms (two
-at 60 Hz, four at 120 Hz; owner, 2026-12-13); headless prints no pass or
-fail. In the window the
+at 60 Hz, four at 120 Hz; owner, 2026-12-13), FAIL otherwise; headless
+prints no pass or fail. In the window the
 flight runs in real time and the window is fixed at 1280×720 logical;
 headless it runs in simulated time, 1/30 s a frame, so two builds render
 the same frames (the mode for comparing them). `--disable` compiles
@@ -139,9 +143,12 @@ to measure each one's cost. The panel
 is drawn as in the app; the mouse does not steer.
 
 **Sources in the code.** Each function that implements a published
-technique carries a `// Source: <url>` comment (`// Source: <key> <url>`
-once its source is in `dreamfly.bib`); `tools/check_sources.py` checks
-their form and that every key is in the bibliography.
+technique carries a `// Source: <key> <url>` comment naming its
+`dreamfly.bib` key, or `// Source: <url>` for a source with no entry
+(the JCGT hash paper, waiting on `bibtool`; Bilodeau's talk, a video
+footnote); `tools/check_sources.py` checks their form, that every key is
+in the bibliography with that link as its `url` or `doi`, and that no
+link alone is an entry's.
 
 **Checks.** `python3 tools/workflow/ci.py` runs the `rust` job
 (`workflow.json`) when `Cargo.*`, `crates/` or the source checker change:

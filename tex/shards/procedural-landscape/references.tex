@@ -87,8 +87,10 @@ with what each waits for.
     dim sky light, shadows softened from how deep the shadow ray went,
     and materials from altitude and slope (the owner's saved PDF of the
     page). Our terrain march is this march, its steps growing with
-    distance (\texttt{scene.wgsl}). The code's comment also credits it for
-    using fewer octaves farther away, which the article does not say.
+    distance (\texttt{scene.wgsl}). The code's comment on the octave
+    count cites it only for that reasoning: the article lets the step
+    grow with distance and drops no octaves; dropping octaves by the
+    pixel's footprint is ours.
   \item[\citet{quilez2026distance}] A list of exact and bound signed
     distance functions of 3D primitives (a cone among them) and of the
     operators that combine, round, elongate, position, repeat and deform
@@ -145,7 +147,10 @@ with what each waits for.
     \citet{quilez2016rainforest} as made with fbm (the owner's saved PDF
     of the page). Our terrain height is such an fbm, its octaves
     rotated between one and the next (\texttt{terrain.wgsl},
-    \texttt{terrain.rs}).
+    \texttt{terrain.rs}). The article also notes that adding detail
+    octave by octave makes a shape easy to band-limit for level of
+    detail; the code cites that sentence where the march drops octaves
+    with distance, a rule that is ours (\texttt{scene.wgsl}).
   \item[\citet{quilez2008value}] An article on value noise and its
     analytic derivatives: the noise as an interpolation of lattice
     values by a cubic or quintic, expanded so that the value and its
@@ -229,8 +234,8 @@ with what each waits for.
     sky as a dim bluish light from straight above, times a cheap
     occlusion; a horizontal bounce light opposite the sun; and fog (the
     owner's saved PDF of the page). Our sun, sky fill and bounce are
-    this rig (\texttt{scene.wgsl}). The code also credits it for the
-    sky's sun disc and glow, which the article does not describe.
+    this rig (\texttt{scene.wgsl}). The code does not cite it for the
+    sky seen behind the terrain, which the article does not describe.
   \item[\citet{quilez2010soft}] An article on soft shadows when ray
     marching SDFs: march towards the light and take, over the steps, the
     smallest ratio of the distance to the nearest surface to the
@@ -262,7 +267,11 @@ with what each waits for.
     coefficients; and, after Crytek, a density falling exponentially
     with height, whose integral along the ray has a closed form (the
     owner's saved PDF of the page). Our height fog and its color towards
-    the sun are this fog (\texttt{scene.wgsl}).
+    the sun are this fog (\texttt{scene.wgsl}). Our sky's glow around
+    the sun builds on the fog's power of the cosine to the sun; the
+    article varies that exponent with distance, which with the right
+    settings fakes glowing or blooming, while our glow's two lobes are
+    fixed exponents in angle, our own (\texttt{scene.wgsl}).
 \end{description}
 
 \subsection{Software}\label{procedural-landscape:sec:ref-software}

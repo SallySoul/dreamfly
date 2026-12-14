@@ -94,9 +94,9 @@ pub fn fine_bound() -> f32 {
 /// with `D_k = Σ 2^i (R^i)ᵀ H_i R^i` the Jacobian of `d_k` (`H_i` the
 /// Hessian of octave `i`'s noise).
 ///
-/// Source: https://iquilezles.org/articles/fbm/
+/// Source: quilez2019fbm https://iquilezles.org/articles/fbm/
 /// (Quilez, "fbm": octaves, lacunarity, gain and rotation between octaves.)
-/// Source: https://iquilezles.org/articles/morenoise/
+/// Source: quilez2008value https://iquilezles.org/articles/morenoise/
 /// (Quilez, "Value noise derivatives": damping octaves by the accumulated
 /// derivative for an eroded look.)
 // The application needs only the height (the camera); this is the CPU
@@ -193,10 +193,10 @@ pub struct Noise {
 /// cell's edges: the gradient is continuous (no creases along lattice
 /// lines) and the Hessian is too.
 ///
-/// Source: https://iquilezles.org/articles/morenoise/
+/// Source: quilez2008value https://iquilezles.org/articles/morenoise/
 /// (Quilez, "Value noise derivatives": the noise and its derivative as a
 /// bilinear polynomial in the blend weights.)
-/// Source: https://doi.org/10.1145/566654.566636
+/// Source: perlin2002improving https://doi.org/10.1145/566654.566636
 /// (Perlin, "Improving Noise", SIGGRAPH 2002: the quintic blend.)
 pub fn value_noise_d2(x: f32, y: f32, cells: (i32, i32)) -> Noise {
     let (fx, fy) = (x.floor(), y.floor());
@@ -414,7 +414,8 @@ fn lattice(ix: i32, iy: i32) -> f32 {
 /// PCG's output permutation. Two dimensions by nesting, `pcg(x + pcg(y))`.
 ///
 /// Source: https://jcgt.org/published/0009/03/02/
-/// (Jarzynski and Olano, "Hash Functions for GPU Rendering", JCGT 2020.)
+/// (Jarzynski and Olano, "Hash Functions for GPU Rendering", JCGT 2020. No
+/// `dreamfly.bib` key yet: `bibtool` cannot add it, sally_workflow issue 30.)
 fn pcg(v: u32) -> u32 {
     let state = v.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
     let word = ((state >> ((state >> 28) + 4)) ^ state).wrapping_mul(277_803_737);

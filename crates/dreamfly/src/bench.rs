@@ -31,7 +31,11 @@
 //! builds frame by frame.
 //!
 //! Every recorded frame goes to a CSV (`build/bench/frametimes.csv` by
-//! default); the percentiles are printed.
+//! default); the percentiles are printed, after the time actually recorded
+//! and its frame count. A run that recorded less than `COMPLETE_SHARE` of
+//! the requested time (the window closed early) is **cut short**: the
+//! summary says so, and in the window it is a FAIL whatever its intervals
+//! (app-mvp.md, Changes, 2026-12-14).
 
 use crate::camera::Camera;
 use crate::gpu::Gpu;
@@ -59,6 +63,16 @@ pub const SPEED: f32 = 80.0;
 /// Time flown before recording starts: the first frames pay for shader
 /// compilation and warming caches, which is not the steady frame rate.
 pub const WARMUP: Duration = Duration::from_secs(1);
+
+/// The share of the requested time a run must record to count as whole
+/// (or all but one `HEADLESS_DT` frame, whichever is less strict, for very
+/// short runs). A run that goes the distance records at least the
+/// requested time exactly: `done` and the frame's `time_s` read the same
+/// `f32` elapsed time, and the run stops at the first frame that ends
+/// past it. So any shortfall means it was cut short, and there is no
+/// rounding to absorb; the slack is a margin, chosen so that only a
+/// material shortfall fails. At 60 s it is 0.6 s.
+pub const COMPLETE_SHARE: f64 = 0.99;
 
 /// The simulated step of a headless frame: the flight as it would be at
 /// 30 fps.
@@ -220,14 +234,30 @@ impl Recorder {
         Ok(())
     }
 
+    /// The time recorded, in seconds: from the end of the warm-up to the
+    /// end of the last recorded frame (0 with no frame).
+    pub fn recorded_s(&self) -> f64 {
+        self.frames.last().map_or(0.0, |f| f.time_s)
+    }
+
+    /// Whether the run recorded the time it was asked for
+    /// (`COMPLETE_SHARE`, within a frame for very short runs).
+    pub fn complete(&self) -> bool {
+        let requested = f64::from(self.options.seconds);
+        let slack = (requested * (1.0 - COMPLETE_SHARE)).max(f64::from(HEADLESS_DT));
+        !self.frames.is_empty() && self.recorded_s() >= requested - slack
+    }
+
     /// The printed summary: what was run, then the percentiles.
     pub fn summary(&self) -> String {
         let o = &self.options;
+        let complete = self.complete();
         let mut out = format!(
-            "dreamfly --bench: {} s, {} frames recorded after a {} s warm-up; {}; \
+            "dreamfly --bench: {:.2} s recorded ({} frames) of {} s requested, after a {} s warm-up; {}; \
              scene shaded at {}x{}; disabled features: {}\n",
-            o.seconds,
+            self.recorded_s(),
             self.frames.len(),
+            o.seconds,
             WARMUP.as_secs_f32(),
             o.mode(),
             self.render_size.0,
@@ -238,6 +268,15 @@ impl Recorder {
             out += &format!(
                 "warning: the scene was not shaded at {}x{} (the window did not get its size)\n",
                 RESOLUTION.0, RESOLUTION.1
+            );
+        }
+        if !complete {
+            out += &format!(
+                "warning: cut short: recorded {:.2} s of the {} s requested (a whole run records \
+                 at least {:.0}%); the numbers below cover only that\n",
+                self.recorded_s(),
+                o.seconds,
+                COMPLETE_SHARE * 100.0,
             );
         }
         let intervals: Vec<f64> = self.frames.iter().map(|f| f.interval_ms).collect();
@@ -264,7 +303,7 @@ impl Recorder {
             } else {
                 100.0 * ok as f64 / intervals.len() as f64
             };
-            let pass = !intervals.is_empty() && share >= 99.0;
+            let pass = complete && share >= 99.0;
             out += &format!(
                 "  display refresh {hz:.0} Hz{}: {share:.1}% of intervals take at most {allowed} \
                  refreshes ({:.1} ms): {}\n",
@@ -276,6 +315,8 @@ impl Recorder {
                 allowed as f64 * period,
                 if pass {
                     "PASS (at least 99%)"
+                } else if !complete {
+                    "FAIL (cut short)"
                 } else {
                     "FAIL (under 99%)"
                 }
@@ -589,6 +630,69 @@ mod tests {
         assert!(SPEED * (60.0 + WARMUP.as_secs_f32()) < 50_000.0);
         assert!((-1.0..=1.0).contains(&steer(0.0)));
         assert!((steer(12.0) + 0.3).abs() < 1e-6);
+    }
+
+    /// A recorder of `seconds` requested whose frames, all one 60 Hz
+    /// refresh long, stop at `recorded` seconds.
+    fn recorded_run(headless: bool, seconds: f32, recorded: f64) -> Recorder {
+        let mut options = Options::new(seconds);
+        options.headless = headless;
+        let mut r = Recorder::new(options, RESOLUTION, false);
+        r.refresh_hz = Some(60.0);
+        let n = (recorded * 60.0).round() as usize;
+        r.frames = (1..=n)
+            .map(|i| Frame {
+                time_s: i as f64 / 60.0,
+                interval_ms: 1000.0 / 60.0,
+                gpu_scene_ms: None,
+                gpu_frame_ms: None,
+                pos: [0.0; 3],
+                heading: 0.0,
+            })
+            .collect();
+        r
+    }
+
+    #[test]
+    fn a_cut_short_run_does_not_pass() {
+        // The owner's windowed run: 1,066 frames of a 60 s run, every one
+        // well inside the budget.
+        let r = recorded_run(false, 60.0, 1066.0 / 60.0);
+        assert_eq!(r.frames.len(), 1066);
+        assert!(!r.complete());
+        let s = r.summary();
+        assert!(!s.contains("PASS"), "{s}");
+        assert!(s.contains("FAIL (cut short)"), "{s}");
+        assert!(
+            s.contains("17.77 s recorded (1066 frames) of 60 s requested"),
+            "{s}"
+        );
+        assert!(s.contains("warning: cut short"), "{s}");
+    }
+
+    #[test]
+    fn a_whole_run_passes_and_reports_what_it_recorded() {
+        let r = recorded_run(false, 60.0, 60.0);
+        assert!(r.complete());
+        let s = r.summary();
+        assert!(s.contains("PASS (at least 99%)"), "{s}");
+        assert!(
+            s.contains("60.00 s recorded (3600 frames) of 60 s requested"),
+            "{s}"
+        );
+        assert!(!s.contains("cut short"), "{s}");
+        // A frame short of a very short run is still whole.
+        assert!(recorded_run(false, 1.0, 59.0 / 60.0).complete());
+        assert!(!recorded_run(false, 60.0, 0.0).complete());
+    }
+
+    #[test]
+    fn headless_says_cut_short_but_no_pass_or_fail() {
+        for recorded in [5.0, 2.0] {
+            let s = recorded_run(true, 5.0, recorded).summary();
+            assert!(!s.contains("PASS") && !s.contains("FAIL"), "{s}");
+            assert_eq!(s.contains("cut short"), recorded < 5.0, "{s}");
+        }
     }
 
     #[test]

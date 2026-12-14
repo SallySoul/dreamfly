@@ -12,8 +12,10 @@ struct VertexOut {
 
 // The full-screen triangle, as in scene.wgsl (WGSL has no includes).
 // Source: https://www.gdcvault.com/play/1020624/Advanced-Visual-Effects-with-DirectX
-// (Bilodeau, "Vertex Shader Tricks", GDC 2014; attribution to be checked
-// by the reference list, roadmap item 4.1.)
+// (Video: "Advanced Visual Effects with DirectX 11: Vertex Shader Tricks -
+// New Ways to Use the Vertex Shader to Improve Performance", Bill Bilodeau
+// (AMD), GDC Vault, GDC 2014. No dreamfly.bib entry: a talk known only as
+// a recording is a video footnote, never an entry; tex/STYLE-project.md.)
 @vertex
 fn vs_main(@builtin(vertex_index) i: u32) -> VertexOut {
     let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u)); // (0,0), (2,0), (0,2)
