@@ -65,13 +65,14 @@ GitHub organisation `bib-add` falls back to), its author is
 otherwise (owner, 2026-12-13: "When in doubt, a sensible default for
 <SoftwareProject> authors is <SoftwareProject Contributors>."). Authors
 that `Cargo.toml` gives and that stand for the project are kept as given
-(`{The winit contributors}`, `{The Rust Project Developers}`).
+(`{The winit contributors}`).
 
 Not every dependency is cited: the report cites the software it
 discusses (owner, 2026-12-13: "I don't think we need to include every
 software dependency in the pdf file. WGPU sure, but env_logger I'm not
 so sure."). Which ones it discusses is decided per dependency, by the
-owner.
+owner: so far wgpu, winit and egui (owner, 2026-12-13: "Yes, they
+stand").
 
 ### Demoscene authors: the handle as the work shows it
 

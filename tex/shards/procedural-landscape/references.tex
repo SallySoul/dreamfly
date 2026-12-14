@@ -266,8 +266,10 @@ with what each waits for.
 \end{description}
 
 \subsection{Software}\label{procedural-landscape:sec:ref-software}
-Each pinned to the release tag \texttt{Cargo.lock} uses; each annotation
-is from the repository's README at that commit.
+The software the report discusses: the application's other dependencies
+are not cited (the owner's decision). Each is pinned to the release tag
+\texttt{Cargo.lock} uses; each annotation is from the repository's README
+at that commit.
 \begin{description}
   \item[\citet{gfxrscontributors2026wgpu}] A cross-platform, safe,
     pure-Rust graphics API based on the WebGPU standard, running natively
@@ -282,21 +284,13 @@ is from the repository's README at that commit.
     drawn. Our settings panel (the camera-speed slider and the
     frame-time line), drawn by egui-wgpu over the scene and fed by
     egui-winit, which live in the same repository.
-  \item[\citet{lokathor2026bytemuck}] Safe ``bit cast'' operations between
-    data types, slices included. We use it to pass our uniforms
-    to the GPU\@.
-  % Why: not written; whether the report cites log (and bytemuck, winit,
-  % egui) at all is the owner's question (procedural-landscape-writing.md,
-  % Step notes).
-  \item[\citet{therustprojectdevelopers2026log}] A logging facade: one
-    logging API over whichever implementation the program chooses.
 \end{description}
 
 \subsection{Works not yet in the bibliography}\label{procedural-landscape:sec:ref-pending}
 Named here so the review can see the gaps; none is described, since none
 has been read for this list. Each waits for what its entry says.
 
-\paragraph{Waiting on a decision or a tool, or a footnote.}
+\paragraph{Waiting on a tool, or a footnote.}
 \begin{description}
   \item[Jarzynski and Olano, ``Hash Functions for GPU Rendering'', JCGT,
     2020] \url{https://jcgt.org/published/0009/03/02/}: the PCG hash
@@ -306,7 +300,4 @@ has been read for this list. Each waits for what its entry says.
     triangle (\texttt{scene.wgsl}, \texttt{blit.wgsl}); known only as a
     recording, so a video footnote in the long form, never an entry
     (\texttt{tex/STYLE-project.md}).
-  \item[pollster and png] no release tag matches \texttt{Cargo.lock}'s
-    version, so neither can be pinned; whether the report cites them at
-    all is the owner's question, as for the other dependencies.
 \end{description}

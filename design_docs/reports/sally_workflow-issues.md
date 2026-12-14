@@ -643,7 +643,9 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   the built version) and prints the reminder to pin the release, which
   cannot be followed. There is no `COMMIT=` to pin the commit a release
   was cut from.
-- **Meanwhile:** both left out and listed.
+- **Meanwhile:** both left out and listed at first; the owner then chose
+  not to cite them (2026-12-13), so nothing in dreamfly is blocked now.
+  The gap stands for any crate cited later.
 - **Possible fix:** `COMMIT=<sha>` with a note `Version <crate version>,
   commit <sha>, <date>` when the version comes from `Cargo.lock` and the
   commit from the crate's published `.cargo_vcs_info.json` (crates.io

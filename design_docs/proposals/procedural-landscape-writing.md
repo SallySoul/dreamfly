@@ -59,6 +59,9 @@ session.
 | 2026-12-13 | Hart 1996 (Step 1 review): "I added the hart paper." (owner). The owner saved its PDF; `hart1996sphere` is added by DOI and annotated from it. | §3; Step 1 |
 | 2026-12-13 | Bilodeau's GDC 2014 talk (Step 1 review): "I can't grab the slides, sorry. We can still have a footnote." (owner). No entry; the full-screen triangle gets a video footnote in the long form (`tex/STYLE-project.md`). | §3, §4; Step 2 |
 | 2026-12-13 | iquilezles.org pages (Step 1 review): "I added the iquilezles pdfs as well." (owner). The 11 articles the list waited on are added from the owner's saved PDFs, accessed 2026-12-13, the day saved. | §3; Step 1 |
+| 2026-12-13 | The software cited (Step 1 review; recommended: keep winit and egui, drop log, bytemuck, pollster and png): "Yes, they stand" (owner, to the recommendations put to them). The cited software is wgpu, winit and egui; `log` and `bytemuck` dropped, `pollster` and `png` no longer waiting. | §3; Step 1 |
+| 2026-12-13 | WGSL's authors (Step 1 review; recommended: keep its three current editors): "Yes, they stand" (owner, to the recommendations put to them). `baker2026webgpu` kept as it is. | §3; Step 1 |
+| 2026-12-13 | The talk titles in title case (Step 1 review; recommended: accept): "Yes, they stand" (owner, to the recommendations put to them). `quilez2008rendering` and `sevenfulcrum2012rendering` kept as they are. | §3; Step 1 |
 
 ## Summary
 
@@ -496,7 +499,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - **Step 1 / reference list** (2026-12-13, roadmap item 4.1, PR #14;
   revised the same day after the coordinator's review and the owner's
   answers, Decisions).
-  `references.tex` with 32 new keys, each added by `bib-add`: papers by
+  `references.tex` with 30 new keys, each added by `bib-add`: papers by
   DOI `amanatides1984ray`, `hart1989ray`, `hart1996sphere` (annotated
   from the abstract in the owner's PDF), `keinert2014enhanced`,
   `musgrave1989synthesis`, `perlin1985image`, `perlin2002improving`
@@ -518,8 +521,10 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
   read in full); software pinned to `Cargo.lock`'s tags (READMEs read at
   the pinned commits) `gfxrscontributors2026wgpu` (`AUTHOR=`, the
   owner's), `thewinitcontributors2026winit`, `ernerfeldt2026egui`
-  (`CARGO_TOML=crates/egui/Cargo.toml`), `lokathor2026bytemuck`,
-  `therustprojectdevelopers2026log`. Reused: none.
+  (`CARGO_TOML=crates/egui/Cargo.toml`). Reused: none. The owner
+  limited the software to wgpu, winit and egui (Decisions), so
+  `log` and `bytemuck`, added at first, were dropped by a second rebuild
+  (below).
   - **Field sources.** fbm: as trial G1 (heading "fBM - 2019"; accessed
     2026-12-13, the PDF's date). Rainforest: as G2. `tcS3WD`: title,
     user, year from `NOTES.md` ("Created on: 2025-02-20"); accessed
@@ -529,8 +534,8 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     Cone marching: title slide ("Rendering Mandelbox fractals faster /
     with Cone Marching", "Seven/Fulcrum", "the longer version of the
     presentation given at Revision 2012"), title joined and title-cased
-    as G3 was; year 2012 from the slide, no month printed. `winit`'s,
-    `log`'s, `egui`'s and `bytemuck`'s authors are their `Cargo.toml`'s,
+    as G3 was; year 2012 from the slide, no month printed. `winit`'s and
+    `egui`'s authors are their `Cargo.toml`'s,
     each standing for its project, so the "<Project> contributors"
     default (`tex/STYLE-project.md`) changes none. Narkowicz: heading,
     byline and "Posted on January 6, 2016" from the page. GPU Gems 2
@@ -565,9 +570,13 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     `pages` included). Rainforest's URL check failed on the rebuild while
     the Internet Archive's API timed out (issue 39) and passed when run
     again.
+  - **Second rebuild of `dreamfly.bib`.** After the owner's answer on
+    software, `dreamfly.bib` was reset to `main`'s again and the 30 kept
+    entries added with the same `bib-add` arguments; each came back
+    identical, and only `log` and `bytemuck` are gone (issue 38).
   - **Waiting on a tool:** JCGT's hash paper, cited in `terrain.rs` and
-    `scene.wgsl` (issue 30); `pollster`, `png` (issue 31, and the
-    owner's question on dependencies). Nothing waits for the owner's
+    `scene.wgsl` (issue 30). `pollster` and `png` are not cited (owner,
+    Decisions), so they no longer wait. Nothing waits for the owner's
     PDFs any more: 15 pages first waited (11 on iquilezles.org, saved by
     the owner; 4 the session saved), and Hart 1996.
   - **Footnote, no entry:** Bilodeau's GDC 2014 "Vertex Shader Tricks"
@@ -612,7 +621,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     pixel" (the abstract says "parallelizable at the pixel level"); Perlin
     2002's quintic derivatives are marked as the code's claim, not the
     abstract's; Musgrave's "why" claims no lineage. `log` has no "why"
-    yet: whether it is cited at all is the owner's question.
+    at first; the owner then dropped it (Decisions).
   - **Process notes.** `env_logger` was added with GitHub's organisation
     as its author before asking, where `tex/AGENTS.md` says to stop and
     ask; `tcS3WD`'s access date was inferred, not asked (issue 23).
