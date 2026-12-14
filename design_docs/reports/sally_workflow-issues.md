@@ -957,3 +957,20 @@ two merge.
 Met again: issue 43 (chktex warning 12, five sentences of the short form
 that start with a command or "dreamfly"; each now starts its own source
 line).
+
+### 49. The teaser's template is named but not there
+
+- **Where:** `tex/AGENTS.md` ("Topic files", the teaser: "`docs/example-acm/main.tex`
+  shows where it goes"), at the report's figures (2026-12-14, after the
+  sync of issue 18 by dreamfly PR #20).
+- **What:** `docs/example-acm/main.tex` has no `teaserfigure`, so it shows
+  nothing about where a teaser goes. The template is the project's own,
+  not managed, so a sync cannot add one; and nothing says whether the
+  teaser goes before or after the abstract and keywords (`acmart` sets it
+  under the authors either way).
+- **Meanwhile:** the report puts its teaser after the keywords and just
+  before `\maketitle`, with a comment naming the topic.
+- **Possible fix:** sally_workflow's seeded `example-acm` gains a
+  placeholder teaser (labelled for the `example` topic), and the guide
+  says "after the abstract and keywords, before `\maketitle`"; dreamfly's
+  copy is then updated to match.

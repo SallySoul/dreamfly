@@ -70,6 +70,7 @@ session.
 | 2026-12-14 | The frame-time figure, `…:fig:frametime` (Step 3 review; recommended: draw it from paired headless runs with one feature disabled at a time, with the windowed total beside them as the budget check): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §4, `…:fig:frametime` |
 | 2026-12-14 | `nonacm` (Step 4; asked whether to add it, with the recommendation to add it): the owner chose "Add nonacm (Recommended)". The report is `\documentclass[sigconf,nonacm]{acmart}`: no ACM journal block, copyright or reference format; nothing claims it was published. Closes Open question 8 and the item in `tex/WORKFLOW-project.md`. | §1; §5; Step 4 |
 | 2026-12-14 | Issue 18 for Step 4 (asked how to handle the managed guides' "a short form has no figures"): the owner chose "Fix in parallel (Recommended)". The fix is made in sally_workflow while Step 4 writes the text without figures; the figures are added after the sync merges into `main`. | §5; Step 4 |
+| 2026-12-14 | Where the report's teaser lives (asked at the review of sally_workflow#10, the issue-18 fix): the owner chose "In main.tex (Recommended)". Under `acmart` the teaser is a `teaserfigure` in the document's `main.tex`, before `\maketitle`, labelled `<topic>:short:fig:teaser`, a `\figureplaceholder` until made; the short form does not refer to it by number (`tex/AGENTS.md`, "Topic files", synced by PR #20). Here `procedural-landscape:short:fig:teaser`, in `tex/docs/report/main.tex`, replaces the planned `…:short:fig:frame`. | §4; §5; Step 4 |
 
 ## Summary
 
@@ -377,7 +378,7 @@ footnotes.
 
 | Label | Section | Caption (draft) | Needs |
 |---|---|---|---|
-| `procedural-landscape:fig:frame` | 1 | A frame of the fly-through: snow-capped peaks above dark conifer forest in the valleys. | A `--screenshot` pose from the application (reproducibility: `tex/WORKFLOW-project.md`, later) |
+| `procedural-landscape:fig:frame` | 1 | A frame of the fly-through: snow-capped peaks above dark conifer forest in the valleys. In the short form, the report's teaser, `procedural-landscape:short:fig:teaser`, in `tex/docs/report/main.tex` (owner, 2026-12-14, Decisions). | A `--screenshot` pose from the application (reproducibility: `tex/WORKFLOW-project.md`, later) |
 | `procedural-landscape:fig:heightfield-march` | 2 | A ray marching a height field: steps proportional to its height above the terrain, refined where it crosses. | A 2D profile of the terrain, the ray and its sample points; the shared vocabulary (below) |
 | `procedural-landscape:fig:octaves` | 3 | Terrain profiles by octave: the height along one line after 1, 2, 4 and all octaves of fbm, with and without slope damping. | The CPU height function sampled along a line |
 | `procedural-landscape:fig:forest` | 4 | The tree layer: tree distance functions placed by domain repetition with a random offset per cell, inside the canopy band. | A 2D section through cells, trees and the band |
@@ -417,13 +418,13 @@ singled out, are the last thing to cut.
 It cuts whole subjects (camera, the precision note) before cutting
 conditions or citations. It stands alone: no `\shardref` to its own long
 form, and labels `procedural-landscape:short:…`. **Figures:** the
-short form carries the report's figures (owner, Q6): the teaser
-(`procedural-landscape:short:fig:frame`) and those of §4's figures the
-page budget keeps, under `:short:` labels. `tex/AGENTS.md` says today
-that a short form has no figures; the owner wants that changed in
-sally_workflow, not a dreamfly exception (issue 18). Until the change is
-synced, the short form's figures are planned here and Step 4 waits for
-the sync before adding them, or asks. Step 4 states its measured length
+short form carries the report's figures (owner, Q6; sally_workflow's
+issue 18, synced by PR #20): §4's four other figures, in `short.tex`
+under `procedural-landscape:short:fig:…` labels, and the teaser,
+`procedural-landscape:short:fig:teaser`, a `teaserfigure` in
+`tex/docs/report/main.tex` before `\maketitle` whose caption states the
+figure vocabulary and which `short.tex` does not `\ref` (owner,
+2026-12-14, Decisions; `tex/AGENTS.md`, "Topic files"). Step 4 states its measured length
 in pages of `sigconf`.
 
 ### 6. Redundancy pass
@@ -744,11 +745,9 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     explanation, the 3\% shading share, the measurement of each lever
     not kept, and **the precision note, whole** (owner's brief: cut
     first).
-  - **Figures** wait for sally_workflow's fix to issue 18 (owner,
-    Decisions: "Fix in parallel"). Planned: `…:short:fig:frame`, and
-    `…:short:fig:heightfield-march`, `…:short:fig:octaves`,
-    `…:short:fig:forest` and `…:short:fig:frametime` as far as the page
-    budget keeps them.
+  - **Figures** were left out of this PR until sally_workflow's fix to
+    issue 18 was synced (owner, Decisions: "Fix in parallel"); they were
+    added by the next PR (below).
   - **Code:** `scene.wgsl`'s sun-disc comment now says 0.89–1.15° across,
     as Step 3's review found; nothing else in the code changed.
   - **Independent read** (a read-only subagent given both forms, §5,
@@ -767,6 +766,20 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     `quilez2008ellipsoid` says "in general"; the short form says "in
     general".
   - Logged: issues 46–48; 43 met again.
+  - **Figures** (2026-12-14, after the sync, PR #20). The teaser
+    `…:short:fig:teaser` (6 cm, full width) in `tex/docs/report/main.tex`
+    before `\maketitle`, its caption stating the figure vocabulary, with
+    a comment naming the topic; `…:short:fig:heightfield-march`,
+    `…:short:fig:octaves`, `…:short:fig:forest` and
+    `…:short:fig:frametime` in `short.tex` as `\figureplaceholder`
+    floats, with the long form's descriptions and captions (the
+    vocabulary sentence moved from the height-field caption to the
+    teaser's), each referred to in the text. All four kept: the page
+    budget holds them. **Measured length:** the text and its floats run
+    from page 1 to the bottom of page 7's left column, with Table 2 and
+    the frame-time figure at the top of the right column, about 6.75
+    pages of `sigconf`, inside the owner's 6–7 and under 8 without
+    citations; with the references, 8 pages. Logged: issue 49.
 
 ## Open questions
 

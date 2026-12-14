@@ -200,5 +200,6 @@ owner 2026-12-14), and its short form,
 owner's review). The short form is the body of the report,
 `tex/docs/report/main.tex` (`\documentclass[sigconf,nonacm]{acmart}`),
 built by `make -C tex check-doc DOC=report` into
-`build/tex/docs/report/`. Its figures are not in yet: they wait for
-sally_workflow's fix to issue 18 (a short form may have figures).
+`build/tex/docs/report/`. Its figures are placeholders: four in
+`short.tex`, and the teaser in `tex/docs/report/main.tex` (`acmart`
+sets a teaser only before `\maketitle`).
