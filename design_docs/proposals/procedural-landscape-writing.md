@@ -487,7 +487,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - [x] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2; PR #18). §4,
   citing only approved keys; independent read before hand-over. **Owner
   review.**
-- [ ] **Step 4: Short form and report** (roadmap 6.1). §5, from the
+- [x] **Step 4: Short form and report** (roadmap 6.1; PR #19). §5, from the
   approved long form; `tex/docs/report/main.tex`; independent read.
   **Owner review.**
 - [ ] **Step 7: Hand-over.** Status Implemented; update the index.
@@ -711,7 +711,8 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     header; and `fig:frametime`'s placeholder and caption redrawn as
     paired headless runs with the windowed total beside them.
 
-- **Step 4 / short form and report** (2026-12-14, roadmap item 6.1).
+- **Step 4 / short form and report** (2026-12-14, roadmap item 6.1,
+  PR #19).
   `short.tex`, written only from the approved `long.tex`, in §4's order;
   `tex/docs/report/main.tex`, copied from `docs/example-acm`, as
   `\documentclass[sigconf,nonacm]{acmart}` (owner, Decisions), titled
