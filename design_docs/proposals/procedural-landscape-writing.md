@@ -459,7 +459,7 @@ Each step is one PR and ends at an owner gate (`tex/WORKFLOW.md`,
 under Decisions. The step's own PR ticks it and adds its PR number.
 Numbers follow the workflow's stages; a design write-up has no stage 6.
 
-- [ ] **Step 1: Reference list** (roadmap 4.1; needs 3.1 synced). §3;
+- [x] **Step 1: Reference list** (roadmap 4.1; needs 3.1 synced; PR #14). §3;
   add the topic to `architecture.md` ("Writing"). **Owner review.**
 - [ ] **Step 2: Code** (roadmap 3.2 and 4.2): app-mvp.md's steps 1–3,
   under that proposal and its reviews ("The code stage"). Ticked here
@@ -485,7 +485,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
   (`sigconf`).
   Merged at Proposed (PR #6); accepted by the owner after the merge,
   2026-12-13 (Decisions), recorded with app-mvp.md's step 1.
-- **Step 1 / reference list** (2026-12-13, roadmap item 4.1).
+- **Step 1 / reference list** (2026-12-13, roadmap item 4.1, PR #14).
   `references.tex` with 17 new keys, each added by `bib-add`: papers by
   DOI `amanatides1984ray`, `hart1989ray`, `keinert2014enhanced`,
   `musgrave1989synthesis`, `perlin1985image`, `perlin2002improving`
