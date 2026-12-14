@@ -1166,7 +1166,7 @@ against what was measured:
   - Beyond the Layout: nothing new; the forest layout test and the
     test helper `scene_compute` live in `src/scene.rs`.
 - **After Implemented: sources by key, and `--bench`'s summary**
-  (2026-12-14, PR #PRNUM; roadmap step 4's tick; Changes).
+  (2026-12-14, PR #17; roadmap step 4's tick; Changes).
   - **`--bench` reported the time requested, and passed a cut-short
     run.** The owner's windowed `--bench 60` recorded 1,066 frames
     (the window closed early) and was labelled "60 s"; with every
@@ -1343,12 +1343,12 @@ against what was measured:
   penumbra is `16 × dy / s` (it was `10 × 0.35 × dy / s`, about 16°
   wide, which a long march turns into broad darkening); a test compares
   it with a 20 km reference (Validation; Step notes, "Long shadows").
-- 2026-12-14 (after Implemented, PR #PRNUM): `--bench`'s summary reports
+- 2026-12-14 (after Implemented, PR #17): `--bench`'s summary reports
   the time recorded and its frame count, not only the time requested; a
   run that records under 99% of the requested time is cut short and, in
   the window, a FAIL (Validation, "Frame rate"; Step notes, "After
   Implemented").
-- 2026-12-14 (after Implemented, PR #PRNUM): every `Source:` line names
+- 2026-12-14 (after Implemented, PR #17): every `Source:` line names
   its `dreamfly.bib` key where it has one, and `check_sources.py` checks
   that the key's entry has the line's link and that no link alone has an
   entry (Design, "Sources in the code").

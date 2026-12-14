@@ -263,7 +263,7 @@ under Changes.
   proposal's Decisions): wgpu cited at `v30.0.2` as `{gfx-rs
   contributors}`; iq as `Quilez, Iñigo` everywhere. Logged: issues 22–25;
   6, 11, 13–15 fixed, 12, 16, 19, 20 partly fixed.
-- **Step 4** (ticked 2026-12-14, PR #PRNUM): item 4.1, the reference list,
+- **Step 4** (ticked 2026-12-14, PR #17): item 4.1, the reference list,
   merged in PR #14; item 4.2, app-mvp.md's steps 2, 3a and 3b, in PRs #8,
   #10, #13, #12 and #15 (app-mvp.md is Implemented). Ticked in the PR
   that readies the code for step 5: every `Source:` line names its
