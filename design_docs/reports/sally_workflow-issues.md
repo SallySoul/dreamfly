@@ -405,6 +405,7 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   step 4 waits for this fix to be synced before adding them.
 - **Fix wanted:** allow figures in a short form (`tex/AGENTS.md`, "Topic
   files"; `tex/WORKFLOW.md` stage 4), with `<topic>:short:fig:…` labels.
+- **Fixed** in sally_workflow `b6f4ed0` (#10), synced by dreamfly #20 (2026-12-14): a short form may have figures, floats in its `short.tex` labelled `<topic>:short:fig:…`; there is no figures shard, and a document's `main.tex` holds one figure only, its `acmart` teaser, before `\maketitle`, labelled `<topic>:short:fig:teaser` and not `\ref`'d by the short form (owner, 2026-12-14). `selftest/teaser` builds a placeholder teaser in an `acmart` document.
 
 ### 19. `bib-add PDF=` is read relative to `tex/`
 
@@ -900,7 +901,8 @@ are issues 11 and 12.
 Marked in place above, each with its sally_workflow commit:
 
 - Fixed: 6, 11, 13, 14, 15 (sally_workflow `88b6f59`, `da8a549`,
-  `a9952fa`; synced by dreamfly #9, 2026-12-13).
+  `a9952fa`; synced by dreamfly #9, 2026-12-13); 18 (sally_workflow
+  `b6f4ed0`; synced by dreamfly #20, 2026-12-14).
 - Partly fixed: 12 (guide only), 16, 19, 20 (what remains is said in
   each).
 

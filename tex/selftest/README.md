@@ -6,7 +6,8 @@ document checks as `make check` on these files and requires each to fail for
 the stated reason (see the `selftest/*` targets in `../Makefile`); one,
 `shardref-placeholder`, must instead pass `check-doc` and report its
 placeholder (and fail `arxiv-smoke`), and one, `figureplaceholder`, must
-pass and report its figure placeholder. They are
+pass and report its figure placeholder, as must `teaser`, an `acmart`
+teaser. They are
 not real shards or documents: `make check` does not see them. The `bib/`
 fixtures are hand-broken bibliographies of made-up entries, run through
 `bib-check`.
@@ -24,6 +25,7 @@ fixtures are hand-broken bibliographies of made-up entries, run through
 | `docs/shardref-placeholder/` (`shards/shardref-missing-label/long.tex`) | does not fail: must pass and list the placeholder with file and line |
 | `docs/shardref-placeholder/`, via `arxiv-smoke` | `arxiv-smoke`: a `\shardref` placeholder left in the flattened document |
 | `docs/figureplaceholder/` | does not fail: must pass and list the `\figureplaceholder` at the line of the macro (13), not of its description's end |
+| `docs/teaser/` | does not fail: an `acmart` `teaserfigure` placeholder before `\maketitle` must pass and be listed, at the line of `\maketitle` (26), where `acmart` typesets it |
 | `bib/no-source.bib` | `bib-check`: entry with no `doi`, `eprint` or `url` |
 | `bib/unsorted.bib` | `bib-check`: entries not sorted by key |
 | `bib/bad-key.bib` | `bib-check`: key does not follow `<surname><year><word>` |

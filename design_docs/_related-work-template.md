@@ -159,7 +159,9 @@ figure will have, in the shared vocabulary (`tex/WORKFLOW.md`).
 
 A related-work section for an ACM conference paper (`acmart`, two
 columns), written from the approved long form; target length <length>.
-What it keeps and how it is ordered. Stands alone: no figures, no
+What it keeps and how it is ordered. Its figures, if any (a related-work
+section rarely needs one), each with caption and label
+(`<topic>:short:fig:…`); they are floats in `short.tex`. Stands alone: no
 `\shardref` to its own long form.
 
 ### 6. Redundancy pass (optional)

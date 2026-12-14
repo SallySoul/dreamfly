@@ -460,7 +460,7 @@ expect-output = out=`$(SELFTEST_MAKE) $(1) 2>&1`; status=$$?; \
 SELFTESTS := selftest/undefined-ref selftest/undefined-cite selftest/chktex selftest/usepackage \
   selftest/duplicate-label selftest/overfull selftest/no-shardtopic \
   selftest/shardref-missing-label selftest/shardref-placeholder \
-  selftest/arxiv-shardref-placeholder selftest/figureplaceholder \
+  selftest/arxiv-shardref-placeholder selftest/figureplaceholder selftest/teaser \
   selftest/bib-no-source selftest/bib-unsorted selftest/bib-bad-key \
   selftest/bib-duplicate-url selftest/bib-manual-webpage
 .PHONY: $(SELFTESTS)
@@ -524,6 +524,12 @@ selftest/arxiv-shardref-placeholder: texlive-version
 # check lists it at the line of the macro, not of the description's end.
 selftest/figureplaceholder: texlive-version
 	@$(call expect-output,check-doc/figureplaceholder,^  at selftest/docs/figureplaceholder/main.tex:13$$)
+
+# An acmart teaser: a \figureplaceholder in a teaserfigure before \maketitle
+# passes, the abstract's \ref to it resolves, and it is listed at the line of
+# \maketitle, where acmart typesets it.
+selftest/teaser: texlive-version
+	@$(call expect-output,check-doc/teaser,^  at selftest/docs/teaser/main.tex:26$$)
 
 # Hand-broken bibliographies (made-up entries, not real references): an
 # entry without doi, eprint or url; two entries out of order; a key that

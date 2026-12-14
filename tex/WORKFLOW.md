@@ -229,8 +229,14 @@ Thesis style: full definitions, statements and reasoning.
 ### 4. Short form
 
 Written **only from the approved long form** (STYLE.md §7). It stands
-alone: no figures and no `\shardref` to its own long form. Its labels
-are `<topic>:short:…`. Aim for the proposal's length target; state the
+alone: no `\shardref` to its own long form. Its labels are
+`<topic>:short:…`. It may have figures: floats in `short.tex` itself
+(not in the document's `main.tex`, not in a separate shard), labelled
+`<topic>:short:fig:…`, `\figureplaceholder`s until made, in the topic's
+figure vocabulary. The one exception is an `acmart` teaser: it is in the
+document's `main.tex`, before `\maketitle`, labelled
+`<topic>:short:fig:teaser`, and the short form does not `\ref` it
+(AGENTS.md, "Topic files"). Aim for the proposal's length target; state the
 measured length (columns of `acmart`) in the hand-over and Step notes.
 A related-work short form is the related-work section of
 a conference paper in the field
@@ -328,7 +334,8 @@ looks like), so readers learn it once. The scope proposal fixes it
 which reuse it until a figures proposal replaces it. Once set, it is
 written in `tex/WORKFLOW-project.md`. State the vocabulary once, in the
 caption of the topic's first figure, and repeat it in the long form's
-header comment.
+header comment. A short form stands alone, so the caption of its first
+figure states the vocabulary too (the teaser's, when there is one).
 
 **Where a topic is.** To find a topic's current stage:
 
