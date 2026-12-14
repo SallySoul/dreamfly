@@ -1,0 +1,28 @@
+{
+  "topic": "procedural-landscape",
+  "proposal": "design_docs/proposals/report-figures.md",
+  "figures": {
+    "octaves": {
+      "kind": "derived",
+      "command": "cargo run --release -- --figures octaves",
+      "data": "octaves-data.tex",
+      "drawing": "octaves.tex",
+      "function": "terrain::profile_height(x, z, octaves, damped)",
+      "line": {
+        "from": [0, 0],
+        "to": [0, 4000],
+        "why": "the start pose 0,0,0 along its heading (+z): the valley the flight begins in and the peaks ahead",
+        "step_m": 1
+      },
+      "octaves": [1, 2, 4, 11],
+      "damped": [true, false],
+      "simplification": {
+        "method": "Douglas-Peucker on the vertical distance, which is at least the perpendicular one",
+        "tolerance_pt": 0.05,
+        "panel_height_pt": 28,
+        "y_range_m": [200, 2100],
+        "tolerance_m": 3.392857142857143
+      }
+    }
+  }
+}

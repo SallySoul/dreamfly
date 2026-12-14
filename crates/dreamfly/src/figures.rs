@@ -1,0 +1,598 @@
+//! `--figures`: the report's figures, made from the application's own code
+//! (design_docs/proposals/report-figures.md).
+//!
+//! Each figure's numbers are written as a small generated `.tex` file of
+//! inline pgfplots tables, `<name>-data.tex`, which a hand-written drawing
+//! file beside it, `<name>.tex`, `\input`s and draws (§1). The files live in
+//! `tex/figures/<topic>/`, with a `manifest.json` saying what made each one
+//! (§2). They are committed, an exception to "generated output goes to
+//! `build/`" (`AGENTS.md`, "Conventions"), and `--check` keeps them honest:
+//! it regenerates them into `build/` and compares (§7).
+//!
+//! ```text
+//! dreamfly --figures [NAME…] [--out DIR] [--check DIR]
+//! ```
+//!
+//! Made so far: `octaves` (step 1). The others are refused with the step
+//! that adds them.
+
+use crate::terrain;
+use std::fmt::Write as _;
+use std::path::PathBuf;
+
+/// Where `--figures` writes when no `--out` is given (repo-root `build/`):
+/// never into `tex/` unless asked for.
+pub const DEFAULT_OUT: &str = "build/figures";
+
+/// The topic every figure so far belongs to: its files are in
+/// `<out>/<TOPIC>/`.
+const TOPIC: &str = "procedural-landscape";
+
+/// The figures the proposal plans, and the step that adds each one not
+/// made yet.
+const PLANNED: &[(&str, &str)] = &[
+    ("octaves", "step 1"),
+    ("heightfield-march", "step 2"),
+    ("forest", "step 3"),
+    ("teaser", "step 4"),
+    ("frametime", "step 5"),
+];
+
+/// The figures this build can make. With no `NAME`, all of them that are
+/// derived (computed from the code; report-figures.md §1).
+const MADE: &[&str] = &["octaves"];
+
+/// `--figures` and its options.
+#[derive(Debug, PartialEq)]
+pub struct Options {
+    /// The figures to make; empty means every derived one.
+    pub names: Vec<String>,
+    /// Where to write: `<out>/<topic>/…`.
+    pub out: PathBuf,
+    /// With `--check DIR`: compare what was written with `DIR/<topic>/…`.
+    pub check: Option<PathBuf>,
+}
+
+impl Options {
+    pub fn new() -> Self {
+        Self {
+            names: Vec::new(),
+            out: DEFAULT_OUT.into(),
+            check: None,
+        }
+    }
+
+    /// `--figures [NAME…] [--out DIR] [--check DIR]`, the arguments after
+    /// `--figures`.
+    pub fn parse(args: &[String]) -> Result<Self, String> {
+        let mut options = Self::new();
+        let mut args = args.iter();
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--out" => options.out = args.next().ok_or("--out takes a directory")?.into(),
+                "--check" => {
+                    options.check = Some(args.next().ok_or("--check takes a directory")?.into())
+                }
+                flag if flag.starts_with('-') => {
+                    return Err(format!("unrecognized --figures option: {flag}"));
+                }
+                name => {
+                    match PLANNED.iter().find(|(planned, _)| *planned == name) {
+                        None => {
+                            let names: Vec<_> = PLANNED.iter().map(|(n, _)| *n).collect();
+                            return Err(format!(
+                                "no figure named {name}; the figures are {}",
+                                names.join(", ")
+                            ));
+                        }
+                        Some((_, step)) if !MADE.contains(&name) => {
+                            return Err(format!(
+                                "the {name} figure is not made yet \
+                                 (report-figures.md, {step})"
+                            ));
+                        }
+                        Some(_) => {}
+                    }
+                    if !options.names.iter().any(|n| n == name) {
+                        options.names.push(name.to_string());
+                    }
+                }
+            }
+        }
+        Ok(options)
+    }
+}
+
+/// How `--check` compares a generated file with the committed one
+/// (report-figures.md §7).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(not(test), allow(dead_code))]
+enum Compare {
+    /// Data computed on the CPU: byte for byte.
+    Exact,
+    /// Data from the GPU (from step 2): the same text, but each number
+    /// within this many units (1 mm, as the data is in meters), so that a
+    /// last-bit difference in a GPU's arithmetic does not fail the check.
+    Numbers(f64),
+}
+
+/// One generated file: its name in `<out>/<topic>/` and its text.
+struct Generated {
+    file: String,
+    text: String,
+    compare: Compare,
+}
+
+/// Makes the figures `options` names, writes them under `options.out`, and
+/// with `--check` compares them with the committed ones.
+pub fn run(options: Options) -> Result<(), String> {
+    let names: Vec<&str> = if options.names.is_empty() {
+        MADE.to_vec()
+    } else {
+        options.names.iter().map(String::as_str).collect()
+    };
+    let mut files = Vec::new();
+    for name in &names {
+        match *name {
+            "octaves" => files.push(Octaves::compute().data_file()),
+            other => unreachable!("{other} is refused by Options::parse"),
+        }
+    }
+    // The manifest has every derived figure's entry whichever were asked
+    // for: they are fixed descriptions of the inputs, cheap to write.
+    files.push(Generated {
+        file: "manifest.json".into(),
+        text: manifest(),
+        compare: Compare::Exact,
+    });
+
+    let dir = options.out.join(TOPIC);
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    for f in &files {
+        let path = dir.join(&f.file);
+        std::fs::write(&path, &f.text)
+            .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+        println!("wrote {}", path.display());
+    }
+
+    let Some(check) = options.check else {
+        return Ok(());
+    };
+    let committed = check.join(TOPIC);
+    let mut stale = Vec::new();
+    for f in &files {
+        let path = committed.join(&f.file);
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        if let Err(why) = same(&f.text, &old, f.compare) {
+            stale.push(format!("{}: {why}", path.display()));
+        }
+    }
+    if stale.is_empty() {
+        println!(
+            "figures: {} file(s) in {} match the code",
+            files.len(),
+            committed.display()
+        );
+        Ok(())
+    } else {
+        Err(format!(
+            "these derived figure files no longer match the code:\n  {}\n\
+             regenerate them with `cargo run --release -- --figures --out {}` \
+             and read the figures again",
+            stale.join("\n  "),
+            check.display()
+        ))
+    }
+}
+
+/// Whether `new` and `old` agree under `compare`; if not, where they first
+/// differ.
+fn same(new: &str, old: &str, compare: Compare) -> Result<(), String> {
+    if old.is_empty() {
+        return Err("missing or empty".into());
+    }
+    match compare {
+        Compare::Exact if new == old => Ok(()),
+        Compare::Exact => {
+            let line = new
+                .lines()
+                .zip(old.lines())
+                .position(|(a, b)| a != b)
+                .unwrap_or(new.lines().count().min(old.lines().count()));
+            Err(format!("differs from line {}", line + 1))
+        }
+        Compare::Numbers(tolerance) => {
+            let a: Vec<_> = new.split_whitespace().collect();
+            let b: Vec<_> = old.split_whitespace().collect();
+            if a.len() != b.len() {
+                return Err(format!("{} words, not {}", a.len(), b.len()));
+            }
+            for (x, y) in a.iter().zip(&b) {
+                match (x.parse::<f64>(), y.parse::<f64>()) {
+                    (Ok(u), Ok(v)) if (u - v).abs() <= tolerance => {}
+                    (Ok(u), Ok(v)) => return Err(format!("{v} is now {u}")),
+                    _ if x == y => {}
+                    _ => return Err(format!("{y} is now {x}")),
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+/// `manifest.json`: per generated file, what made it (report-figures.md
+/// §2). Written whole, in a fixed order, so it compares byte for byte.
+/// Derived figures record no commit: the check proves they match every
+/// commit at which it passes.
+fn manifest() -> String {
+    let o = Octaves::layout();
+    format!(
+        r#"{{
+  "topic": "{TOPIC}",
+  "proposal": "design_docs/proposals/report-figures.md",
+  "figures": {{
+    "octaves": {{
+      "kind": "derived",
+      "command": "cargo run --release -- --figures octaves",
+      "data": "octaves-data.tex",
+      "drawing": "octaves.tex",
+      "function": "terrain::profile_height(x, z, octaves, damped)",
+      "line": {{
+        "from": [{x0}, {z0}],
+        "to": [{x0}, {z1}],
+        "why": "the start pose 0,0,0 along its heading (+z): the valley the flight begins in and the peaks ahead",
+        "step_m": {step}
+      }},
+      "octaves": [{octaves}],
+      "damped": [true, false],
+      "simplification": {{
+        "method": "Douglas-Peucker on the vertical distance, which is at least the perpendicular one",
+        "tolerance_pt": {tol_pt},
+        "panel_height_pt": {panel},
+        "y_range_m": [{ymin}, {ymax}],
+        "tolerance_m": {tol_m}
+      }}
+    }}
+  }}
+}}
+"#,
+        x0 = LINE_X,
+        z0 = 0,
+        z1 = LINE_LENGTH,
+        step = 1,
+        octaves = OCTAVES.map(|n| n.to_string()).join(", "),
+        tol_pt = TOLERANCE_PT,
+        panel = PANEL_HEIGHT_PT,
+        ymin = o.ymin,
+        ymax = o.ymax,
+        tol_m = o.tolerance_m(),
+    )
+}
+
+// --- The octaves figure (report-figures.md §3.1) ---------------------------
+
+/// The profile line: `x = LINE_X`, `z` from 0 to `LINE_LENGTH` meters,
+/// sampled every meter. It starts at the start pose (`0,0,0`) and runs
+/// along its heading, `+z`: over the valley the flight begins in and up the
+/// peaks ahead, the start screenshot's view.
+const LINE_X: f32 = 0.0;
+const LINE_LENGTH: u32 = 4000;
+
+/// The octave counts of the four panels: 1, 2, 4, and all the shader uses
+/// near the camera.
+const OCTAVES: [u32; 4] = [1, 2, 4, terrain::MAX_OCTAVES];
+
+/// Each panel's plot height in TeX points, as the drawing sets it
+/// (`\dfOctavesPanelHeight`, written into the data file so the two cannot
+/// differ): about 1 cm, so the four panels with the x axis fill the 5 cm
+/// the placeholder planned.
+const PANEL_HEIGHT_PT: f64 = 28.0;
+
+/// The drawn line is within this many points of the function at the
+/// printed size (report-figures.md §3.1).
+const TOLERANCE_PT: f64 = 0.05;
+
+/// One profile's vertices as `(s, h)`: the distance along the line and the
+/// height, both in meters; `h` is `profile_height` at that point, exactly.
+type Vertices = Vec<(u32, f32)>;
+
+/// The figure's data: for each octave count, the damped and the undamped
+/// profile, each simplified to its vertices.
+pub struct Octaves {
+    layout: Layout,
+    /// `(octaves, damped, vertices)`.
+    curves: Vec<(u32, bool, Vertices)>,
+}
+
+/// The shared vertical range of the panels and the tolerance it gives.
+struct Layout {
+    ymin: f64,
+    ymax: f64,
+}
+
+impl Layout {
+    /// 0.05 pt at the printed size, in meters of height: the vertical scale
+    /// is the panel's height over the y range. The vertical distance is
+    /// independent of the figure's width, so the bound holds in the
+    /// report's column and in the long form's wider article build alike.
+    fn tolerance_m(&self) -> f64 {
+        TOLERANCE_PT * (self.ymax - self.ymin) / PANEL_HEIGHT_PT
+    }
+}
+
+impl Octaves {
+    /// The 1 m samples of one profile: `h` at `s = 0, 1, …, LINE_LENGTH`.
+    fn samples(octaves: u32, damped: bool) -> Vec<f32> {
+        (0..=LINE_LENGTH)
+            .map(|s| terrain::profile_height(LINE_X, s as f32, octaves, damped))
+            .collect()
+    }
+
+    /// The y range, fixed so the manifest can state it without sampling:
+    /// every profile's lowest and highest point, rounded out to 100 m
+    /// (`octaves_layout_covers_every_profile` checks it).
+    fn layout() -> Layout {
+        Layout {
+            ymin: 200.0,
+            ymax: 2100.0,
+        }
+    }
+
+    pub fn compute() -> Self {
+        let layout = Self::layout();
+        let tolerance = layout.tolerance_m();
+        let mut curves = Vec::new();
+        for &octaves in &OCTAVES {
+            for damped in [true, false] {
+                let h = Self::samples(octaves, damped);
+                let keep = simplify(&h, tolerance);
+                let vertices = keep.into_iter().map(|i| (i as u32, h[i])).collect();
+                curves.push((octaves, damped, vertices));
+            }
+        }
+        Self { layout, curves }
+    }
+
+    /// The pgfplots table's macro name for one curve, e.g.
+    /// `\dfOctavesDampedOne`.
+    fn table_name(octaves: u32, damped: bool) -> String {
+        let count = match octaves {
+            1 => "One",
+            2 => "Two",
+            4 => "Four",
+            11 => "Eleven",
+            n => unreachable!("no table name for {n} octaves"),
+        };
+        let kind = if damped { "Damped" } else { "Undamped" };
+        format!("\\dfOctaves{kind}{count}")
+    }
+
+    /// `octaves-data.tex`. Heights are written in the shortest form that
+    /// reads back as the same `f32` (Rust's `Display`), so every plotted
+    /// vertex is an exact value of the function.
+    fn data_file(&self) -> Generated {
+        let mut t = String::new();
+        t.push_str(
+            "% Generated by `cargo run --release -- --figures octaves`; do not edit.\n\
+             % Inputs and provenance: manifest.json.\n",
+        );
+        let _ = writeln!(
+            t,
+            "% The terrain's height h in meters along the line x = {LINE_X}, z = s for\n\
+             % s from 0 to {LINE_LENGTH} m (the start pose along +z), after 1, 2, 4 and\n\
+             % {} octaves, with the slope damping and without; sampled every 1 m and\n\
+             % simplified (Douglas-Peucker) to within {TOLERANCE_PT} pt at the printed size.",
+            terrain::MAX_OCTAVES
+        );
+        let _ = writeln!(t, "\\def\\dfOctavesYmin{{{}}}", self.layout.ymin);
+        let _ = writeln!(t, "\\def\\dfOctavesYmax{{{}}}", self.layout.ymax);
+        let _ = writeln!(t, "\\def\\dfOctavesPanelHeight{{{PANEL_HEIGHT_PT}pt}}");
+        for (octaves, damped, vertices) in &self.curves {
+            t.push_str("\\pgfplotstableread{\ns h\n");
+            for (s, h) in vertices {
+                let _ = writeln!(t, "{s} {h}");
+            }
+            let _ = writeln!(t, "}}{}", Self::table_name(*octaves, *damped));
+        }
+        Generated {
+            file: "octaves-data.tex".into(),
+            text: t,
+            compare: Compare::Exact,
+        }
+    }
+}
+
+/// Douglas–Peucker simplification of the polyline `(i, h[i])`, measuring
+/// each sample's vertical distance from the chord (at least its
+/// perpendicular distance, so the result is within `tolerance` either
+/// way): the indices of the vertices kept, first and last included, in
+/// order. Every sample is then within `tolerance` of the line through the
+/// kept vertices.
+///
+/// Source: https://doi.org/10.3138/FM57-6770-U75U-7727
+/// (Douglas and Peucker, "Algorithms for the reduction of the number of
+/// points required to represent a digitized line or its caricature", The
+/// Canadian Cartographer 10(2), 1973. No `dreamfly.bib` key yet.)
+fn simplify(h: &[f32], tolerance: f64) -> Vec<usize> {
+    let mut keep = vec![false; h.len()];
+    if h.is_empty() {
+        return Vec::new();
+    }
+    let last = h.len() - 1;
+    keep[0] = true;
+    keep[last] = true;
+    let mut spans = vec![(0, last)];
+    while let Some((a, b)) = spans.pop() {
+        if b <= a + 1 {
+            continue;
+        }
+        let (worst, distance) = ((a + 1)..b)
+            .map(|i| (i, chord_distance(h, a, b, i)))
+            .fold((a, -1.0), |w, c| if c.1 > w.1 { c } else { w });
+        if distance > tolerance {
+            keep[worst] = true;
+            spans.push((a, worst));
+            spans.push((worst, b));
+        }
+    }
+    (0..h.len()).filter(|&i| keep[i]).collect()
+}
+
+/// `|h[i] - chord(i)|`, the chord being the straight line from `(a, h[a])`
+/// to `(b, h[b])`; in `f64`, as a reader measures the printed line.
+fn chord_distance(h: &[f32], a: usize, b: usize, i: usize) -> f64 {
+    let t = (i - a) as f64 / (b - a) as f64;
+    let chord = h[a] as f64 + t * (h[b] as f64 - h[a] as f64);
+    (h[i] as f64 - chord).abs()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn parses_options() {
+        assert_eq!(Options::parse(&[]), Ok(Options::new()));
+        let mut expected = Options::new();
+        expected.names = vec!["octaves".into()];
+        expected.out = "tex/figures".into();
+        expected.check = Some("x".into());
+        assert_eq!(
+            Options::parse(&args(&["octaves", "--out", "tex/figures", "--check", "x"])),
+            Ok(expected)
+        );
+        assert!(Options::parse(&args(&["clouds"])).is_err());
+        let later = Options::parse(&args(&["forest"])).unwrap_err();
+        assert!(later.contains("step 3"), "{later}");
+        assert!(Options::parse(&args(&["--out"])).is_err());
+        assert!(Options::parse(&args(&["--fast"])).is_err());
+    }
+
+    /// The damped curves' vertices are `terrain::height` itself, bit for
+    /// bit, and `profile_height(…, true)` is `height` at every 1 m sample
+    /// of every damped profile.
+    #[test]
+    fn octaves_damped_profiles_are_the_height_function() {
+        let figure = Octaves::compute();
+        for (octaves, damped, vertices) in &figure.curves {
+            for &(s, h) in vertices {
+                let expected = terrain::profile_height(LINE_X, s as f32, *octaves, *damped);
+                assert_eq!(h.to_bits(), expected.to_bits(), "{octaves} at {s}");
+                if *damped {
+                    let height = terrain::height(LINE_X, s as f32, *octaves);
+                    assert_eq!(h.to_bits(), height.to_bits(), "{octaves} at {s}");
+                }
+            }
+        }
+        for octaves in OCTAVES {
+            for (s, h) in Octaves::samples(octaves, true).into_iter().enumerate() {
+                let height = terrain::height(LINE_X, s as f32, octaves);
+                assert_eq!(h.to_bits(), height.to_bits(), "{octaves} at {s}");
+            }
+        }
+    }
+
+    /// And the written file reads back as those vertices, bit for bit.
+    #[test]
+    fn octaves_data_file_holds_the_vertices() {
+        let figure = Octaves::compute();
+        let text = figure.data_file().text;
+        assert!(text.starts_with(
+            "% Generated by `cargo run --release -- --figures octaves`; do not edit.\n\
+             % Inputs and provenance: manifest.json.\n"
+        ));
+        for (octaves, damped, vertices) in &figure.curves {
+            let name = Octaves::table_name(*octaves, *damped);
+            let end = text
+                .find(&format!("}}{name}\n"))
+                .expect("the table is there");
+            let start = text[..end].rfind("\ns h\n").expect("its header") + 5;
+            let read: Vec<(u32, f32)> = text[start..end]
+                .lines()
+                .map(|l| {
+                    let (s, h) = l.split_once(' ').unwrap();
+                    (s.parse().unwrap(), h.parse().unwrap())
+                })
+                .collect();
+            assert_eq!(&read, vertices);
+        }
+    }
+
+    /// The simplified polylines are within their tolerance of the 1 m
+    /// samples, they are much shorter, and they start and end on the line's
+    /// ends.
+    #[test]
+    fn octaves_simplified_within_tolerance() {
+        let figure = Octaves::compute();
+        let tolerance = figure.layout.tolerance_m();
+        for (octaves, damped, vertices) in &figure.curves {
+            let h = Octaves::samples(*octaves, *damped);
+            assert_eq!(vertices.first().unwrap().0, 0);
+            assert_eq!(vertices.last().unwrap().0, LINE_LENGTH);
+            let mut worst = 0.0f64;
+            for w in vertices.windows(2) {
+                let ((a, ha), (b, hb)) = (w[0], w[1]);
+                for s in a..=b {
+                    let t = (s - a) as f64 / (b - a) as f64;
+                    let line = ha as f64 + t * (hb as f64 - ha as f64);
+                    worst = worst.max((h[s as usize] as f64 - line).abs());
+                }
+            }
+            assert!(worst <= tolerance, "{octaves} {damped}: {worst} m");
+            assert!(
+                vertices.len() < 1000,
+                "{octaves} {damped}: {}",
+                vertices.len()
+            );
+            println!(
+                "octaves {octaves:2} damped {damped:5}: {:4} vertices, worst {worst:.2} m \
+                 (tolerance {tolerance:.2} m)",
+                vertices.len()
+            );
+        }
+    }
+
+    /// The fixed y range holds every profile, with less than 100 m to spare
+    /// at each end (it is the profiles' range rounded out to 100 m).
+    #[test]
+    fn octaves_layout_covers_every_profile() {
+        let layout = Octaves::layout();
+        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+        for octaves in OCTAVES {
+            for damped in [true, false] {
+                for h in Octaves::samples(octaves, damped) {
+                    lo = lo.min(h as f64);
+                    hi = hi.max(h as f64);
+                }
+            }
+        }
+        assert_eq!(layout.ymin, (lo / 100.0).floor() * 100.0, "lowest {lo}");
+        assert_eq!(layout.ymax, (hi / 100.0).ceil() * 100.0, "highest {hi}");
+    }
+
+    #[test]
+    fn simplify_keeps_corners_and_drops_lines() {
+        let h: Vec<f32> = (0..=20)
+            .map(|i| if i <= 10 { i as f32 } else { 20.0 - i as f32 })
+            .collect();
+        assert_eq!(simplify(&h, 0.01), vec![0, 10, 20]);
+        assert_eq!(simplify(&[1.0, 2.0], 0.01), vec![0, 1]);
+    }
+
+    #[test]
+    fn compares_exactly_or_within_a_millimeter() {
+        assert!(same("a 1.000\n", "a 1.000\n", Compare::Exact).is_ok());
+        assert!(same("a 1.000\n", "a 1.001\n", Compare::Exact).is_err());
+        assert!(same("a\n", "", Compare::Exact).is_err());
+        let mm = Compare::Numbers(1e-3);
+        assert!(same("t 1.0005 2", "t 1.000 2", mm).is_ok());
+        assert!(same("t 1.002 2", "t 1.000 2", mm).is_err());
+        assert!(same("u 1.000 2", "t 1.000 2", mm).is_err());
+        assert!(same("t 1.000", "t 1.000 2", mm).is_err());
+    }
+}

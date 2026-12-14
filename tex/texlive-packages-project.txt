@@ -1,0 +1,12 @@
+# TeX Live 2025 packages only dreamfly needs, beyond texlive-packages.txt
+# (tex/AGENTS.md, "Layout"): the same format, whitespace-separated names,
+# `#` starts a comment. An installer reads both lists.
+#
+# Names confirmed with `tlmgr info --list` (2026-12-14): pgf holds
+# tex/latex/pgf/frontendlayer/tikz.sty, pgfplots holds
+# tex/latex/pgfplots/pgfplots.sty (1.18.1).
+
+# preamble/dreamfly-local.sty: the report's figures
+# (design_docs/proposals/report-figures.md, section 1).
+pgf
+pgfplots

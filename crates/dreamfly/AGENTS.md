@@ -70,7 +70,14 @@ stop and ask.
   change fast with the point being shaded (the march's ball needs it):
   the clearing term is taken at the tree's foot.
 - **Output:** benchmark CSVs and screenshots go to the repo-root
-  `build/`; Cargo's output stays in `target/`.
+  `build/`; Cargo's output stays in `target/`. `--figures` writes to
+  `build/figures/` too, unless given `--out tex/figures`: the report's
+  figure data is committed there (root `AGENTS.md`, "Conventions"), and
+  the `figures` job fails when a derived file there no longer matches
+  what `--figures` generates. A change to `terrain.rs` (or anything a
+  figure reads) that changes a figure is followed by
+  `cargo run --release -- --figures --out tex/figures` in the same PR,
+  and the figure is read again.
 
 ## Conventions
 
@@ -105,7 +112,8 @@ stop and ask.
 - The steering sign: the mouse left of center (`steer < 0`) turns left,
   which is increasing heading (`mouse_left_of_center_turns_left`).
 - Checks: `python3 tools/workflow/ci.py` runs the `rust` job (fmt, clippy
-  with `-D warnings`, tests, `check_sources.py`). `cargo test` assumes a
+  with `-D warnings`, tests, `check_sources.py`) and the `figures` job
+  (`--figures --check tex/figures`). `cargo test` assumes a
   GPU (Metal on the owner's Mac; owner, 2026-12-13): the CPU-reference
   test fails when there is none.
   Opening the window and judging screenshots need the owner's Mac and are
@@ -120,4 +128,7 @@ cargo run --release -- --screenshot build/shots/<name>.png --pose X,Z,HEADING
 cargo run --release -- --bench 60                          # the frame-rate check, in a window (PASS/FAIL; a cut-short run FAILs)
 cargo run --release -- --bench 60 --headless               # offscreen cost, the same frames every run
 cargo run --release -- --bench 60 --disable shading,fog    # a feature's cost
+cargo run --release -- --figures                           # the report's figure data, into build/figures/
+cargo run --release -- --figures octaves --out tex/figures # regenerate the committed copy
+cargo run --release -- --figures --check tex/figures       # the figures job: regenerate and compare
 ```

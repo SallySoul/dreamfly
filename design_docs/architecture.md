@@ -31,15 +31,16 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 
 | File | Role |
 |---|---|
-| `src/main.rs` | Arguments: none (open the window), `--screenshot [PATH] [--pose X,Z,HEADING]`, `--bench SECONDS [--headless] [--no-vsync] [--disable LIST] [--csv PATH]` |
+| `src/main.rs` | Arguments: none (open the window), `--screenshot [PATH] [--pose X,Z,HEADING]`, `--bench SECONDS [--headless] [--no-vsync] [--disable LIST] [--csv PATH]`, `--figures [NAME…] [--out DIR] [--check DIR]` |
 | `src/app.rs` | winit event loop; one frame per redraw; the cursor's horizontal position as the steering input (ignored while egui wants the pointer); frame time as the mean interval between presents over the last second; the camera step clamped to 0.1 s |
 | `src/gpu.rs` | Instance, adapter, device (with `TIMESTAMP_QUERY` when the adapter has it); the window surface (`Fifo`; `AutoNoVsync` for `--bench --no-vsync`), its resize |
 | `src/scene.rs` | `SceneUniforms`, the cone pre-pass (`ConePass`) and its texture, the scene pass into an offscreen target, the blit pass, their GPU timestamps; the render scale; the feature toggles (`Features`); the march test |
 | `src/bench.rs` | `--bench`: the scripted flight, frame intervals and GPU times per frame, percentiles, the CSV; the headless loop and the timestamp readback |
 | `src/camera.rs` | The flight model: forward at the slider's speed, yaw rate eased towards the mouse's, roll into the turn, a fixed pitch down; height from `ground` (`terrain::h`, its fine bound, and the tallest tree where trees may stand) along the next 2 s of the path plus a clearance |
-| `src/terrain.rs` | The CPU port of `terrain.wgsl`: the height `h` from the first 9 octaves (the camera's), the bound on the octaves it leaves out, the full fbm with its gradient (tests); the lattice (a PCG hash of the cell wrapped to 256), the lattice texture made from it and its bind group |
+| `src/terrain.rs` | The CPU port of `terrain.wgsl`: the height `h` from the first 9 octaves (the camera's), the bound on the octaves it leaves out, the full fbm with its gradient (tests); `profile_height`, the height with the slope damping as a switch (the octaves figure); the lattice (a PCG hash of the cell wrapped to 256), the lattice texture made from it and its bind group |
 | `src/ui.rs` | The egui panel: "Camera speed" slider (0–80 m/s, default 40), frame-time line |
 | `src/screenshot.rs` | `--screenshot`: renders a pose offscreen at 1280×720, writes a PNG |
+| `src/figures.rs` | `--figures`: the report's figure data as pgfplots tables and `manifest.json` ([report-figures.md](proposals/report-figures.md)); so far the octaves figure (`terrain::profile_height` along a line, simplified by Douglas–Peucker); `--check` compares with the committed copies |
 | `shaders/terrain.wgsl` | The height field: value noise (lattice values from the lattice texture, a cell's four in one gather; quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
 | `shaders/scene.wgsl` | The forest (cones on a 10 m grid with a hashed offset, height and threshold per cell, in the terrain's frame, so a height field on the terrain; `forest_sdf` reads the 2×2 nearest cells); the cone pre-pass (`fs_cone`: one cone-marched ray per 4×4 pixels, its start distance); one ray per pixel: the march of terrain and forest together (`scene_ball`: the terrain's ball, or the trees' distance where less; from its block's start distance, again from the camera if that start is below the terrain or in a tree; over-relaxed steps, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting with soft shadows (a march towards the sun against the terrain, its steps growing with the distance, to 12 km or the terrain's top; a short one against the trees), the sky (gradient, sun glow and disc), height fog fading into the background before `FAR`, ACES tone map; the `FEATURE_*` toggles |
 | `shaders/blit.wgsl` | Bilinear upscale of the offscreen target to the output |
@@ -113,6 +114,20 @@ runs the scene and blit passes into a 1280×720 texture at a pose (the
 start pose, or `--pose X,Z,HEADING`: meters and degrees, at the height the
 flight model aims for there), and writes `build/shots/screenshot.png` (or
 the given path). The panel is not drawn.
+
+**`--figures [NAME…]`** writes the report's figure data
+([report-figures.md](proposals/report-figures.md)) to
+`build/figures/<topic>/` (or `--out DIR`): per figure, a generated
+`<name>-data.tex` of inline pgfplots tables, and the topic's
+`manifest.json` (each file's kind, command and inputs). So far it makes
+`octaves`: the height along the line from the start pose along +z, 4 km,
+every 1 m, after 1, 2, 4 and 11 octaves, damped (`terrain::height`
+itself) and undamped (`terrain::profile_height`), each simplified by
+Douglas–Peucker to within 0.05 pt of the 1 m samples at the printed
+vertical scale. The committed copies are in `tex/figures/` (below);
+`--check tex/figures` regenerates into `build/figures/` and compares,
+byte for byte for data computed on the CPU (within 1 mm for GPU data,
+from report-figures.md step 2), and is the `figures` job of `ci.py`.
 
 **`--bench SECONDS`** flies the camera from the start pose along a
 scripted path (80 m/s, a slow weave; `bench.rs`) for `SECONDS` after a
@@ -200,6 +215,15 @@ It has its annotated reference list,
 The short form is the body of the report,
 `tex/docs/report/main.tex` (`\documentclass[sigconf,nonacm]{acmart}`),
 built by `make -C tex check-doc DOC=report` into
-`build/tex/docs/report/`. Its figures are placeholders: four in
+`build/tex/docs/report/`. Its figures are being made from the
+application's own code ([report-figures.md](proposals/report-figures.md)):
+each is a hand-written pgfplots/TikZ drawing,
+`tex/figures/<topic>/<name>.tex`, that `\input`s the data `--figures`
+generated beside it, and both forms `\input` the same drawing into their
+own float. `preamble/dreamfly-local.sty` loads pgfplots and defines the
+figure vocabulary as TikZ styles (`df camera`, `df ray`, `df sample`,
+`df bound`, `df surface`, `df terrain`, `df cell`);
+`tex/texlive-packages-project.txt` lists `pgf` and `pgfplots`. Made so
+far: the octaves figure. The rest are placeholders: three in
 `short.tex`, and the teaser in `tex/docs/report/main.tex` (`acmart`
 sets a teaser only before `\maketitle`).
