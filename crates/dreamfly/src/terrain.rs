@@ -244,9 +244,10 @@ fn quintic(t: f32) -> (f32, f32, f32) {
 /// a texture this wide and high (`lattice_corners` in terrain.wgsl, one
 /// gather per cell; `LATTICE_SIZE` there). A power of two, so wrapping is a
 /// mask and the gather's coordinates are exact. Octave `k` repeats every
-/// `LATTICE_SIZE × 4 km / 2^k` (1 km for the finest); the octaves are
-/// rotated and offset against each other, so their sum does not
-/// (cheaper-lattice.md, Design).
+/// `LATTICE_SIZE × 4 km / 2^k` (1 km for the finest). `ROT` is rational,
+/// so the sum is periodic too, but only over about 3 × 10⁶ km; fine detail
+/// recurs on 1–20 km scales, modulated by the coarse octaves
+/// (cheaper-lattice.md, Design, "Periodicity").
 pub const LATTICE_SIZE: u32 = 256;
 
 /// The lattice texture's values, row by row: texel `(x, y)` is the

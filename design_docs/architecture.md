@@ -81,7 +81,9 @@ port, for the camera's height. Both read the same lattice: the CPU
 hashes a cell wrapped to 256 (`pcg(pcg(y & 255) + (x & 255))`) and the
 shader gathers the texture filled with those values, so the lattice
 values agree bit for bit and the lattice repeats every 256 cells in each
-octave (rotated and offset between octaves, so the sum does not). A test runs the WGSL in a compute pass at
+octave; the octaves are rotated (by a rational rotation) and offset, so
+the sum repeats only over about 3 × 10⁶ km, though fine detail recurs on
+1–20 km scales (cheaper-lattice.md, "Periodicity"). A test runs the WGSL in a compute pass at
 1,000 points out to 50 km and compares (tolerance `1e-3 m + 2e-6·r`, from
 Metal's fast math and `f32` coordinates far out); another checks that
 their shared constants agree. The camera uses 9 of the shader's 11

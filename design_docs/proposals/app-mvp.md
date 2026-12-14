@@ -160,6 +160,13 @@ struct SceneUniforms {
 }
 ```
 
+That is bind group 0. Bind group 1 is the terrain's **lattice texture**
+and its sampler (PR #13; [cheaper-lattice.md](cheaper-lattice.md);
+Changes): a 256×256 `R32Float` texture of the value noise's lattice
+values, made once on the CPU from the same hash the CPU's terrain uses
+and uploaded when the passes are made, read with a repeat, non-filtering
+sampler; every pipeline that evaluates the terrain binds it.
+
 ### Scene shader
 
 Units are meters; `y` is up. Each technique below names the article it
@@ -169,7 +176,9 @@ comes from; the papers behind them are found by the reference work
 - **Terrain:** a height field `y = h(x, z)` of fractal Brownian motion
   (fbm) of value noise, whose analytic derivatives damp later octaves on
   steep slopes for an eroded look (Quilez, "Value noise derivatives",
-  "FBM"). Rays march the height field with steps proportional to their
+  "FBM"); its lattice values come from the lattice texture, a cell's four
+  corners in one gather, periodic every 256 cells per octave (PR #13;
+  [cheaper-lattice.md](cheaper-lattice.md); Changes). Rays march the height field with steps proportional to their
   height above it, refined at the crossing (Quilez, "Raymarching
   terrains"). Fewer octaves far from the camera.
 - **Materials:** rock on steep slopes, grass and forest floor low, snow
@@ -884,7 +893,7 @@ added against a measured baseline with headroom.
   reprojection parked (Implementation steps; Step notes).
 - 2026-12-13 (PR #13, owner's plan for 3a): the value noise reads its
   lattice from a 256² texture (bind group 1), periodic every 256 cells per
-  octave, not from a PCG hash per corner (Design, "Terrain"; the Rust–WGSL
-  boundary); the landscape changed, and the screenshot and march-test
+  octave, not from a PCG hash per corner (Design, "Frame": bind group 1;
+  "Scene shader": "Terrain"); the landscape changed, and the screenshot and march-test
   poses are now start `0,0,0`, ridge `0,-2000,136`, peaks
   `3500,-5750,131` ([cheaper-lattice.md](cheaper-lattice.md)).

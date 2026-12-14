@@ -1,6 +1,6 @@
 # A cheaper lattice for the terrain's value noise
 
-- **Status:** Accepted (2026-12-13, owner)
+- **Status:** Implemented (2026-12-13, PR #13; accepted by the owner the same day)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
 - **Last updated:** 2026-12-13
@@ -24,10 +24,11 @@ The terrain's value noise reads its random lattice values from a
 256×256 `R32Float` texture, a cell's four corners in one `textureGather`,
 where today it computes eight nested PCG hashes per cell. Measured on the
 same terrain and the same flight, this halves the scene pass (0.47×);
-on the 60 s headless benchmark the scene pass's p99 falls from 28.4 ms to
-16.2 ms, under the proposed 16.7 ms headroom target. The lattice becomes
-periodic (every 256 cells per octave) and the landscape changes: every
-mountain moves, which is the owner's call.
+on the 60 s headless benchmark the scene pass's p99 falls from 26.67 ms
+to 15.42 ms, not yet under the owner's 14 ms headroom target, which the
+cone pre-pass is to close. The lattice becomes periodic (every 256 cells
+per octave) and the landscape changes: every mountain moves, which the
+owner accepted.
 
 ## Context and motivation
 
@@ -125,10 +126,19 @@ beyond `ScenePasses::new`'s arguments.
 Octave `k` repeats every `256 × 4 km / 2^k`: 1,024 km for the first,
 4 km for the ninth, 1 km for the eleventh (3.9 m cells, about 1.5 m of
 relief). Each octave is rotated by 36.87° against the one before and
-offset by `k·(1619, 31337)` cells (mod 256: different texels), so no two
-octaves repeat together and the sum does not repeat. A hillshade of the
-full-detail terrain over 6 km × 6 km at 3 m spacing shows no repetition
-by eye. A `LATTICE_SIZE` of 1024 (4 MB) measured the same cost and
+offset by `k·(1619, 31337)` cells (mod 256: different texels). The
+rotation `(0.8, 0.6)` is rational (a Pythagorean 3-4-5 triple), so the
+octaves' lattices are commensurable and **the sum is exactly periodic**,
+but over a very long period. Joint periods (computed at review, 2026-12-13;
+octaves 9 and 10 checked here: the shortest vector common to both
+lattices is `2R·(2, 1) = (2, 4)` cells of octave 10, 4.47 km): octave 10
+alone 1 km; octaves 9–10 about 4.47 km; 8–10 about 20 km; 7–10 about
+89 km; all eleven about 3.2 × 10⁶ km. So fine-octave detail recurs on
+1–20 km scales, but the coarse octaves modulate it (through the slope
+damping as well as the sum), and no repetition was visible in the
+screenshots or in a hillshade of the full-detail terrain over 6 km ×
+6 km at 3 m spacing. **For step 3b:** tree placement must not reuse this
+table unoffset: at 10 m tree cells it would repeat every 2.56 km. A `LATTICE_SIZE` of 1024 (4 MB) measured the same cost and
 lengthens every period fourfold, if the owner prefers.
 
 ### Invariants
@@ -136,9 +146,14 @@ lengthens every period fourfold, if the owner prefers.
 - The texture's texels are `terrain::lattice` at the same points,
   exactly; `LATTICE_SIZE` is a power of two and the same in Rust and WGSL
   (`wgsl_constants_match`).
-- The crate's invariants (`crates/dreamfly/AGENTS.md`) are unchanged; the
-  CPU reference, slope, fine-bound and tunnelling tests keep their
-  tolerances.
+- The crate's invariants (`crates/dreamfly/AGENTS.md`) keep their
+  tolerances (CPU reference, slope, fine bound, tunnelling), with two
+  changes: the CPU-reference invariant adds that the lattice texture
+  holds `terrain::lattice`'s own values with `LATTICE_SIZE` the same on
+  both sides, and the tunnelling invariant names the new screenshot poses
+  (start `0,0,0`, ridge `0,-2000,136`, peaks `3500,-5750,131`). A
+  convention is added: every pipeline that includes `terrain.wgsl` binds
+  group 1, the lattice.
 
 ## Alternatives considered
 
@@ -233,12 +248,13 @@ savings and this one multiply.
 ## Validation
 
 - `python3 tools/workflow/ci.py` (fmt, clippy `-D warnings`, `cargo test`
-  with the GPU tests, `check_sources.py`): passes on the prototype.
+  with the GPU tests, `check_sources.py`): passes at step 1.
 - `cargo test --release -- --nocapture terrain_matches_the_shader
   slopes_are_as_documented the_march_matches_a_fine_reference_march`
   prints the numbers above; tolerances unchanged.
-- `cargo run --release -- --bench 60 --headless`: scene-pass p99 ≤
-  16.7 ms on the M1 Max (16.15 ms measured); an A/B against today's build
+- `cargo run --release -- --bench 60 --headless`: scene-pass p99 against
+  app-mvp's 14 ms target on the M1 Max (15.42 ms measured at step 1; the
+  cone pre-pass is to close the rest); an A/B against the old lattice's build
   as `crates/dreamfly/AGENTS.md`, "Measuring performance", describes.
 - Screenshots at the three poses: start `--pose 0,0,0`, ridge
   `--pose " 0,-2000,136"`, peaks `--pose 3500,-5750,131` (a leading space

@@ -25,8 +25,10 @@ const TERRAIN_OCTAVE_CELLS: vec2<i32> = vec2<i32>(1619, 31337);
 // agree exactly. The lattice repeats
 // every LATTICE_SIZE cells, so octave k repeats every
 // LATTICE_SIZE * 4 km / 2^k (1024 km for the first, 1 km for the
-// eleventh); octaves are rotated against each other and read their own
-// cells, so their sum does not repeat (cheaper-lattice.md, Design).
+// eleventh). The rotation between octaves is rational, so the sum is
+// periodic too, but only over about 3e6 km; fine detail recurs on 1-20 km
+// scales, modulated by the coarse octaves (cheaper-lattice.md, Design,
+// "Periodicity").
 const LATTICE_SIZE: u32 = 256u;
 @group(1) @binding(0) var lattice_texture: texture_2d<f32>;
 @group(1) @binding(1) var lattice_sampler: sampler; // repeat; the gather does not filter
