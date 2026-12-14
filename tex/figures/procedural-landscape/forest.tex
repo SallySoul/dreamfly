@@ -1,0 +1,144 @@
+% forest.tex: the tree layer (the figure of
+% design_docs/proposals/report-figures.md, section 3.3). Hand-written: it
+% draws forest-data.tex, which `cargo run --release -- --figures forest
+% --out tex/figures` generates from the scene shader's own forest
+% (tree_at, forest_sdf, tree_skip, terrain_height), evaluated on the GPU.
+% Not a shard (no float, no \shardtopic): the long and the short form each
+% \input it into their own figure float, with their own caption and label.
+%
+% An elevation of one row of eight tree cells, viewed across the row, at
+% 1:1 (axis equal image), so that the distance bound is a circle and the
+% cones keep their true shape. In the vocabulary: the terrain under the
+% row's center line as a thick line filled below; the cell boundaries as
+% thin dotted vertical lines 10 m apart; each tree as its section through
+% its own axis, a triangle with a thick outline, standing on the terrain
+% at its foot (its foot's terrain height, at its foot's x: offset from its
+% cell's center by its jitter along the row); the canopy band as thin
+% dotted lines, the terrain and the terrain raised by the tallest tree
+% (the band's lower line lies on the terrain's thick line, so it shows
+% only as that line); the sample point as a filled dot with its distance
+% bound, forest_sdf's distance, as a dashed circle. The sample point is in
+% the vertical plane of its nearest tree's axis, so the circle is tangent
+% to that tree's triangle (the generator's tests check it within 1 cm).
+%
+% The plan inset, in the upper right corner, also at 1:1 (its own scale):
+% seen from above, x to the right and z down (the elevation is viewed
+% from +z, which is the inset's lower side). The 2x2 cells forest_sdf
+% reads at the sample point are shaded, inside the cell boundaries
+% (dotted); the four trees it reads are their outlines at the ground,
+% circles of the base radius (thick), each foot a small cross; the sample
+% point a filled dot. It shows the jitter across the row, which the
+% elevation flattens.
+%
+% The axis width is \linewidth less 15 mm: the room the y label and the
+% tick labels take (13 mm, as in heightfield-march.tex) and half of the x
+% axis's last label, 80, which is at its right end (with 13 mm, the long
+% form's article build ran 5.1 pt past the text width). Checked with no overfull
+% box from this figure in the report's sigconf column or the long form's
+% article build (make -C tex check-doc DOC=report, make -C tex all-shards).
+\input{figures/procedural-landscape/forest-data}%
+\def\dfForestWidth{\linewidth-15mm}%
+\begin{tikzpicture}[font=\footnotesize]
+  \begin{axis}[
+    name=main,
+    axis equal image,
+    scale only axis,
+    width=\dfForestWidth,
+    xmin=\dfForestXmin, xmax=\dfForestXmax,
+    ymin=\dfForestYmin, ymax=\dfForestYmax,
+    axis on top,
+    xtick distance=10, ytick distance=10,
+    tick align=inside,
+    scaled ticks=false,
+    /pgf/number format/1000 sep={},
+    xlabel={$x$ along the row (m)},
+    ylabel={height (m)},
+    every axis plot/.append style={line join=round},
+  ]
+    % The terrain: the fill and the thick line drawn apart, so that the
+    % fill's edges along the frame are not drawn thick.
+    \addplot[df terrain, draw=none] table {\dfForestTerrain}
+      -- (axis cs:\dfForestXmax,\dfForestYmin)
+      -- (axis cs:\dfForestXmin,\dfForestYmin) -- cycle;
+    \addplot[df surface] table {\dfForestTerrain};
+    % The canopy band's upper line: the terrain raised by the tallest tree.
+    % (Shifted, not a y expr: that would need pgfplotstable.)
+    \addplot[df cell, shift={(axis direction cs:0,\dfForestCanopy)}]
+      table {\dfForestTerrain};
+    % The cell boundaries, from the ground to above the canopy.
+    \pgfplotsforeachungrouped \dfX in {10,20,...,70}{%
+      \edef\dfCellLine{\noexpand\draw[df cell]
+        (axis cs:\dfX,\dfForestYmin) -- (axis cs:\dfX,\dfForestYmax-\dfForestPlanSize-4);}%
+      \dfCellLine
+    }
+    % The trees: each its axial section, a triangle on its foot, drawn as
+    % its two sides (the cone goes on into the ground, so no base line).
+    \pgfplotstablegetrowsof{\dfForestTrees}%
+    \pgfmathtruncatemacro\dfLast{\pgfplotsretval-1}%
+    \pgfplotsforeachungrouped \dfRow in {0,...,\dfLast}{%
+      \pgfplotstablegetelem{\dfRow}{x}\of\dfForestTrees
+      \let\dfTx\pgfplotsretval
+      \pgfplotstablegetelem{\dfRow}{h}\of\dfForestTrees
+      \let\dfTh\pgfplotsretval
+      \pgfplotstablegetelem{\dfRow}{H}\of\dfForestTrees
+      \let\dfTH\pgfplotsretval
+      \pgfplotstablegetelem{\dfRow}{half}\of\dfForestTrees
+      \let\dfTr\pgfplotsretval
+      \edef\dfTree{\noexpand\draw[df surface, line join=miter]
+        (axis cs:\dfTx-\dfTr,\dfTh) -- (axis cs:\dfTx,\dfTh+\dfTH)
+        -- (axis cs:\dfTx+\dfTr,\dfTh);}%
+      \dfTree
+    }
+    % The sample point and its distance bound.
+    \draw[df bound] (axis cs:\dfForestSampleX,\dfForestSampleY)
+      circle[radius=\dfForestBound];
+    \node[df sample] at (axis cs:\dfForestSampleX,\dfForestSampleY) {};
+    % Where the plan inset goes: the upper right corner of the room above
+    % the canopy.
+    \coordinate (plan) at (axis cs:\dfForestXmax-1,\dfForestYmax-1);
+  \end{axis}
+  % The plan inset: as wide as \dfForestPlanSize meters of the elevation.
+  \begin{axis}[
+    at={(plan)}, anchor=north east,
+    axis equal image,
+    scale only axis,
+    width={(\dfForestWidth)*\dfForestPlanSize/(\dfForestXmax-\dfForestXmin)},
+    xmin=\dfForestPlanXmin, xmax=\dfForestPlanXmax,
+    ymin=\dfForestPlanZmin, ymax=\dfForestPlanZmax,
+    y dir=reverse,
+    ticks=none,
+    axis on top,
+    axis background/.style={fill=white},
+    clip=true,
+  ]
+    % The 2x2 cells forest_sdf reads.
+    \fill[black!15] (axis cs:\dfForestReadX,\dfForestReadZ)
+      rectangle (axis cs:\dfForestReadX+20,\dfForestReadZ+20);
+    % The cell boundaries.
+    \pgfplotsforeachungrouped \dfI in {0,10,20}{%
+      \edef\dfCellLines{%
+        \noexpand\draw[df cell] (axis cs:\dfForestReadX+\dfI,\dfForestPlanZmin)
+          -- (axis cs:\dfForestReadX+\dfI,\dfForestPlanZmax);
+        \noexpand\draw[df cell] (axis cs:\dfForestPlanXmin,\dfForestReadZ+\dfI)
+          -- (axis cs:\dfForestPlanXmax,\dfForestReadZ+\dfI);}%
+      \dfCellLines
+    }
+    % The four trees: their outlines at the ground, and their feet.
+    \pgfplotstablegetrowsof{\dfForestRead}%
+    \pgfmathtruncatemacro\dfLast{\pgfplotsretval-1}%
+    \pgfplotsforeachungrouped \dfRow in {0,...,\dfLast}{%
+      \pgfplotstablegetelem{\dfRow}{x}\of\dfForestRead
+      \let\dfTx\pgfplotsretval
+      \pgfplotstablegetelem{\dfRow}{z}\of\dfForestRead
+      \let\dfTz\pgfplotsretval
+      \pgfplotstablegetelem{\dfRow}{radius}\of\dfForestRead
+      \let\dfTr\pgfplotsretval
+      \edef\dfFoot{%
+        \noexpand\draw[thick] (axis cs:\dfTx,\dfTz) circle[radius=\dfTr];
+        \noexpand\draw[thin] (axis cs:\dfTx-0.7,\dfTz) -- (axis cs:\dfTx+0.7,\dfTz)
+          (axis cs:\dfTx,\dfTz-0.7) -- (axis cs:\dfTx,\dfTz+0.7);}%
+      \dfFoot
+    }
+    \node[df sample] at (axis cs:\dfForestSampleX,\dfForestSampleZ) {};
+  \end{axis}
+\end{tikzpicture}%

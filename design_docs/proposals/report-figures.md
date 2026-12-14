@@ -612,7 +612,7 @@ its figure in both forms.
   the ray chosen; `heightfield-march.tex`. *Done:* placeholders gone;
   agreement test bit for bit. *Check:* `ci.py`, `arxiv-smoke/report`.
   *Owner reads:* the report PDF (the figure; its caption if it changed).
-- [ ] **3. The forest figure.** The forest compute entry point, the row
+- [x] **3. The forest figure.** (#25) The forest compute entry point, the row
   and the sample point, the tangency test; `forest.tex` with its plan
   inset. *Check:* `ci.py`, `arxiv-smoke/report`. *Owner reads:* the
   report PDF.
@@ -772,6 +772,83 @@ its figure in both forms.
   a line, warning 1; the generators now end those lines with `%`, so the
   octaves data changed by that character on its 8 table lines. `chktex` reports nothing on
   `heightfield-march.tex` or `octaves.tex`. No managed file was edited.
+
+**Step 3, 2026-12-14 (#25): the forest figure.**
+
+- *The entry point:* `forest_main` (`src/figures/forest.rs`), appended to
+  the scene shader and run by `compute::scene_compute`. Each tree is
+  `tree_at` evaluated at its own foot (the forest line's term and the
+  clearing noise there, no fade; a first call finds the foot, which does
+  not depend on them), the terrain is `terrain_height` at 11 octaves, and
+  at the sample point it runs `forest_sdf` and `tree_skip` as `scene_ball`
+  does near the camera, and `tree_at` for the 2×2 cells `forest_sdf`
+  reads, as it calls it. Nothing in `scene.wgsl` changed.
+- *The row:* cells (0,−10) to (7,−10) along +x, center line z = −95 m,
+  95 m behind the start pose, in the full-density forest around it.
+  `survey_forest` (`cargo test --release survey_forest -- --ignored
+  --nocapture`) maps 160 × 160 cells around the start and lists the rows
+  of eight cells along x or z where every foot is at full density (the
+  forest line's term 1, the clearing noise at least 0.15 above where
+  clearings begin to thin it): 6,635 rows; this is the flattest, the
+  terrain at its feet spanning 1.02 m. At full density `tree_at` gives a
+  tree the same foot and height wherever it is evaluated, so the drawn
+  trees are the ones `forest_sdf` sees at the sample point (a test checks
+  the two shared cells bit for bit). Heights 16.5 to 22.9 m; feet up to
+  1.92 m from the cell's center along the row, 1.83 m across it.
+- *The sample point:* beside the tree of cell (6,−10) (foot 66.444,
+  −95.453; 19.16 m), 4.80 m from its foot along −x, in the vertical plane
+  of its axis (its z is the foot's, bit for bit), 12 m above the terrain:
+  `forest_sdf`'s distance 3.150 m, `tree_skip` 5.235 m, nearest tree that
+  one, the 2×2 cells from (5,−11). *Why there along the row:* the shader
+  measures a point's height above the terrain under it, not above the
+  foot (long form §4, "the terrain's frame"), so the circle drawn around
+  the point's true altitude is tangent to the triangle drawn on the foot
+  only where the terrain at the point is at the foot's height. Along this
+  line the terrain rises 0.24 m per meter at the point (the 11th octave),
+  so an arbitrary offset would miss tangency by about 0.2 times the
+  height difference: at 1 m off, 5 cm. The survey lists, for each tree of
+  the flattest rows, where the terrain along the row is back at its
+  foot's height; u = −4.80 m is one (the terrain there is 0.9 mm below
+  the foot's). `Forest::compute` fails, naming what to change, if a tree
+  of the row is no longer at full density, if the point's nearest tree
+  is another, or if its distance is not below `tree_skip`.
+- *The tangency:* `drawn_circle_is_tangent_to_its_tree` takes the numbers
+  as the data file writes them (to the millimeter) and measures the
+  distance from the drawn point to the drawn sides of its tree's triangle:
+  it is the drawn radius within 0.5 mm (the test's bound is 1 cm), and
+  every other drawn tree is outside the circle.
+  `the_bound_is_forest_sdfs_distance` checks that the drawn radius is
+  `forest_sdf`'s distance, that it equals the least cone distance over
+  the four trees read, recomputed on the CPU (within 0.1 mm), and that it
+  is below `tree_skip`; `the_figures_trees_are_tree_ats` checks the trees
+  (full density, feet within 0.2 of a cell, heights 55–100% of 24 m, the
+  shared cells bit for bit, the nearest tree the one placed beside).
+- *How the data file is compared:* line by line, as step 2's. The
+  comments, table headers, the constants (the row's x range, the canopy's
+  24 m, the inset's room and window, the read cells' corner) are compared
+  exactly; the GPU's numbers (terrain, feet, heights, the tree table's
+  half-widths and tints, the sample point, the bound, the read trees, and
+  the drawn y range rounded out from the terrain) within 1 mm. Checked by
+  hand: the canopy's 24 m moved by 0.9 mm fails (`line 12 differs`), so
+  does the read cells' corner (`line 364 differs`); the bound or a
+  terrain height moved by 0.9 mm passes, the bound by 3 mm fails; restored,
+  it passes.
+- *Drawn:* at 1:1. The trees are drawn as the two sides of their
+  triangles: the cones go on into the ground, and a base line at the
+  foot's height read as a box floating above the terrain under the
+  center line. The canopy band's lower line is the terrain itself, so it
+  shows as the terrain's thick line; its upper line is that profile
+  raised by 24 m. The plan inset is in the room above the canopy (22 m of
+  the elevation's scale), at its own 1:1 scale, z down, so the
+  elevation's viewer is at its lower side; feet as small crosses inside
+  their base circles. The axis is `\linewidth` less 15 mm: with 13 mm,
+  the long form's article build ran 5.1 pt past the text width (the x
+  axis ends at a labelled 80). Neither log now has an overfull box from
+  it; the report is still 8 pages, references from page 7, as on main
+  (the issue-48 box no longer appears: the page breaks moved). The
+  description gains "in a plan inset"; the captions are unchanged.
+  `chktex` reports nothing on `forest.tex` (issue 52). No managed file
+  was edited.
 
 ## Open questions
 

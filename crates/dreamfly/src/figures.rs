@@ -13,10 +13,11 @@
 //! dreamfly --figures [NAME…] [--out DIR] [--check DIR]
 //! ```
 //!
-//! Made so far: `octaves` (step 1) and `heightfield-march` (step 2, in
-//! `figures/march.rs`). The others are refused with the step that adds
-//! them.
+//! Made so far: `octaves` (step 1), `heightfield-march` (step 2, in
+//! `figures/march.rs`) and `forest` (step 3, in `figures/forest.rs`). The
+//! others are refused with the step that adds them.
 
+mod forest;
 mod march;
 
 use crate::gpu::Gpu;
@@ -44,7 +45,7 @@ const PLANNED: &[(&str, &str)] = &[
 
 /// The figures this build can make. With no `NAME`, all of them that are
 /// derived (computed from the code; report-figures.md §1).
-const MADE: &[&str] = &["octaves", "heightfield-march"];
+const MADE: &[&str] = &["octaves", "heightfield-march", "forest"];
 
 /// A millimeter, in the figures' unit (meters): GPU numbers are written to
 /// it and compared within it (report-figures.md §7).
@@ -162,6 +163,39 @@ struct Generated {
     compare: Compare,
 }
 
+/// A data file's lines and how `--check` compares each.
+#[derive(Default)]
+pub(super) struct Lines {
+    text: String,
+    modes: Vec<Compare>,
+}
+
+impl Lines {
+    fn push(&mut self, lines: &str, mode: Compare) {
+        for line in lines.split('\n') {
+            self.text.push_str(line);
+            self.text.push('\n');
+            self.modes.push(mode.clone());
+        }
+    }
+
+    /// Computed on the CPU, or fixed text: compared exactly.
+    pub(super) fn cpu(&mut self, lines: &str) {
+        self.push(lines, Compare::Exact);
+    }
+
+    /// GPU numbers: compared within a millimeter.
+    pub(super) fn gpu(&mut self, lines: &str) {
+        self.push(lines, Compare::Numbers(MILLIMETER));
+    }
+}
+
+/// A GPU number to the millimeter: how the march and forest figures write
+/// the GPU's numbers, which `--check` compares within a millimeter.
+pub(super) fn mm(v: f32) -> String {
+    format!("{v:.3}")
+}
+
 /// Makes the figures `options` names, writes them under `options.out`, and
 /// with `--check` compares them with the committed ones.
 pub fn run(options: Options) -> Result<(), String> {
@@ -181,6 +215,13 @@ pub fn run(options: Options) -> Result<(), String> {
                 }
                 let gpu = gpu.as_ref().expect("opened above");
                 files.push(march::HeightfieldMarch::compute(gpu)?.data_file());
+            }
+            "forest" => {
+                if gpu.is_none() {
+                    gpu = Some(pollster::block_on(Gpu::new(Gpu::instance(), None))?);
+                }
+                let gpu = gpu.as_ref().expect("opened above");
+                files.push(forest::Forest::compute(gpu)?.data_file());
             }
             other => unreachable!("{other} is refused by Options::parse"),
         }
@@ -371,7 +412,8 @@ fn manifest() -> String {
         "tolerance_m": {tol_m}
       }}
     }},
-{march}
+{march},
+{forest}
   }}
 }}
 "#,
@@ -386,6 +428,7 @@ fn manifest() -> String {
         ymax = o.ymax,
         tol_m = o.tolerance_m(),
         march = march::manifest_entry(),
+        forest = forest::manifest_entry(),
     )
 }
 
@@ -587,8 +630,8 @@ mod tests {
             Ok(expected)
         );
         assert!(Options::parse(&args(&["clouds"])).is_err());
-        let later = Options::parse(&args(&["forest"])).unwrap_err();
-        assert!(later.contains("step 3"), "{later}");
+        let later = Options::parse(&args(&["teaser"])).unwrap_err();
+        assert!(later.contains("step 4"), "{later}");
         assert!(Options::parse(&args(&["--out"])).is_err());
         assert!(Options::parse(&args(&["--fast"])).is_err());
         // Compared with itself, the check would always pass.
