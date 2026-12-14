@@ -1,6 +1,6 @@
 # The MVP application: a fly-through of a procedural landscape
 
-- **Status:** Accepted (2026-12-13, owner)
+- **Status:** Implemented (2026-12-13; accepted by the owner 2026-12-13; steps in PRs #7, #8, #10, #13, #12 and #PRNUM)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-12
 - **Last updated:** 2026-12-13
@@ -194,11 +194,15 @@ comes from; the papers behind them are found by the reference work
   per cell (Quilez, "Domain Repetition"), in an altitude band in the
   valleys, marched only while the ray is in the canopy layer, blended
   into the ground with a smooth minimum (Quilez, "Smooth minimum for
-  SDFs").
+  SDFs"). *As built (step 3b; Changes):* cones in the terrain's frame,
+  a height field on the terrain, marched by the terrain's own march
+  (and the cone pre-pass) wherever a tree could bound its step; no
+  smooth minimum; analytic normals.
 - **Lighting:** sun, sky and bounce terms (Quilez, "Outdoors lighting"),
   soft shadows by a short shadow march (Quilez, "Soft Shadows"), normals
   from the noise derivatives on the terrain and by finite differences on
-  trees (Quilez, "Numerical normals for SDFs").
+  trees (Quilez, "Numerical normals for SDFs"; as built, the cones'
+  exact normals: Changes).
 - **Atmosphere:** a sky gradient with a sun disc, and fog that thickens
   with distance and takes the sun's color towards it (Quilez, "Better
   fog"); fog hides the view-distance cut-off.
@@ -378,7 +382,37 @@ added against a measured baseline with headroom.
 
 ## Outcome
 
-<!-- Filled in by the last step: each goal against what was measured. -->
+Measured at step 3b's end (2026-12-13, PR #PRNUM) on the owner's M1 Max
+(the machine shared with other sessions; load average 8–20), each goal
+against what was measured:
+
+- **Frame rate: met on this machine.** `cargo run --release -- --bench
+  60`, windowed, vsync, 60 Hz display: 100.0% of present intervals within two refreshes
+  (33.3 ms), PASS; intervals mean 16.74, p99 22.01, max 39.15 ms;
+  scene-pass GPU mean 13.11, p99 18.36 ms. Scene-pass GPU
+  time headless over the same flight: mean 10.68, p99 17.58 ms. The
+  owner's run at the gate decides (Validation).
+- **The scene: built; the owner judges it.** Procedural mountains with
+  snow on the high peaks and the slopes that hold it, a dark conifer
+  forest in the valleys with clearings and a wandering forest line, soft
+  shadows from terrain and trees, sun, sky and bounce light, a sky with
+  the sun's disc and glow, and height fog that hides the view's cut-off
+  (`build/shots/3b/`; Step notes, step 3b, compares them with the
+  references' notes). Not in it: water and clouds (Non-goals).
+- **Steering: met.** The mouse turns the camera smoothly towards its
+  side (`mouse_left_of_center_turns_left`); 10 min at top speed never
+  goes below the terrain (lowest 25.1 m above `h` plus the fine bound,
+  backstop never fired; `ten_minutes_at_top_speed_stay_above_the_terrain`),
+  and so never into a tree (at most 24 m tall).
+- **Settings: met.** The panel's "Camera speed" slider (0–80 m/s,
+  default 40) changes the speed at once; the mean frame time shows
+  beside it (step 1).
+- **Sources: met in form, open in substance.** Every function that
+  implements a published technique has a `Source:` line with a link
+  (`check_sources.py`: 0 problems); none names a `dreamfly.bib` key yet:
+  the keys come with the reference list (roadmap 4.1), and the
+  iquilezles.org articles are cited from knowledge, not re-read
+  (the owner saves their PDFs).
 
 ## Step notes
 
@@ -825,6 +859,199 @@ added against a measured baseline with headroom.
   - Beyond the Layout: nothing new (`src/bench.rs` is listed); the march
     test lives in `src/scene.rs`.
 
+- **Step 3b / forest, lighting and the frame budget** (2026-12-13, PR #PRNUM).
+  - **Forest** (`scene.wgsl`, "The forest"): one conifer per 10 m cell,
+    a cone (Quilez, "Distance functions") of 13–24 m with a base radius
+    of 0.22 × its height, its foot offset up to 2 m from the cell's
+    center, by domain repetition (Quilez, "Domain Repetition"):
+    `forest_sdf` reads the 2×2 cells whose centers are nearest the
+    point, and caps its distance at `tree_skip(y)`, the least distance
+    to any other cell's tree (2.7 m at the ground, 7.8 m at the canopy's
+    top: every tree lies inside the tallest cone standing on its foot).
+    Each cell's offset, height, tint and threshold come from pcg2d of the
+    cell (Jarzynski and Olano), **not the lattice table**, which would
+    repeat every 2.56 km (cheaper-lattice.md, Step notes). Trees grow
+    where the terrain is below a line near 820 m that wanders ±100 m by
+    value noise (none above 920 m, `FOREST_TOP`), thinning over the
+    300 m below it, with clearings in 250 m patches; a tree stands where
+    that density is above its cell's threshold and grows in over the next
+    0.4 (smaller trees at the edges). A tree's shape is measured in the
+    terrain's frame (height above the terrain under the point), so the
+    march needs no terrain evaluation per tree; trees shear a little on
+    slopes. Beyond 2.8 km they sink into the ground, gone at 4 km
+    (`TREE_FAR`), where a tree is 1–2 pixels; the valleys' dark forest
+    floor stands in for them there (`albedo` uses the same density).
+    These rules and numbers are ours.
+  - **One march for terrain and forest.** The cones widen downwards into
+    the ground, so the forest is a height field on the terrain. The
+    march's safe ball (`scene_ball`) is the terrain's, `0.35 × dy`, or,
+    in the canopy layer, the trees' distance times `TREE_STEP` 0.8
+    (sphere tracing; Hart 1996) where that is less; trees are not looked
+    at where `canopy_free` proves none within the terrain's ball (above
+    944 m, `CANOPY_TOP`; more than 24 m above the terrain, by the
+    march's own slope bound; or over terrain that must come down below
+    `FOREST_TOP` first). The cone pre-pass marches the same balls, so in
+    a forest a block's rays start near the treetops; its restart now
+    also catches a first point inside a tree. Over-relaxation and its
+    overlap check work on these balls unchanged.
+  - **What was tried first, and cut: a second march through the canopy**
+    after the terrain's, as Design has it ("marched only while the ray
+    is in the canopy layer"), from where the ray may first meet the
+    canopy (a proof, from the terrain march's and the cone pass's own
+    samples, that the ray is clear of every tree up to there; sound: the
+    march test found no entry past a tree). It cost **13.4 ms** a frame
+    (first 5 s of the flight, headless: 22.8 ms against 9.4 ms without
+    trees, shadows off both): the camera flies about 35 m above the
+    terrain, only about 10 m above the canopy, so the proof stops near the
+    camera and every ray marched about 25 canopy steps, each a full
+    terrain evaluation. The single march costs **4.5 ms** there (13.6
+    against 9.1, shading also off), and evaluates fewer octaves per ray
+    than the terrain alone did, since rays stop on the treetops (152 /
+    154 / 118 at start / ridge / peaks, pre-pass included, against 203 /
+    182 / 118 on main; the layouts differ, so this is indicative).
+  - **The size of a tree must not change fast with the point.** At first
+    the density, clearings included, was read at the point being shaded,
+    and a clearing's edge changed tree heights by meters per meter: the
+    distance bound failed and 0.17% of rays passed through trees, whatever
+    `TREE_STEP` (0.4 did not help). The clearing term is now taken at
+    each tree's foot, extrapolated from one noise read with its gradient
+    (one texture gather for the four trees, not four; the error is
+    second order over 10 m of a 250 m pattern); the forest line's term,
+    which changes slowly, at the point.
+  - **Grazes and the march test.** The test's reference now marches the
+    forest too (steps of 0.4 × the tree distance, to `TREE_SKIP`) and
+    calls a tree hit within a third of a pixel, half the march's: a ray
+    that passes a crown between the two is a graze (the march's
+    silhouettes grow, as the terrain's did in step 3a), not tunnelling.
+    With the reference at the march's own threshold, over-relaxed steps
+    seemed to pass 0.17% of rays through crowns; with plain sphere
+    tracing near trees, 0.045% (and 11% more steps); at a third of a
+    pixel, none either way, so the march stays over-relaxed. **Results**
+    (with the pre-pass; start / ridge / peaks, 57,600 rays each): trees
+    hit 66.2% / 15.9% / 0%; rays passed into a tree **0 / 0 / 0**;
+    grazes 3.8% / 2.5% / 0%; terrain tunnelled 1 / 5 / 7 rays (main: 3 /
+    9 / 7); no ray started past its surface; steps per ray mean 11.8 /
+    11.8 / 8.9.
+  - **Normals of trees: analytic**, the cone's own (its side's normal,
+    or the direction from its apex), not Design's finite differences
+    (Quilez, "Numerical normals"): four `forest_sdf` evaluations cost
+    more and say the same thing (Changes).
+  - **Not done from Design: the smooth minimum** between trees and
+    ground. The cones go into the ground, so a tree's foot is a crease
+    under its lowest branches, seldom seen from the flight's height; a
+    smooth minimum with the ground would make the march near the ground
+    a tree march (Changes).
+  - **Tree shading** (ours): dark needles, tinted per tree; light from a
+    normal bent towards the sun (needles let light through); occlusion
+    growing towards the ground (`mix(0.25, 1, rel²)`, `rel` the height up
+    the crown), and whorls of branches, darker bands 1.8 m apart, faded
+    out beyond about 450 m where a band is under two pixels. The forest
+    floor gets the trees' occlusion (`1 − 0.6 × density`) and their
+    shadow.
+  - **Soft shadows** (Quilez, "Soft Shadows in Raymarched SDFs"): from
+    each lit terrain or tree pixel, a march towards the sun of at most
+    16 steps (`2 × 0.35 × dy`, at least 0.5 m + 2% of the distance), to
+    3 km or above the terrain's top, with the penumbra `10 × ball / s`;
+    its octaves are the hit's near the origin and fewer farther out (the
+    finest cell at least the distance `s`). The trees' shadow is a
+    second march of 8 steps against `forest_sdf` with the ground taken as
+    flat along it (it leaves the canopy within about 70 m), so it needs no
+    terrain evaluation; penumbra `4 × d / s`. **Shadow rays start above
+    the terrain** (`shadow_origin`: lifted `0.003 t + 0.05 m`, more than
+    a hit's error): the march test checks every terrain hit at the
+    three poses (lowest 0.27 m above). **The cone pre-pass does not
+    serve shadow rays:** its cones hold the camera's rays, not rays from
+    surface points towards the sun.
+  - **Sky and sun** (`sky`): the fog's color at the horizon deepening to
+    a zenith blue, a glow around the sun (two lobes, powers 12 and 300
+    of the cosine) and its disc, 0.6° across with a soft edge; the gradient and
+    lobes are ours. **Fog now hides the `FAR` cut-off** (step 2's note):
+    beyond half of `FAR` (12 km) the terrain fades into exactly what a
+    ray that misses shows (the sky fogged over `FAR`), fully at `FAR`,
+    and the sky's horizon is the fog's color, so no edge remains at any
+    height. Lighting: sun × shadow, sky and bounce × occlusion (Quilez,
+    "Outdoors lighting").
+  - **Cuts and tuning, with the measured savings** (headless, the first
+    5 s of the flight, the forest valley, the most costly stretch; scene
+    pass mean, ms; each against the build before):
+
+    | Change | Before | After | Kept |
+    |---|---|---|---|
+    | All of 3b as first built (second canopy march, 40 shadow steps, 16 tree-shadow steps, finite-difference normals) | 9.1 (main) | 28.5 | |
+    | `TREE_FAR` 4 km → 1.5 km | 28.4 | 27.9 | No (2%: rays near the horizon were not the cost) |
+    | **One march for terrain and forest** (no second march) | 28.5 | 22.1 | Yes |
+    | Shadow steps 40 → 24, octaves finest cell ≥ `s` (was `s/2`) | 22.1 | 20.1 | Yes |
+    | **Analytic tree normals; one clearing read per evaluation** | 20.1 | 19.1 | Yes |
+    | Over-relaxation kept near trees (against plain sphere tracing there) | 19.1 | 18.1 | Yes |
+    | Tree-shadow steps 16 → 8 | 17.6 | 16.8 | Yes |
+    | **Shadow steps 24 → 16**, steps `2 × 0.35 × dy` | 16.8 | 15.8 | Yes |
+
+    Each shadow cut changes the screenshots little (mean pixel difference
+    1.0 / 2.2 / 0.9 levels of 255 at start / ridge / peaks for the last
+    two together). Not cut: `TREE_FAR`, the trees' shadow, the sky and
+    fog (free within the noise), `render_scale` and reprojection (owner
+    decisions).
+  - **Each feature's cost, final build.** Headless, paired: three
+    alternating rounds of 10 s (the forest valley), all features against
+    one off, median of the ratios of mean scene-pass GPU time: **trees
+    1.44×** (16.4 against 11.3 ms: +5.0 ms), **shadows 1.29×** (+3.6 ms),
+    **shading** (materials, lighting and shadows) 1.31×, **sky** 1.00×,
+    **fog** 1.00×. Over the whole 60 s flight, headless (one run each;
+    mean / p99 ms): all 10.68 / 17.58; without trees 8.63 / 13.14;
+    without shadows 8.74 / 14.78; without the sky 10.65 / 17.53; main
+    (terrain only, a46cafd) 6.93 / 9.92. Windowed, 60 s each, vsync, this
+    session's 60 Hz display (scene-pass GPU mean / p99; share of
+    intervals within two refreshes; one run each): all 13.11 / 18.36,
+    100%; without trees 12.49 / 17.61, 100%; without shadows 12.59 /
+    18.51, 100%; without the sky 13.32 / 17.81, 100%; main 11.82 /
+    20.45, 100%. Windowed GPU times do not separate the features: with
+    vsync the GPU idles between frames and its clock varies, so a run
+    differs from the next by more than a feature costs (main's p99 is
+    the highest); the headless paired ratios are the features' costs.
+    Every windowed run, main included, kept 100% of intervals within two
+    refreshes (CSVs: `build/bench/3b/`, not committed).
+  - **The frame-rate goal holds:** windowed `--bench 60`, all features,
+    100.0% of 3,586 intervals within two refreshes (PASS);
+    intervals mean 16.74, p99 22.01, max 39.15 ms; scene-pass GPU mean
+    13.11, p99 18.36 ms (this session, 2026-12-13, load average 8–15
+    from other sessions). The forest valley at the start is the most costly stretch
+    (headless 15–18 ms there, against 7–10 ms over open slopes and snow).
+    The owner's run at the gate decides.
+  - **Screenshots** (`build/shots/3b/`, `--screenshot build/shots/3b/<name>.png
+    --pose …`): `start` (0,0,0: dense spruce forest in the valley below
+    the peaks, the sun's glow upper left), `ridge` (0,-2000,136: a
+    sunlit meadow at the forest's edge, forest on both sides of the
+    valley, the snow-capped range beyond), `peaks` (3500,-5750,131: snow
+    and rock with soft shadows, distant ranges fading into the sky),
+    `valley` (1200,-900,200: forested slopes and a valley floor with
+    clearings and meadows, a snow peak on the right). Against the references' notes (`prompts/example_*/NOTES.md`;
+    no reference code or frames were copied or committed): example 1
+    ("Cloudy Sunrise on Alps Lake": snowy peaks over a lake, sunrise
+    light, clouds) is matched in its peaks, snow and low sun; it has
+    water and clouds, which are non-goals here. Example 2 ("Rainforest":
+    trees of ellipsoids and noise, analytic normals, reprojection) is
+    matched in kind: trees as distance functions in their own band, the
+    terrain's analytic normals; our trees are cones, darker and
+    narrower (conifers, as Decisions ask: "dark German forest in the
+    valleys"); no reprojection. The clearings' noise was offset so the
+    start pose shows forest, not a clearing (the composition, ours).
+  - **Camera above the trees:** the clearance test still checks the
+    terrain only; its lowest margin, 25.1 m above `h` plus the fine bound,
+    is above the tallest tree (24 m), so the camera never enters the
+    canopy on that flight, by 1.1 m at worst. Not a test of its own.
+  - **Sources not re-read** (iquilezles.org refuses scripts; cited from
+    knowledge, unverified, the owner to save PDFs): "Distance functions"
+    (`distfunctions`), "Domain Repetition" (`sdfrepetition`),
+    "Raymarching SDFs" (`raymarchingdf`), "Soft Shadows in Raymarched
+    SDFs" (`rmshadows`), and again "Outdoors lighting" and "Better fog".
+    Hart's sphere tracing, `https://doi.org/10.1007/s003710050084`, is
+    from knowledge too (not fetched). pcg2d: Jarzynski and Olano, JCGT
+    2020 (as the CPU's hash). The forest's placement rules, the canopy
+    bounds (`canopy_free`, `tree_skip`), the trees' shading and the sky's
+    gradient are ours.
+  - Beyond the Layout: nothing new; the forest layout test and the
+    test helper `scene_compute` live in `src/scene.rs`.
+
 ## Open questions
 
 - [ ] **Water:** example 1 is a lake shore; the owner mentioned rivers.
@@ -926,3 +1153,24 @@ added against a measured baseline with headroom.
   (Design, "Frame": pass 0, and pass 1's march; the scene pass's group 0
   gains the cone texture at binding 1; `--disable cone`;
   [march-start-bounds.md](march-start-bounds.md)).
+- 2026-12-13 (step 3b, PR #PRNUM): the forest is marched by the terrain's
+  march, not by a march of its own through the canopy layer (Design,
+  "Forest"): the cones widen into the ground, so the forest is a height
+  field on the terrain, and the march's safe ball is the terrain's or the
+  trees' distance, whichever is less, where a tree could be the nearer;
+  the cone pre-pass marches the same balls (march-start-bounds.md, Open
+  questions). The separate canopy march was built first and cost 13 ms a
+  frame (Step notes).
+- 2026-12-13 (step 3b, PR #PRNUM): no smooth minimum between trees and
+  ground (the cones go into the ground; Design, "Forest"), and the trees'
+  normals are the cones' exact ones, not finite differences (Design,
+  "Lighting").
+- 2026-12-13 (step 3b, PR #PRNUM): beyond half of `FAR` the terrain fades
+  into the background (the sky fogged over `FAR`), so fog hides the
+  cut-off from every height, as Design, "Atmosphere" says it should;
+  the sky's horizon is the fog's color (Step notes).
+- 2026-12-13 (step 3b, PR #PRNUM): the march test's reference marches the
+  forest too and calls a tree hit within a third of a pixel; its
+  tunnelling bound covers trees and terrain together; the march test
+  also checks that no shadow ray starts inside the terrain, and a new
+  test checks the forest's layout (Validation; the crate's `AGENTS.md`).
