@@ -488,7 +488,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - [x] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2; PR #18). §4,
   citing only approved keys; independent read before hand-over. **Owner
   review.**
-- [x] **Step 4: Short form and report** (roadmap 6.1; PR #19). §5, from the
+- [x] **Step 4: Short form and report** (roadmap 6.1; PRs #19, #21). §5, from the
   approved long form; `tex/docs/report/main.tex`; independent read.
   **Owner review.**
 - [ ] **Step 7: Hand-over.** Status Implemented; update the index.
@@ -766,7 +766,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     `quilez2008ellipsoid` says "in general"; the short form says "in
     general".
   - Logged: issues 46–48; 43 met again.
-  - **Figures** (2026-12-14, after the sync, PR #20). The teaser
+  - **Figures** (2026-12-14, PR #21, after the sync, PR #20). The teaser
     `…:short:fig:teaser` (6 cm, full width) in `tex/docs/report/main.tex`
     before `\maketitle`, its caption stating the figure vocabulary, with
     a comment naming the topic; `…:short:fig:heightfield-march`,
