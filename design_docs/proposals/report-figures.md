@@ -593,7 +593,7 @@ form's PDF.
 Steps 2–5 each need step 1 and are otherwise independent; each replaces
 its figure in both forms.
 
-- [ ] **1. Tooling and the octaves figure.** `src/figures.rs` and
+- [x] **1. Tooling and the octaves figure.** (#23) `src/figures.rs` and
   `--figures` (with `--out`, `--check`), `terrain::profile_height`, the
   manifest, the `figures` CI job; `dreamfly-local.sty` (pgfplots, the
   vocabulary's styles, `\Description`'s fallback),
@@ -640,6 +640,46 @@ its figure in both forms.
 ## Step notes
 
 <!-- One dated entry per step. -->
+
+**Step 1, 2026-12-14 (#23): tooling and the octaves figure.**
+
+- *The line:* `x = 0`, `z` from 0 to 4000 m: the start pose `0,0,0`
+  along its heading, +z, sampled every 1 m (4001 samples). It is in
+  `manifest.json` (`line`).
+- *The tolerance:* the drawn line is within 0.05 pt of the 1 m samples,
+  measured vertically (at least the perpendicular distance, and
+  independent of the figure's width, so it holds in the sigconf column
+  and the long form's article width alike). Each panel is 28 pt tall over
+  a shared 200–2100 m range (the profiles' extremes rounded out to
+  100 m), so 0.05 pt is 3.39 m. Douglas–Peucker on that distance keeps
+  19 to 218 vertices per curve (218 for 11 octaves undamped). The data
+  file sets `\dfOctavesPanelHeight`, `\dfOctavesYmin` and `\dfOctavesYmax`,
+  and the drawing uses them, so the drawing cannot change the scale the
+  tolerance assumes.
+- *No vertical exaggeration:* the panels are compressed vertically
+  (about 3.5 times in the report's column: 4 km in about 205 pt across,
+  1.9 km in 28 pt up), not exaggerated; the axes are labelled in meters.
+  The captions are unchanged.
+- *Heights* are written in Rust's shortest form that reads back as the
+  same `f32`, so each plotted vertex is an exact value of
+  `profile_height` (`octaves_data_file_holds_the_vertices`); the damped
+  ones equal `terrain::height` bit for bit.
+- *How the check compares:* `--figures --check tex/figures` regenerates
+  into `build/figures/` and compares each file with the committed one:
+  data computed on the CPU (the octaves data, `manifest.json`) byte for
+  byte; GPU data (from step 2) word by word, each number within 1 mm
+  (`Compare::Numbers`, unit-tested, unused until then). With the first
+  data byte changed it failed (`octaves-data.tex: differs from line 12`)
+  and passed again once restored.
+- *Left to later steps:* the manifest is written whole from the tool's
+  own entries; step 4's rendered entry (commit, date, adapter) must be
+  kept across reruns, which means reading the manifest back, and the
+  stale warning for rendered and measured figures (§4, §7) comes with
+  the first such figure, since there is none to check yet.
+- *Drawing:* the legend sits above the top panel (inside it, it crossed
+  the 1-octave undamped curve). No managed file was edited; issue 52
+  (no lint of `tex/figures/*.tex`) was logged, and `chktex` run by hand
+  on `octaves.tex` reports nothing.
 
 ## Open questions
 
