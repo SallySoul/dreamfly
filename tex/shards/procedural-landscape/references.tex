@@ -44,13 +44,13 @@ with what each waits for.
     the pattern of dreamfly's scene pass: one full-screen draw whose
     pixel shader ray marches the scene.
   \item[\citet{perlin1985image}] Introduces the Pixel Stream Editor, an
-    interactive, very-high-level environment in which naturalistic
-    images are built per pixel by composing non-linear functions with
-    stochastic primitives, and the concept of solid texture; the
-    algorithms are fast and parallel at the pixel level. Cited for the
-    history the introduction tells: images built per pixel from composed
-    functions and stochastic primitives, as dreamfly's scene shader
-    builds its own.
+    interactive, very-high-level environment for building naturalistic
+    images by composing non-linear functions with stochastic primitives,
+    and the concept of solid texture; the algorithms are fast and
+    parallelizable at the pixel level. Cited for the history the
+    introduction tells: naturalistic images composed from functions and
+    stochastic primitives, the way our scene shader composes its
+    landscape.
 \end{description}
 
 \subsection{Rendering by ray marching}\label{procedural-landscape:sec:ref-marching}
@@ -84,6 +84,14 @@ with what each waits for.
     scene, and artifacts when the passes trade precision for speed. The
     nearest source of dreamfly's cone pre-pass, which is one such coarse
     pass before the per-pixel march.
+  \item[\citet{donnelly2005pixel}] A book chapter on distance mapping:
+    small-scale displacement mapping in a pixel shader, treated as ray
+    tracing from the base surface's texture coordinates to where the
+    viewing ray meets the displaced surface, through a precomputed 3D
+    distance map that gives the distance from points in space to that
+    surface (its opening paragraph, in a PDF of the chapter's page).
+    Named by \citet{quilez2008rendering} as earlier work on rendering
+    with distance fields; cited for that history.
 \end{description}
 
 \subsection{Terrain}\label{procedural-landscape:sec:ref-terrain}
@@ -101,18 +109,46 @@ with what each waits for.
   \item[\citet{perlin2002improving}] Corrects two deficiencies of the
     original Noise algorithm, the discontinuity of its second-order
     interpolation and its gradient computation, so that it looks better
-    and runs faster. Our value noise blends lattice values with
-    the quintic this paper gives, whose first and second derivatives
-    vanish at the cell's edges, so the terrain's gradient and Hessian
-    are continuous (\texttt{terrain.wgsl}).
+    and runs faster. Cited, as \texttt{terrain.wgsl} cites it, for the
+    quintic blend of our value noise; that the quintic's first and
+    second derivatives vanish at the cell's edges, keeping the terrain's
+    gradient and Hessian continuous, is the code's comment, not the
+    abstract's.
+  \item[\citet{green2005implementing}] A book chapter following Perlin's
+    own GPU Gems chapter: a GPU implementation of the improved noise
+    algorithm that exactly matches the reference CPU implementation,
+    its permutation and gradient tables held in textures, the four
+    initial hash values read by one lookup into a precomputed
+    $256\times256$ RGBA 2D texture instead of six (a PDF of the
+    chapter's page). Our lattice of noise values lives in a texture
+    the same way (\texttt{terrain.wgsl}, \texttt{cheaper-lattice.md}).
+  \item[\citet{baker2026webgpu}] The WebGPU Shading Language
+    specification, a W3C Candidate Recommendation Draft; its
+    \texttt{textureGather} returns one channel of the four texels that
+    linear filtering would use, as a four-component vector (a PDF of
+    the page). Cited for that footprint and the order of its
+    components, which our lattice lookup relies on
+    (\texttt{terrain.wgsl}).
   \item[\citet{musgrave1989synthesis}] Synthesizes fractal terrain height
     fields with local control of the frequencies composing the surface
     (noise synthesis), varies fractal character with altitude for more
     realistic first approximations to eroded landscapes, suggests a
     physical erosion model, and gives a ray tracing algorithm for height
-    fields. Cited as an earlier answer to the aim of dreamfly's
-    slope-damped octaves, whose roughness varies across the terrain for
-    an eroded look (\texttt{app-mvp.md}).
+    fields. Cited as earlier work on fractal terrain whose character
+    varies across the surface for an eroded look, which is also what our
+    slope-damped octaves aim at (\texttt{app-mvp.md}); no source read
+    for this list connects the two.
+\end{description}
+
+\subsection{Materials and lighting}\label{procedural-landscape:sec:ref-shading}
+\begin{description}
+  \item[\citet{narkowicz2016aces}] A blog post fitting a simple curve to
+    samples of ACES's transforms (its RRT, then the REC709 D65 ODT
+    with the 2.4 gamma removed), by hand to be precise in the blacks and pre-exposed
+    so that an input of 1 maps to about 0.8, given as a few lines of HLSL
+    under CC0 or MIT\@; an update notes that the luminance-only fit
+    over-saturates brights (a PDF of the page). Our scene shader's tone
+    map is this fit (\texttt{scene.wgsl}).
 \end{description}
 
 \subsection{Software}\label{procedural-landscape:sec:ref-software}
@@ -135,11 +171,11 @@ is from the repository's README at that commit.
   \item[\citet{lokathor2026bytemuck}] Safe ``bit cast'' operations between
     data types, slices included. We use it to pass our uniforms
     to the GPU\@.
+  % Why: not written; whether the report cites log (and bytemuck, winit,
+  % egui) at all is the owner's question (procedural-landscape-writing.md,
+  % Step notes).
   \item[\citet{therustprojectdevelopers2026log}] A logging facade: one
     logging API over whichever implementation the program chooses.
-  \item[\citet{rustcliwg2026env}] A logger for \texttt{log} configured by
-    environment variables, for executables. With \texttt{log},
-    dreamfly's logging.
 \end{description}
 
 \subsection{Works not yet in the bibliography}\label{procedural-landscape:sec:ref-pending}
@@ -160,40 +196,33 @@ Archive, so \texttt{bib-add} will accept it once a PDF is saved.
     the sun, sky and bounce terms (\texttt{scene.wgsl}).
   \item[Quilez, ``Better fog''] \url{https://iquilezles.org/articles/fog/}:
     the height fog colored towards the sun (\texttt{scene.wgsl}).
-  \item[Quilez, the forest and shadow articles] \url{https://iquilezles.org/articles/sdfrepetition/},
+  \item[Quilez, the distance-function, forest and shadow articles] \url{https://iquilezles.org/articles/raymarchingdf/},
+    \url{https://iquilezles.org/articles/distfunctions/} (the trees'
+    cone), \url{https://iquilezles.org/articles/sdfrepetition/} (the
+    forest's cells), \url{https://iquilezles.org/articles/rmshadows/}
+    (the soft shadows), all in \texttt{scene.wgsl}; and
     \url{https://iquilezles.org/articles/smin/},
-    \url{https://iquilezles.org/articles/ellipsoids/},
-    \url{https://iquilezles.org/articles/rmshadows/},
-    \url{https://iquilezles.org/articles/normalsSDF/}: named by
-    \texttt{app-mvp.md} for the forest and lighting of step 3b, and
-    \url{https://iquilezles.org/articles/raymarchingdf/} and
-    \url{https://iquilezles.org/articles/distfunctions/} for the
-    distance functions the long form defines.
-  \item[Narkowicz, ``ACES Filmic Tone Mapping Curve''] \url{https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/}:
-    the tone map (\texttt{scene.wgsl}).
-  \item[Green, ``Implementing Improved Perlin Noise'', GPU Gems~2, ch.~26] \url{https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-26-implementing-improved-perlin-noise}:
-    the noise table in a texture (\texttt{terrain.wgsl}); an online
-    chapter without a DOI (\texttt{MANUAL=incollection}).
-  \item[Donnelly, ``Per-Pixel Displacement Mapping with Distance
-    Functions'', GPU Gems~2, ch.~8] \url{https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-8-pixel-displacement-mapping-distance-functions}:
-    named by \citet{quilez2008rendering} as earlier work on distance
-    fields.
-  \item[W3C, WGSL, \texttt{textureGather}] \url{https://www.w3.org/TR/WGSL/\#texturegather}:
-    the gather's footprint and component order (\texttt{terrain.wgsl}).
+    \url{https://iquilezles.org/articles/ellipsoids/} and
+    \url{https://iquilezles.org/articles/normalsSDF/}, named by
+    \texttt{app-mvp.md} for the forest and lighting but not in the code.
 \end{description}
 
 \paragraph{Waiting on a decision or a tool.}
 \begin{description}
   \item[Hart, ``Sphere tracing'', 1996] DOI 10.1007/s003710050084:
-    Springer now answers scripts with a bot check and ADS has no record,
-    so no abstract was read.
+    the sphere tracing of the scene march (\texttt{scene.wgsl}); Springer
+    now answers scripts with a bot check and ADS has no record, so no
+    abstract was read: the entry needs the owner's PDF\@.
   \item[Jarzynski and Olano, ``Hash Functions for GPU Rendering'', JCGT,
     2020] \url{https://jcgt.org/published/0009/03/02/}: the PCG hash
-    (\texttt{terrain.rs}); a journal article without a DOI, which
+    (\texttt{terrain.rs}, \texttt{scene.wgsl}); a journal article without a DOI, which
     \texttt{bibtool} has no way to add.
   \item[Bilodeau, ``Vertex Shader Tricks'', GDC 2014] the full-screen
     triangle (\texttt{scene.wgsl}, \texttt{blit.wgsl}); the GDC Vault
-    page holds only a recording, a video, so the entry needs the slides.
+    page holds only a recording, a video, and the slides' one host,
+    SlideShare, answers scripts with a bot check: the entry needs the
+    owner's PDF of the slides, or the video becomes a footnote.
   \item[pollster and png] no release tag matches \texttt{Cargo.lock}'s
-    version, so neither can be pinned.
+    version, so neither can be pinned; whether the report cites them at
+    all is the owner's question, as for the other dependencies.
 \end{description}

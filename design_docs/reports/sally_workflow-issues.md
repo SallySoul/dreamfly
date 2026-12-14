@@ -657,9 +657,18 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   on `w3.org` all answer scripts with 200, yet each entry must wait for
   the owner to save a PDF. The owner-saved PDF was designed for sites
   that refuse scripts (iquilezles.org, Shadertoy); applied to every page
-  it makes the owner's list long (16 pages in this step) and leaves
-  readable sources out of a reference list.
-- **Meanwhile:** all listed for the owner.
+  it makes the owner's list long (15 pages in this step, besides
+  Bilodeau's slides) and leaves readable sources out of a reference
+  list.
+- **Meanwhile:** listed for the owner at first. **Decided in dreamfly**
+  (owner, 2026-12-13: "Yes, if you can get a pdf from the page then we
+  can use that."): a session may save the PDF of a page that answers
+  scripts and whose `robots.txt` allows it, never for iquilezles.org or
+  Shadertoy; recorded as dreamfly's own rule in `tex/WORKFLOW-project.md`
+  ("Saving web pages as PDFs"), since the managed `tex/AGENTS.md` still
+  says only the owner saves pages. The four pages above were then saved
+  by the session (headless Chrome) and added. sally_workflow should
+  offer the same rule to every project.
 - **Possible fix:** for a page that answers scripts, let the session save
   the PDF itself (a headless print, kept under `build/`), named in the
   hand-over; keep the owner's copy for sites that refuse scripts.
@@ -692,6 +701,10 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   longer version of the presentation given at Revision 2012", which
   `howpublished = {Slides of a talk at …}` cannot say.
 - **Meanwhile:** as above, named in the hand-over for the owner.
+  **dreamfly's side closed** (owner, 2026-12-13: "Sounds good."):
+  `tex/STYLE-project.md` ("Demoscene authors") cites a demoscene author
+  by the handle the work shows, braced. The general rule, and the
+  extended-slides wording, remain for sally_workflow.
 - **Possible fix:** a sentence in AGENTS.md extending the braced-handle
   rule to any author the source names only by a handle, and an optional
   `howpublished` suffix for extended slides.
@@ -737,6 +750,53 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Meanwhile:** run again by hand.
 - **Possible fix:** honour `Retry-After` once, or say in the error that
   a 429 is a rate limit to retry, not a failed fetch.
+
+### 38. A manual entry cannot be corrected or removed
+
+- **Where:** `bibtool` (`bib-refresh` refuses manual entries; there is
+  no remove command) and `tex/AGENTS.md` ("Never edit an entry by
+  hand").
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1's review:
+  the owner dropped `env_logger` from the citations, and a manual
+  entry's field may need a fix once the owner answers (a talk title's
+  case, `tcS3WD`'s access date). No tool removes an entry or rewrites a
+  manual one, and editing `dreamfly.bib` by hand is forbidden.
+- **Meanwhile:** the entries existed only in the open PR, so
+  `dreamfly.bib` was reset to `main`'s and every kept entry added again
+  with `bib-add` (Step notes). Once an entry is on `main`, there is no
+  way.
+- **Possible fix:** `bib-remove KEY=…` (refused while a shard cites the
+  key) and `bib-refresh` for manual entries, taking the same arguments
+  as `bib-add MANUAL=…` and printing what changes.
+
+### 39. An Internet Archive timeout reads as "no snapshot"
+
+- **Where:** `bibtool`'s URL check for manual entries (the Internet
+  Archive's availability API).
+- **What:** met on 2026-12-13 when `procedural-landscape` step 1 re-added
+  Rainforest (`4ttSWf`): Shadertoy answered 403, and the availability API
+  answered `"archived_snapshots": {}` with `"error": {"code":
+  "timeout"}` several times over some minutes; `bibtool` reported "no
+  snapshot with status 200" and refused, although the same call had found
+  a 2025-08-30 snapshot hours before.
+- **Meanwhile:** retried until the API answered (Step notes say how it
+  ended).
+- **Possible fix:** treat an `error` in the API's answer as "could not
+  check", say so, and retry once, rather than as no snapshot.
+
+### 40. A page printed by script keeps its cookie banner
+
+- **Where:** dreamfly's rule for saving pages (`tex/WORKFLOW-project.md`)
+  and, once offered upstream, sally_workflow's.
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1: NVIDIA's
+  GPU Gems pages print with their cookie-consent banner over every page;
+  the chapter's text is all there but interleaved with the banner's, and
+  accepting cookies to hide it would go against the privacy default.
+  SlideShare, the only host of Bilodeau's slides, answers scripts with a
+  "Client Challenge" bot check, so those stay with the owner.
+- **Meanwhile:** the PDFs kept as printed; fields read from their text.
+- **Possible fix:** a print stylesheet or reader-mode step that hides
+  fixed overlays, documented with the rule, without accepting anything.
 
 ## Expected, not yet met
 

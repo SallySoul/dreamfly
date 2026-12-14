@@ -51,6 +51,10 @@ session.
 | 2026-12-13 | The report document: "Yes we will need to make the main.tex file." (owner). This proposal builds `tex/docs/report/main.tex` (roadmap item 6.1). | Goals; Step 4 |
 | 2026-12-13 | Frame time by feature: "Yes lets add that feature note to the app-mvp proposal." (owner). app-mvp.md notes that `--bench` can run with features toggled, for the frame-time figure. | §4, `…:fig:frametime`; "The code stage" |
 | 2026-12-13 | "Ah, I keep forgetting to accept proposals prior to merging. But both are merged, looks good." (owner, in chat, asked after PR #6 merged this proposal at Proposed): the proposal is accepted. Recorded in app-mvp.md step 1's PR. | Whole proposal |
+| 2026-12-13 | Asked "May sessions save PDFs of pages that serve scripts (NVIDIA's GPU Gems, Narkowicz's blog, the WGSL spec)?" (Step 1 review): "Yes, if you can get a pdf from the page then we can use that." (owner). A session may save a PDF of a page that answers scripts and whose `robots.txt` allows it; iquilezles.org and Shadertoy stay with the owner (`tex/WORKFLOW-project.md`, "Saving web pages as PDFs"). | §3; Step 1 |
+| 2026-12-13 | Software dependencies (Step 1 review): "I don't think we need to include every software dependency in the pdf file. WGPU sure, but env_logger I'm not so sure. When in doubt, a sensible default for <SoftwareProject> authors is <SoftwareProject Contributors>." (owner). wgpu kept, `env_logger` dropped; whether `log`, `bytemuck`, `winit` and `egui` are cited is still to be asked; the author default is in `tex/STYLE-project.md`. | §3; Step 1 |
+| 2026-12-13 | The cone-marching slides' author `{Seven/Fulcrum}` (Step 1 review): "Sounds good." (owner). Demoscene authors are cited by their handle as the work shows it (`tex/STYLE-project.md`). | §3; Step 1 |
+| 2026-12-13 | Musgrave 1989 (Step 1 review): "Sounds good." (owner). `musgrave1989synthesis` kept; its annotation claims no lineage to the slope-damped octaves that no source states. | §3; Step 1 |
 
 ## Summary
 
@@ -485,52 +489,109 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
   (`sigconf`).
   Merged at Proposed (PR #6); accepted by the owner after the merge,
   2026-12-13 (Decisions), recorded with app-mvp.md's step 1.
-- **Step 1 / reference list** (2026-12-13, roadmap item 4.1, PR #14).
-  `references.tex` with 17 new keys, each added by `bib-add`: papers by
+- **Step 1 / reference list** (2026-12-13, roadmap item 4.1, PR #14;
+  revised the same day after the coordinator's review and the owner's
+  answers, Decisions).
+  `references.tex` with 20 new keys, each added by `bib-add`: papers by
   DOI `amanatides1984ray`, `hart1989ray`, `keinert2014enhanced`,
   `musgrave1989synthesis`, `perlin1985image`, `perlin2002improving`
   (abstracts from Crossref; Keinert's from its diglib.eg.org page);
   web pages `quilez2019fbm` (the owner's saved PDF), `quilez2016rainforest`
   and `lerrain2025cloudy` (the owner's `NOTES.md`; the annotations also
   read the header comments of the owner's copies of their code under
-  `prompts/example_*/`, gitignored); talks `quilez2008rendering` and
+  `prompts/example_*/`, gitignored), and `narkowicz2016aces` and
+  `baker2026webgpu` (PDFs the session printed, below); book chapters
+  `green2005implementing` and `donnelly2005pixel` (`MANUAL=incollection`,
+  PDFs the session printed); talks `quilez2008rendering` and
   `sevenfulcrum2012rendering` (slides downloaded to `build/refs/pdf/`,
   read in full); software pinned to `Cargo.lock`'s tags (READMEs read at
   the pinned commits) `gfxrscontributors2026wgpu` (`AUTHOR=`, the
   owner's), `thewinitcontributors2026winit`, `ernerfeldt2026egui`
   (`CARGO_TOML=crates/egui/Cargo.toml`), `lokathor2026bytemuck`,
-  `therustprojectdevelopers2026log`, `rustcliwg2026env`. Reused: none.
+  `therustprojectdevelopers2026log`. Reused: none.
   - **Field sources.** fbm: as trial G1 (heading "fBM - 2019"; accessed
     2026-12-13, the PDF's date). Rainforest: as G2. `tcS3WD`: title,
     user, year from `NOTES.md` ("Created on: 2025-02-20"); accessed
     2026-12-12, the day the owner wrote the notes (their commit date),
-    not recorded by the owner (issue 23). NVSCENE: as G3. Cone marching:
-    title slide ("Rendering Mandelbox fractals faster / with Cone
-    Marching", "Seven/Fulcrum", "the longer version of the presentation
-    given at Revision 2012"), title joined and title-cased as G3 was;
-    year 2012 from the slide, no month printed. `env_logger`'s author is
-    GitHub's organisation name (`Rust CLI WG`), the fallback `bib-add`
-    says to ask about; `winit`'s is `Cargo.toml`'s.
+    inferred, not asked (issue 23; an owner question). NVSCENE: as G3.
+    Cone marching: title slide ("Rendering Mandelbox fractals faster /
+    with Cone Marching", "Seven/Fulcrum", "the longer version of the
+    presentation given at Revision 2012"), title joined and title-cased
+    as G3 was; year 2012 from the slide, no month printed. `winit`'s,
+    `log`'s, `egui`'s and `bytemuck`'s authors are their `Cargo.toml`'s,
+    each standing for its project, so the "<Project> contributors"
+    default (`tex/STYLE-project.md`) changes none. Narkowicz: heading,
+    byline and "Posted on January 6, 2016" from the page. GPU Gems 2
+    chapters: title, author and chapter number from each chapter's
+    heading; book title, editor (Pharr; Fernando is the series editor),
+    publisher and year from the book's copyright page, reproduced on each
+    chapter's page. WGSL: title and "W3C Candidate Recommendation Draft,
+    28 November 2026" from the page; authors are its three current
+    Editors (the two Former Editors left out); URL the latest-version
+    address the page was printed from.
+  - **PDFs the session saved** (owner's answer, Decisions; headless
+    Chrome, a fresh profile, 2026-12-13; `robots.txt` read first, each
+    page answered 200): `build/refs/pdf/narkowicz_aces/` from
+    knarkowicz.wordpress.com, `gpugems2_ch26_green/` and
+    `gpugems2_ch8_donnelly/` from developer.nvidia.com (its cookie banner
+    prints over every page; the text is all there, issue 40),
+    `w3c_wgsl/` from w3.org. SlideShare, the one host of Bilodeau's
+    slides, answered with a bot check, so nothing was saved from it.
+  - **Rebuilt `dreamfly.bib`.** The owner dropped `env_logger`; no tool
+    removes an entry and hand edits are forbidden (issue 38), so, since
+    these entries existed only in this PR, `dreamfly.bib` was reset to
+    `main`'s and every kept entry added again with the same `bib-add`
+    arguments; each came back identical to the first run (Keinert's
+    `pages` included). Rainforest's URL check failed on the rebuild while
+    the Internet Archive's API timed out (issue 39) and passed when run
+    again.
   - **Waiting for the owner's saved PDF** (iquilezles.org refuses
-    agents; the rest are readable but `MANUAL=` needs the owner's copy,
-    issue 32): iq's `morenoise`, `terrainmarching`, `outdoorslighting`,
-    `fog` (in the code), `sdfrepetition`, `smin`, `ellipsoids`,
-    `rmshadows`, `normalsSDF` (app-mvp.md's forest and lighting),
-    `raymarchingdf`, `distfunctions`; Narkowicz's ACES post; GPU Gems 2
-    ch. 26 (Green) and ch. 8 (Donnelly); the WGSL specification. Each
-    iquilezles.org URL has an Internet Archive snapshot (checked through
-    the availability API only).
-  - **Waiting on a decision or a tool:** Hart 1996 (no readable
-    abstract, issue 29); JCGT's hash paper (issue 30); Bilodeau's GDC
-    2014 talk (a recording only; slides needed); `pollster`, `png`
-    (issue 31).
-  - **Left out:** Mandelbrot and Van Ness 1968 (no abstract readable:
-    SIAM); *Real-Time Rendering* and Musgrave's chapter in *Texturing and
-    Modeling* (no abstract, and outside the breadth unless the long form
-    needs them); nimitz's cloud shader (clouds are out of the MVP);
-    `naga` (inside the wgpu repository, cited with it).
-  - **Failed fetches:** one HTTP 429 from doi.org, run again (issue 37).
-  - Logged: issues 29–37.
+    agents): 11 of iq's articles, `morenoise`, `terrainmarching`,
+    `outdoorslighting`, `fog`, `raymarchingdf`, `distfunctions`,
+    `sdfrepetition`, `rmshadows` (all in the code since PR #15), and
+    `smin`, `ellipsoids`, `normalsSDF` (app-mvp.md's plan, not in the
+    code). Each has an Internet Archive snapshot (availability API only).
+    Also Hart 1996 (the code's sphere tracing; no readable abstract,
+    issue 29) and Bilodeau's GDC 2014 slides (SlideShare's bot check; or
+    a video footnote).
+  - **Waiting on a tool:** JCGT's hash paper, now cited in `terrain.rs`
+    and `scene.wgsl` (issue 30); `pollster`, `png` (issue 31, and the
+    owner's question on dependencies).
+  - **Source: lines after PR #15** (`tools/check_sources.py`: 33 lines,
+    no problem): every URL maps to a key above or to a waiting item.
+  - **Candidates closed out** (§3's table):
+    - Kept: everything listed above.
+    - Waiting: iq's articles above; Hart 1996; Bilodeau.
+    - Dropped, not used by the code or the plan, so outside the breadth
+      (Decisions, Q2): iq's gradient noise derivatives, domain warping,
+      filtering procedural textures, biplanar mapping and fbm detail in
+      SDFs (the code uses value noise, no warping, filtering, texturing
+      or SDF detail); the 3D SDF index (an index, `distfunctions` is
+      the page used).
+    - Dropped: GPU Gems 3 ch. 1 (Geiss): read only as a kind of source
+      by the investigation; no part of the code or plan names it.
+    - Dropped: "Advances in Real-Time Rendering" course notes: inferred
+      by the investigation, no course named and none fetched; the fog
+      cites iq's article.
+    - Dropped: Mandelbrot and Van Ness 1968 (no abstract readable:
+      SIAM); *Real-Time Rendering* and Musgrave's chapter in *Texturing
+      and Modeling* (no abstract, and outside the breadth unless the
+      long form needs them); nimitz's cloud shader (clouds are out of
+      the MVP); `naga` (inside the wgpu repository, cited with it).
+    - 4.7 Camera and interaction: the model is ours; `camera.rs` says so
+      ("The flight model is ours", its parts textbook smoothing and a
+      look-ahead), so the long form says so and cites no source.
+  - **Review fixes.** Perlin 1985's "why" no longer says "built per
+    pixel" (the abstract says "parallelizable at the pixel level"); Perlin
+    2002's quintic derivatives are marked as the code's claim, not the
+    abstract's; Musgrave's "why" claims no lineage. `log` has no "why"
+    yet: whether it is cited at all is the owner's question.
+  - **Process notes.** `env_logger` was added with GitHub's organisation
+    as its author before asking, where `tex/AGENTS.md` says to stop and
+    ask; `tcS3WD`'s access date was inferred, not asked (issue 23).
+  - **Failed fetches:** one HTTP 429 from doi.org, run again (issue 37);
+    the Archive timeouts above (issue 39).
+  - Logged: issues 29–40; 32 and 34 updated with the owner's answers.
 
 ## Open questions
 

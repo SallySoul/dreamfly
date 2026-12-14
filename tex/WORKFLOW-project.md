@@ -17,6 +17,26 @@ Conference Papers track (`\documentclass[sigconf]{acmart}`; owner,
 2026-12-13, replacing `acmtog`: `design_docs/proposals/mvp-roadmap.md`,
 Decisions); `docs/example-acm` shows the shards under `sigconf`.
 
+## Saving web pages as PDFs
+
+`tex/AGENTS.md` ("Manual entries") has the owner save a web page's PDF
+from their own browser. In dreamfly a session may save it itself (owner,
+2026-12-13: "Yes, if you can get a pdf from the page then we can use
+that."), when all of these hold:
+
+- the page answers scripts (no error, no bot check, no login), and the
+  site's `robots.txt` does not disallow its path;
+- the site is not one the owner reads for us: iquilezles.org and
+  shadertoy.com stay with the owner (owner, 2026-12-13: "Please don't
+  try to subvert sites that don't want robots or agents visiting.");
+- the PDF is printed from the page as served (headless Chrome's
+  `--print-to-pdf`, a fresh profile, no cookies accepted), into its own
+  directory under `build/refs/pdf/`, never committed, and added with
+  `PDF=` and the day it was printed as `ACCESSED=`.
+
+The hand-over says which PDFs the session made, from which URL. A page
+that fails any of these is listed for the owner, as before.
+
 ## Figure vocabulary
 
 Not set for dreamfly; the first topic with figures sets it. The templates
