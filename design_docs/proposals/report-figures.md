@@ -1,6 +1,6 @@
 # The report's figures: generated from the application's own code
 
-- **Status:** Proposed (2026-12-14)
+- **Status:** Accepted (2026-12-14, owner)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-14
 - **Last updated:** 2026-12-14
@@ -24,6 +24,13 @@
 | Date | Decision | Where it applies |
 |---|---|---|
 | 2026-12-14 | "Can we generate the missing figures for the writeup?" (owner, in chat): real figures and their tooling are now in scope, replacing the placeholders; recorded in procedural-landscape-writing.md's Changes. | Whole proposal |
+| 2026-12-14 | Q1, the tooling: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (a): `dreamfly --figures` writes each figure's data from the application's own code, and hand-written pgfplots/TikZ files draw it; `pgf` and `pgfplots` go in `texlive-packages-project.txt`. | §1; step 1 |
+| 2026-12-14 | Q2, committing generated files: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (a): generated files are committed under `tex/figures/<topic>/` with a `manifest.json` and the regeneration check, a written exception to "generated output goes to `build/`" (`AGENTS.md`, "Conventions", at step 1). | §2; §7; step 1 |
+| 2026-12-14 | Q3, the teaser's pose and look: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (c): the `valley` pose `1200,-900,200`, overriding this proposal's recommendation of `ridge`; the full 16:9 frame, the same image for the long form's frame; cropped only if the page count needs it. The coordinator's view, given with the question: ridge's lower half is a dark, shadowed slope that would read as a black band at column width, while valley shows the peak, the forested slopes, rock and the trees' shadows in full sun. | §3.4; §4; step 4 |
+| 2026-12-14 | Q4, the frame-time numbers: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (a): re-measured on the figures' build with app-mvp.md step 3b's procedure (paired headless rounds; a windowed run on the owner's display), and the numbers in `long.tex` and `short.tex` updated to match. | §3.5; step 5 |
+| 2026-12-14 | Q5, the march figure: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (a): the march is drawn as built, over-relaxed (steps 1.5 times the bound, overlapping circles), its caption gaining "over-relaxed". | §3.2; step 2 |
+| 2026-12-14 | Q6, stale figures: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (a): the `figures` job warns when a rendered or measured figure predates a change to its inputs; derived (computed) figures fail when stale. | §4; §7 |
+| 2026-12-14 | The proposal: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). Accepted, with the answers above; the Known open item on reproducible screenshots (`tex/WORKFLOW-project.md`) is decided by §4, its rule written there at step 4. | Whole proposal |
 
 ## Summary
 
@@ -238,7 +245,7 @@ with a header naming its command, plus a `manifest.json` per topic; the
 regeneration check (§7) keeps the derived ones honest. They are small
 (a few hundred kB of tables at most; the PNG about 1–2 MB). This is a
 stated exception to "generated output goes to `build/`", to be written
-in `AGENTS.md`, "Conventions", once accepted (Open question 2).
+in `AGENTS.md`, "Conventions", at step 1 (Decisions, Q2).
 
 `manifest.json` records, per generated file: its kind (`derived`: a
 function of the code; `rendered`: a GPU frame; `measured`: benchmark
@@ -319,8 +326,8 @@ rests on is named. Units are meters; the axes are labelled in meters.
   thick line filled below, and the secant between the last point above
   and the first below as a thin line. With `RELAX` 1.5 each step is 1.5
   times its circle's radius and consecutive circles overlap, which is
-  the overlap check the long form describes (Open question 5 asks
-  whether to show the march as built or plain sphere tracing).
+  the overlap check the long form describes (the march as built:
+  Decisions, Q5).
 - *Long form:* §2 states the step `c Δy` with `c = 0.35`
   (`eq:height-step`), over-relaxation with ω = 1.5 and its overlap
   check, and the two false-position refinements.
@@ -355,18 +362,20 @@ rests on is named. Units are meters; the axes are labelled in meters.
   1, time 0, and writes `tex/figures/procedural-landscape/teaser.png`
   with its provenance in the manifest and in the PNG's own text chunks
   (commit, pose, camera position, size, features, time, adapter).
-- *Which pose:* the owner's choice of look (Open question 3). Candidates
-  from the existing poses, rendered for this proposal at `7d53b81`:
+- *Which pose:* **`valley` `1200,-900,200`** (camera at 708 m), the
+  owner's choice (Decisions, Q3; this proposal had recommended `ridge`):
+  a forested hill and valley in full sun, with rock, the trees' shadows
+  and a snowy peak at the right edge. The candidates were the existing
+  poses, rendered for this proposal at `7d53b81`:
   - **ridge** `0,-2000,136` (camera at 506 m): a snow-capped peak above
-    dark conifer forest, a valley of forest to its left and a hill's
-    shadow over the meadow in front. It shows every part of the caption
-    ("snow-capped peaks above dark conifer forest in the valleys", "soft
-    mountain shadows"). Recommended.
+    dark conifer forest and a hill's shadow over the meadow in front; its
+    lower half is a dark, shadowed slope, which would read as a black
+    band at column width.
   - **start** `0,0,0` (654 m): the forest valley the flight begins in, in
     low, hazy light, with the peaks behind; the forest fills the lower
     two thirds and is very dark.
   - **valley** `1200,-900,200` (708 m): a forested hill and valley in full
-    sun, with one snowy peak at the right edge.
+    sun, with one snowy peak at the right edge. Chosen.
   - **peaks** `3500,-5750,131` (2,346 m): snow and rock, no forest; it
     does not show the caption's forest, so it is not a candidate for the
     teaser.
@@ -377,9 +386,14 @@ rests on is named. Units are meters; the axes are labelled in meters.
   `[width=\linewidth]` in the long form's column figure: the same file.
   1280×720 is what the application renders (the long form's "1280×720
   shaded pixels"); at the teaser's 17.8 cm it is 183 dpi. A crop to a
-  wider band, if the page budget needs one, is part of Open question 3.
+  wider band is made only if the page count needs it (Decisions, Q3).
 - *Long form:* §1's caption and the teaser's describe what is in the
-  frame; the frame must show it (the owner judges).
+  frame; the frame must show it (the owner judges). Both were written
+  before a pose was chosen ("snow-capped peaks in low sunlight … dark
+  conifer forest filling the valley"); the valley frame is in full sun
+  with one snowy peak, so step 4 compares them with it and, where they
+  differ, rewords both forms' captions and `\Description`s to what it
+  shows, for the owner to read at the gate.
 
 **3.5 `frametime`: frame time by feature.**
 - *Data, left panel:* for each feature (trees, shadows, sky, fog), the
@@ -391,7 +405,7 @@ rests on is named. Units are meters; the axes are labelled in meters.
   of each mean, and printed above each pair the median of the rounds'
   ratios (the long form's measure: "1.44 times"). This repeats the
   procedure of app-mvp.md, Step notes, step 3b ("Each feature's cost"),
-  on the figures' build (Open question 4).
+  on the figures' build (Decisions, Q4).
 - *Data, right panel:* one windowed run of the whole scene,
   `--bench 60` with vsync on the owner's display: the 50th and 99th
   percentiles of the frame interval, against a horizontal line at the
@@ -446,7 +460,7 @@ answer is written there once accepted (step 4):
 - The check (§7) reports a rendered figure as **stale** when the files
   it depends on (`crates/dreamfly/shaders/`, `src/scene.rs`,
   `src/terrain.rs`, `src/camera.rs`, `src/screenshot.rs`) changed since its
-  commit (Open question 6: warn or fail).
+  commit: a warning, not a failure (Decisions, Q6).
 
 ### 5. One figure, two forms
 
@@ -545,7 +559,7 @@ contains.
 | A Rust plotting crate (e.g. `plotters`) to SVG/PNG | All in Rust | No PDF; SVG needs a converter or shell escape; raster text; fonts not the document's | Not vector-in-LaTeX |
 | A CPU port of the march and forest, instead of evaluating the WGSL | Plain Rust; no GPU in the check | A second copy of hundreds of lines of WGSL to keep in step (the terrain's already is, with a test); drifts silently where untested | The GPU evaluates the shader's own functions; only `march`'s loop is copied, and a test pins it |
 | Add a per-step trace to `march` itself (a private array written under an `override` flag) | No copied loop | Changes the render path's shader; a dead array in the fragment shader may cost registers; needs a frame-time re-check | Non-goals: the figures do not change the renderer |
-| Plot the per-feature costs recorded in app-mvp.md's Step notes | No new runs | They were measured before the long shadows and the canopy clearance, on another build than the windowed total and the rest of the report | Open question 4 |
+| Plot the per-feature costs recorded in app-mvp.md's Step notes | No new runs | They were measured before the long shadows and the canopy clearance, on another build than the windowed total and the rest of the report | Decisions, Q4: re-measured instead |
 
 ## Performance and scaling considerations
 
@@ -563,7 +577,7 @@ contains.
 - **Page budget:** the placeholders hold the figures' planned sizes (5 cm
   each, the teaser 6 cm). A 16:9 teaser at the full text width is about
   10 cm tall, 4 cm more than its placeholder: step 4 measures the report
-  and Open question 3 covers a crop.
+  and a crop is made only if the count needs it (Decisions, Q3).
 
 ## Validation
 
@@ -601,16 +615,17 @@ its figure in both forms.
   inset. *Check:* `ci.py`, `arxiv-smoke/report`. *Owner reads:* the
   report PDF.
 - [ ] **4. The teaser and the long form's frame.** `--figures teaser` at
-  the pose the owner chose (Open question 3), with provenance;
+  the `valley` pose `1200,-900,200` (Decisions, Q3), with provenance;
+  both forms' captions checked against the frame;
   `\includegraphics` in `main.tex` and `long.tex`; the Known open item
-  in `tex/WORKFLOW-project.md` answered (§4) and moved to what the project
-  decided; the report's length measured. *Check:* `ci.py`,
+  in `tex/WORKFLOW-project.md` (decided by the acceptance: §4) written
+  there as the project's rule; the report's length measured. *Check:* `ci.py`,
   `arxiv-smoke/report` (the PNG copied into the bundle). *Owner reads:*
   the report PDF's first page and the long form's frame.
 - [ ] **5. The frame-time figure, and close-out.** `--figures frametime
   [--measure]`; the headless rounds on the M1 Max and the owner's
   windowed run; `frametime.tex`; the numbers in `long.tex` and
-  `short.tex` updated if re-measured (Open question 4); the Outcome
+  `short.tex` updated to the re-measured ones (Decisions, Q4); the Outcome
   filled in, this proposal Implemented, the writing proposal's Changes
   noted. *Done:* `check-doc DOC=report` lists no placeholder; the report
   under 8 pages without citations. *Check:* `ci.py`,
@@ -628,19 +643,20 @@ its figure in both forms.
 
 ## Open questions
 
-For the owner. Each lists options; the recommendation is a suggestion,
-not a decision.
+All six decided by the owner, 2026-12-14 ("Accept all, valley";
+Decisions): 1, 2, 4, 5 and 6 as recommended, 3 as `valley`. The options
+are kept as they were put.
 
-- [ ] **1. The tooling.** (a) Rust writes the data, hand-written
+- [x] **1. The tooling.** (a) Rust writes the data, hand-written
   pgfplots/TikZ files draw it, with `pgf` and `pgfplots` added to
   `texlive-packages-project.txt` (§1); (b) Rust writes whole TikZ
   pictures; (c) Python and matplotlib. *Recommended: (a).*
-- [ ] **2. Committing generated files.** (a) Commit them under
+- [x] **2. Committing generated files.** (a) Commit them under
   `tex/figures/<topic>/` with a manifest and the regeneration check, an
   exception to "generated output goes to `build/`" written in
   `AGENTS.md`; (b) regenerate them into `build/` at every TeX build; (c)
   commit finished PDFs only (§2). *Recommended: (a).*
-- [ ] **3. The teaser's pose and look** (yours to choose). (a) `ridge`
+- [x] **3. The teaser's pose and look** (yours to choose). *Decided: (c), `valley`, full frame (Decisions, Q3).* (a) `ridge`
   `0,-2000,136`: a snowy peak above forest, a hill's shadow; (b) `start`
   `0,0,0`: the forest valley in low, hazy light; (c) `valley`
   `1200,-900,200`: a forested hill in full sun; (d) a new pose you fly
@@ -648,7 +664,7 @@ not a decision.
   width), or a crop to a wider band if the report then runs past 7
   pages. *Recommended: (a), full frame, the same image for the long
   form's frame; a crop only if the page count needs it.*
-- [ ] **4. The frame-time numbers.** (a) Re-measure on the figures'
+- [x] **4. The frame-time numbers.** (a) Re-measure on the figures'
   build with the procedure of app-mvp.md's step 3b (paired headless
   rounds; a windowed run on your display), and update the numbers in
   `long.tex` and `short.tex` to match; (b) plot the numbers already
@@ -657,13 +673,13 @@ not a decision.
   *Recommended: (a): one build for the whole figure, measured by a
   command whose provenance is kept; the text changes you read at step
   5's gate.*
-- [ ] **5. The march as built, or plain sphere tracing.** (a) Draw the
+- [x] **5. The march as built, or plain sphere tracing.** (a) Draw the
   march as the code runs it: steps 1.5 times the bound with overlapping
   circles (the long form describes both), its caption gaining "over-relaxed";
   (b) a plain march (steps equal to the bound), which `march` does not
   run, so its trace could not be checked against `march`.
   *Recommended: (a).*
-- [ ] **6. A stale rendered or measured figure.** When the renderer
+- [x] **6. A stale rendered or measured figure.** When the renderer
   changes after the teaser or the frame-time runs were made: (a) the
   `figures` job warns, and the hand-over says the figure predates the
   change; (b) it fails until they are remade. *Recommended: (a), since

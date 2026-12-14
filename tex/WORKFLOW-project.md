@@ -67,5 +67,7 @@ Not decided; do not decide them in a stage.
 
 - How figures taken from the running application (screenshots) are made
   so they can be reproduced: the commit, settings and camera they record
-  (owner, 2026-12-12: later). An answer is proposed, not decided, in
-  `design_docs/proposals/report-figures.md` (§4; 2026-12-14).
+  (owner, 2026-12-12: later). Decided by the owner's acceptance of
+  `design_docs/proposals/report-figures.md` (2026-12-14, "Accept all,
+  valley"; its §4 and Decisions); the rule is written here at that
+  proposal's step 4, when it is built.

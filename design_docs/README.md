@@ -27,7 +27,7 @@ and the rules for keeping this index are in
 | [proposals/procedural-landscape-writing.md](proposals/procedural-landscape-writing.md) | Implemented | Writing scope for the topic `procedural-landscape`: audience, reference-list headings, long- and short-form outline, figure plan (roadmap item 3.3) |
 | [proposals/cheaper-lattice.md](proposals/cheaper-lattice.md) | Implemented | The terrain's lattice from a 256² texture, one gather per cell, instead of nested PCG hashes: scene pass p99 26.7 → 15.4 ms headless; a new landscape and new poses (app-mvp step 3a's first lever) |
 | [proposals/march-start-bounds.md](proposals/march-start-bounds.md) | Implemented | A start distance per ray so the terrain march skips its approach: a ¼-resolution cone pre-pass (built; scene pass p99 15.0 → 9.9 ms headless), with the owner's CPU-built bounding mesh prototyped and measured as the alternative (app-mvp step 3a's second lever) |
-| [proposals/report-figures.md](proposals/report-figures.md) | Proposed | The report's five figures made from the application's own code: a `dreamfly --figures` subcommand writes data that pgfplots/TikZ draws in the figure vocabulary; a reproducible teaser screenshot; frame time from paired benchmark runs; a check that each figure still matches the code |
+| [proposals/report-figures.md](proposals/report-figures.md) | Accepted | The report's five figures made from the application's own code: a `dreamfly --figures` subcommand writes data that pgfplots/TikZ draws in the figure vocabulary; a reproducible teaser screenshot (the `valley` pose); frame time from paired benchmark runs; a check that each figure still matches the code |
 
 ## Reports
 
