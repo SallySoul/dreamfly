@@ -81,8 +81,15 @@ const SHADING_MAX_OCTAVES: f32 = 13.0;
 // stays about two pixels wide or more, so the march does not pay for
 // detail a pixel cannot show; at most TERRAIN_MAX_OCTAVES near the
 // camera, at least 3 far away. Fractional, so octaves fade in and out.
-// Source: https://iquilezles.org/articles/terrainmarching/
-// (Quilez, "Raymarching terrains": fewer octaves, coarser steps, farther.)
+// Source: quilez2002raymarching https://iquilezles.org/articles/terrainmarching/
+// (Quilez, "Raymarching terrains": details shrink on screen inversely with
+// distance, so the march's step, its error, may grow linearly with it.
+// The article has the coarser steps only; it drops no octaves.)
+// Source: quilez2019fbm https://iquilezles.org/articles/fbm/
+// (Quilez, "fBM": detail added octave by octave makes a shape easy to
+// band-limit for level of detail; one sentence, with no rule.)
+// Ours: dropping octaves by the pixel's footprint at t, the two-pixel
+// rule, the clamp and the fractional fade.
 fn lod_octaves(t: f32) -> f32 {
     let pixel = t * 2.0 * tan(0.5 * u.fov_y) / u.resolution.y;
     let cell0 = 1.0 / TERRAIN_SCALE;
@@ -114,10 +121,10 @@ var<private> march_hit_ground: f32;
 // started near the camera (the canopy is only about 10 m below it) and
 // cost 13 ms a frame; here the cone pass brings each block's rays down to
 // the treetops (app-mvp.md, Step notes, step 3b).
-// Source: https://doi.org/10.1007/s003710050084
+// Source: hart1996sphere https://doi.org/10.1007/s003710050084
 // (Hart, "Sphere tracing: a geometric method for the antialiased ray
 // tracing of implicit surfaces", The Visual Computer 1996.)
-// Source: https://iquilezles.org/articles/raymarchingdf/
+// Source: quilez2008raymarching https://iquilezles.org/articles/raymarchingdf/
 // (Quilez, "Raymarching SDFs".)
 var<private> ball_tree: bool;
 fn scene_ball(p: vec3<f32>, dy: f32, h: f32, t: f32) -> f32 {
@@ -153,9 +160,9 @@ fn scene_ball(p: vec3<f32>, dy: f32, h: f32, t: f32) -> f32 {
 // not, it goes back to the safe step from the last point, and relaxes
 // again after it. So it is as safe as the plain march (on the same slope
 // bound), in fewer steps where the scene falls away from the ray.
-// Source: https://iquilezles.org/articles/terrainmarching/
+// Source: quilez2002raymarching https://iquilezles.org/articles/terrainmarching/
 // (Quilez, "Raymarching terrains".)
-// Source: https://doi.org/10.2312/stag.20141233
+// Source: keinert2014enhanced https://doi.org/10.2312/stag.20141233
 // (Keinert et al., "Enhanced Sphere Tracing", STAG 2014: over-relaxed
 // sphere tracing with the overlap check.)
 //
@@ -294,13 +301,14 @@ fn start_distance(frag: vec2<f32>) -> f32 {
 // (its slack below a quarter of its radius), and the block's rays start
 // there. With the forest, the ball is the scene's, so the block's rays
 // start near the canopy, not near the ground under it.
-// Source: https://doi.org/10.1145/964965.808589
+// Source: amanatides1984ray https://doi.org/10.1145/964965.808589
 // (Amanatides, "Ray Tracing with Cones", SIGGRAPH 1984: a cone per pixel
 // set, intersected as a whole.)
-// Source: https://www.fulcrum-demo.org/wp-content/uploads/2012/04/Cone_Marching_Mandelbox_by_Seven_Fulcrum_LongVersion.pdf
+// Source: sevenfulcrum2012rendering https://www.fulcrum-demo.org/wp-content/uploads/2012/04/Cone_Marching_Mandelbox_by_Seven_Fulcrum_LongVersion.pdf
 // (Seven/Fulcrum, "Cone Marching Mandelbox", 2012: a coarse cone-marched
-// pass giving the finer passes their start distance; link answers, its
-// content not read.)
+// pass giving the finer passes their start distance: passes of rising
+// resolution, each starting from the last's depth, before the per-pixel
+// march.)
 fn cone_start(ro: vec3<f32>, rd: vec3<f32>, delta: f32) -> f32 {
     var t = NEAR;
     march_steps = 0;
@@ -402,7 +410,8 @@ const TREE_STEP: f32 = 0.8;
 // A 2D integer hash: two u32 from two.
 // Source: https://jcgt.org/published/0009/03/02/
 // (Jarzynski and Olano, "Hash Functions for GPU Rendering", JCGT 2020:
-// pcg2d.)
+// pcg2d. No dreamfly.bib key yet: bibtool cannot add it, sally_workflow
+// issue 30.)
 fn pcg2d(v_in: vec2<u32>) -> vec2<u32> {
     var v = v_in * 1664525u + 1013904223u;
     v.x += v.y * 1664525u;
@@ -464,7 +473,7 @@ fn forest_density(xz: vec2<f32>, h: f32) -> f32 {
 // `height` on the axis r = 0, widening downwards to radius `radius` at
 // y = 0 (and on, below the ground): the distance to its side line, or
 // to the apex above it. Exact outside the cone.
-// Source: https://iquilezles.org/articles/distfunctions/
+// Source: quilez2026distance https://iquilezles.org/articles/distfunctions/
 // (Quilez, "Distance functions": the cone, reduced to 2D in (r, y).)
 fn cone_sdf(q: vec2<f32>, height: f32, radius: f32) -> f32 {
     let qa = q - vec2<f32>(0.0, height);
@@ -499,7 +508,7 @@ fn tree_at(c: vec2<i32>, line: f32, w: vec3<f32>, xz: vec2<f32>, fade: f32) -> v
 // tree (to tree_skip(y); beyond it, at least that), and that tree's
 // height and tint (forest_sdf.yz). Domain repetition: only the 2x2 cells
 // whose centers are nearest the point are read (TREE_FAR_FOOT says why).
-// Source: https://iquilezles.org/articles/sdfrepetition/
+// Source: quilez2023domain https://iquilezles.org/articles/sdfrepetition/
 // (Quilez, "Domain Repetition": one cell's shape, repeated, with a random
 // offset per cell, checking the neighbouring cells.)
 struct Tree {
@@ -606,7 +615,7 @@ fn shadow_origin(p: vec3<f32>, t: f32) -> vec3<f32> {
 // the origin, fewer farther out (shadow_octaves). The test
 // terrain_shadows_reach_as_far_as_a_long_march (scene.rs) compares it with
 // a fine march to 20 km.
-// Source: https://iquilezles.org/articles/rmshadows/
+// Source: quilez2010soft https://iquilezles.org/articles/rmshadows/
 // (Quilez, "Soft Shadows in Raymarched SDFs": the penumbra from the
 // nearest miss, k * d / t.)
 var<private> shadow_octaves_used: f32;
@@ -641,7 +650,7 @@ fn terrain_shadow(o: vec3<f32>, t: f32) -> f32 {
 // density `density`: the same penumbra rule against forest_sdf, with the
 // ground taken as flat along the ray (it leaves the canopy within about
 // 70 m), so it costs no terrain evaluation.
-// Source: https://iquilezles.org/articles/rmshadows/
+// Source: quilez2010soft https://iquilezles.org/articles/rmshadows/
 // (Quilez, "Soft Shadows in Raymarched SDFs".)
 fn canopy_shadow(o: vec3<f32>, y0: f32, line: f32, fade: f32) -> f32 {
     var res = 1.0;
@@ -707,7 +716,7 @@ const BOUNCE_COLOR: vec3<f32> = vec3<f32>(0.35, 0.28, 0.2);
 // its soft shadow `shadow`; a fill from the sky dome (more for normals
 // facing up) and a bounce from the ground opposite the sun, which keeps
 // shadowed slopes from going black, both times the occlusion `occ`.
-// Source: https://iquilezles.org/articles/outdoorslighting/
+// Source: quilez2013outdoors https://iquilezles.org/articles/outdoorslighting/
 // (Quilez, "Outdoors lighting": sun, sky and indirect terms; the key light
 // shadowed, the fill occluded.)
 fn lighting(n: vec3<f32>, shadow: f32, occ: f32) -> vec3<f32> {
@@ -734,7 +743,7 @@ const FAR_FADE: f32 = 0.5;
 
 // The fog's color along rd: the sky's at the horizon, turning towards the
 // sun's color looking towards the sun.
-// Source: https://iquilezles.org/articles/fog/
+// Source: quilez2010better https://iquilezles.org/articles/fog/
 // (Quilez, "Better fog": sun-colored inscattering.)
 fn fog_color(rd: vec3<f32>) -> vec3<f32> {
     let sun = pow(max(dot(rd, u.sun_dir), 0.0), 8.0);
@@ -752,11 +761,16 @@ const SUN_COS_INNER: f32 = 0.99997;
 // The sky seen along rd: the fog's color at the horizon (so the terrain's
 // fade into the background meets it), deepening to the zenith's blue
 // above it; a glow around the sun (a broad and a narrow lobe) and its
-// disc. Off (FEATURE_SKY), the horizon's color everywhere. The gradient
-// and lobes are ours; the disc and glow as powers of the cosine to the
-// sun are the usual shader-art sky, after Quilez's outdoor lighting.
-// Source: https://iquilezles.org/articles/outdoorslighting/
-// (Quilez, "Outdoors lighting": the sky as the fill light's source.)
+// disc. Off (FEATURE_SKY), the horizon's color everywhere. The glow
+// follows "Better fog": it colors the fog towards the sun by a power of
+// the cosine between the ray and the sun (fog_color), and says varying
+// that exponent can fake a glow; the two lobes' exponents and weights
+// are ours. The gradient and the sun's disc (a smoothstep on the same
+// cosine at the sun's angular radius) are ours: no source read describes
+// them. "Outdoors lighting" treats the sky as the fill light only, not as
+// what is seen, so it is not cited here.
+// Source: quilez2010better https://iquilezles.org/articles/fog/
+// (Quilez, "Better fog": a power of the cosine to the sun; the glow.)
 fn sky(rd: vec3<f32>) -> vec3<f32> {
     let horizon = fog_color(rd);
     if (!FEATURE_SKY) {
@@ -775,7 +789,7 @@ fn sky(rd: vec3<f32>) -> vec3<f32> {
 // ray is closed-form:
 //   a exp(-b ro.y) (1 - exp(-b rd.y t)) / (b rd.y).
 // Its color turns towards the sun's when looking towards the sun.
-// Source: https://iquilezles.org/articles/fog/
+// Source: quilez2010better https://iquilezles.org/articles/fog/
 // (Quilez, "Better fog": height falloff, sun-colored inscattering.)
 fn apply_fog(col: vec3<f32>, ro: vec3<f32>, rd: vec3<f32>, t: f32) -> vec3<f32> {
     let a = FOG_DENSITY;
@@ -809,7 +823,7 @@ fn atmosphere(c: vec3<f32>, ro: vec3<f32>, rd: vec3<f32>, t: f32) -> vec3<f32> {
 
 // Filmic tone map: Narkowicz's rational fit of the ACES curve, from linear
 // scene radiance to [0, 1] linear display values.
-// Source: https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/
+// Source: narkowicz2016aces https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/
 // (Narkowicz, "ACES Filmic Tone Mapping Curve", 2016.)
 fn tone_map(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -821,8 +835,10 @@ fn tone_map(x: vec3<f32>) -> vec3<f32> {
 // no vertex buffer, covering the viewport with one triangle instead of two
 // (no diagonal seam where pixel quads would be shaded twice).
 // Source: https://www.gdcvault.com/play/1020624/Advanced-Visual-Effects-with-DirectX
-// (Bilodeau, "Vertex Shader Tricks", GDC 2014; attribution to be checked
-// by the reference list, roadmap item 4.1.)
+// (Video: "Advanced Visual Effects with DirectX 11: Vertex Shader Tricks -
+// New Ways to Use the Vertex Shader to Improve Performance", Bill Bilodeau
+// (AMD), GDC Vault, GDC 2014. No dreamfly.bib entry: a talk known only as
+// a recording is a video footnote, never an entry; tex/STYLE-project.md.)
 @vertex
 fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u)); // (0,0), (2,0), (0,2)

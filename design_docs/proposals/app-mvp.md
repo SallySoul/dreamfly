@@ -259,7 +259,9 @@ comment naming its source with a link:
 
 The second form names the source's `dreamfly.bib` key once it has one;
 web sources get keys only after the `bibtool` work of the roadmap (steps
-2–3), and code written before then names links alone. The report cites
+2–3), and code written before then names links alone. *As built (after
+roadmap item 4.1; Changes):* every source with an entry is named by its
+key, and `check_sources.py` fails a link alone that is an entry's. The report cites
 the same keys. `tools/check_sources.py` (step 1) fails when a key on a
 `Source:` line is not in `dreamfly.bib`; it does not fetch links.
 
@@ -334,7 +336,8 @@ a non-goal; rebasing the origin is later work.
   scripted path with the scene rendered at 1280×720 pixels
   (`render_scale` × the window's physical size; owner, 2026-12-13), writes `build/bench/frametimes.csv`, prints
   percentiles of the present intervals and of the GPU time, records the
-  display's refresh rate, and passes when at least 99% of the intervals
+  display's refresh rate, and passes when the run recorded the time asked
+  for (a cut-short run fails; Changes, 2026-12-14) and at least 99% of the intervals
   take at most two refresh periods at 60 Hz (four at 120 Hz: the
   refreshes that fit in 33.3 ms; owner, 2026-12-13; Changes). It needs
   the owner's Mac and a display; not part of `ci.py`. With `--headless`
@@ -1162,6 +1165,47 @@ against what was measured:
     gradient are ours.
   - Beyond the Layout: nothing new; the forest layout test and the
     test helper `scene_compute` live in `src/scene.rs`.
+- **After Implemented: sources by key, and `--bench`'s summary**
+  (2026-12-14, PR #PRNUM; roadmap step 4's tick; Changes).
+  - **`--bench` reported the time requested, and passed a cut-short
+    run.** The owner's windowed `--bench 60` recorded 1,066 frames
+    (the window closed early) and was labelled "60 s"; with every
+    interval inside the budget it would have printed PASS. The summary
+    now starts `<recorded> s recorded (<n> frames) of <requested> s
+    requested`; recorded is the end of the last frame since the warm-up.
+    A whole run records at least the time requested (it stops at the
+    first frame that ends past it), so the threshold, `COMPLETE_SHARE`,
+    is 99%, slack for the clock's rounding only (0.6 s of 60 s; at least
+    one 1/30 s frame for short runs). Under it the summary warns "cut
+    short", and the windowed verdict is `FAIL (cut short)`; headless
+    still prints no PASS or FAIL. Tests: `a_cut_short_run_does_not_pass`
+    (fails on the code before: it printed PASS),
+    `a_whole_run_passes_and_reports_what_it_recorded`,
+    `headless_says_cut_short_but_no_pass_or_fail`. A short headless run
+    prints `5.03 s recorded (152 frames) of 5 s requested`.
+  - **Sources by key.** 30 of the 34 `Source:` lines name a key; the 4
+    without one are the JCGT hash paper (`terrain.rs`, `scene.wgsl`;
+    waiting on `bibtool`, sally_workflow issue 30) and Bilodeau's talk
+    (`blit.wgsl`, `scene.wgsl`; a video footnote, no entry: owner,
+    procedural-landscape-writing.md, Decisions), each comment saying so.
+    `check_sources.py` compares links loosely (`link_id`) with each
+    entry's `url` and `doi`.
+  - **Over-claims fixed, from the saved PDFs**
+    (`prompts/web_pdfs/`, re-read 2026-12-14). `lod_octaves`: "Raymarching
+    terrains" has only the step growing linearly with distance, so the
+    comment says that; "fBM" adds one sentence (octaves make a shape easy
+    to band-limit for level of detail); the octave rule is ours. The sky:
+    "Outdoors lighting" describes the sky only as a fill light, so it is
+    no longer cited there; "Better fog" colors the fog by a power of the
+    cosine to the sun and says varying the exponent fakes a glow, so the
+    glow cites it; the disc, the gradient and the lobes' constants are
+    ours. Cone marching's note no longer says its content was not read
+    (the reference list read the slides).
+  - **Bilodeau.** The comments give the GDC Vault page's title, speaker
+    and event as the video footnote will (read from the page,
+    2026-12-14: "Advanced Visual Effects with DirectX 11: Vertex Shader
+    Tricks - New Ways to Use the Vertex Shader to Improve Performance",
+    Bill Bilodeau, AMD, GDC 2014; the page offers no slides).
 
 ## Open questions
 
@@ -1299,3 +1343,12 @@ against what was measured:
   penumbra is `16 × dy / s` (it was `10 × 0.35 × dy / s`, about 16°
   wide, which a long march turns into broad darkening); a test compares
   it with a 20 km reference (Validation; Step notes, "Long shadows").
+- 2026-12-14 (after Implemented, PR #PRNUM): `--bench`'s summary reports
+  the time recorded and its frame count, not only the time requested; a
+  run that records under 99% of the requested time is cut short and, in
+  the window, a FAIL (Validation, "Frame rate"; Step notes, "After
+  Implemented").
+- 2026-12-14 (after Implemented, PR #PRNUM): every `Source:` line names
+  its `dreamfly.bib` key where it has one, and `check_sources.py` checks
+  that the key's entry has the line's link and that no link alone has an
+  entry (Design, "Sources in the code").

@@ -816,6 +816,24 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** a rule: the latest year a page shows, the version
   read; optionally a `note` for "first published <year>".
 
+### 42. A video on a members-only host has no field rule
+
+- **Where:** `tex/REFERENCES.md` §3 (the hosts table: YouTube and
+  Bilibili only) and dreamfly's video footnote form
+  (`tex/STYLE-project.md`: title, channel, platform, upload year, URL).
+- **What:** met on 2026-12-14 by the step that names the code's sources
+  by key (roadmap step 4's tick): Bilodeau's GDC 2014 talk is a recording
+  on GDC Vault, members-only. Its page answers a script (HTTP 200, with
+  a "logged out" notice) and shows title, speaker and company, and the
+  event in its tags, but no channel and no upload date, so the
+  footnote's "channel" and "upload year" fields have no source there.
+- **Meanwhile:** the code's comments give what the page shows (title,
+  speaker, AMD, GDC Vault, GDC 2014); the long form's footnote will
+  need the owner's word on the fields.
+- **Possible fix:** a row for conference vaults (GDC Vault, SIGGRAPH's
+  on-demand pages) in §3, and a footnote form for a talk recording:
+  speaker, event and year in place of channel and upload year.
+
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1

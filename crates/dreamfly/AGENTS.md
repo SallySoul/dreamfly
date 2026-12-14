@@ -23,8 +23,10 @@ stop and ask.
 - **Every function that implements a published technique names its
   source** in a comment, `// Source: <url>` or, once the source has a
   `dreamfly.bib` key, `// Source: <key> <url>`.
-  `python3 tools/check_sources.py` checks the form and the keys; review
-  checks that no technique lacks one.
+  A source with an entry is named by its key: `python3
+  tools/check_sources.py` checks the form and the keys, and fails a link
+  alone that is an entry's `url` or `doi`; review checks that no
+  technique lacks one.
 - **`terrain::h` and the shader's terrain agree** on the octaves the camera
   height uses (`terrain_matches_the_shader`, in a compute pass on the GPU).
   `src/terrain.rs` and `shaders/terrain.wgsl` change together, in the same
@@ -115,7 +117,7 @@ stop and ask.
 cargo run --release                                        # the window
 cargo run --release -- --screenshot build/shots/<name>.png # a still, no window
 cargo run --release -- --screenshot build/shots/<name>.png --pose X,Z,HEADING
-cargo run --release -- --bench 60                          # the frame-rate check, in a window (PASS/FAIL)
+cargo run --release -- --bench 60                          # the frame-rate check, in a window (PASS/FAIL; a cut-short run FAILs)
 cargo run --release -- --bench 60 --headless               # offscreen cost, the same frames every run
 cargo run --release -- --bench 60 --disable shading,fog    # a feature's cost
 ```

@@ -190,7 +190,7 @@ worktree (Decisions, 2026-12-13).
   with web sources; the application's skeleton merged; the writing
   proposal accepted. *Check:* `ci.py`; `sync.py --check`. *Owner reads:*
   each item's own gate.
-- [ ] **4. References in, application working** (4.1, 4.2). *Done:* the
+- [x] **4. References in, application working** (4.1, PR #14 ✓; 4.2, PRs #8, #10, #13, #12, #15 ✓). *Done:* the
   reference list approved; app-mvp.md's steps 2, 3a and 3b merged and its
   frame-rate goal met. *Owner reads:* the reference list PDF; screenshots
   and the benchmark.
@@ -263,6 +263,15 @@ under Changes.
   proposal's Decisions): wgpu cited at `v30.0.2` as `{gfx-rs
   contributors}`; iq as `Quilez, Iñigo` everywhere. Logged: issues 22–25;
   6, 11, 13–15 fixed, 12, 16, 19, 20 partly fixed.
+- **Step 4** (ticked 2026-12-14, PR #PRNUM): item 4.1, the reference list,
+  merged in PR #14; item 4.2, app-mvp.md's steps 2, 3a and 3b, in PRs #8,
+  #10, #13, #12 and #15 (app-mvp.md is Implemented). Ticked in the PR
+  that readies the code for step 5: every `Source:` line names its
+  `dreamfly.bib` key where it has one (30 of 34; `check_sources.py` now
+  fails a link alone that has an entry), the two comments that claimed
+  more than their sources and Bilodeau's lines fixed, and `--bench`
+  reports the time it recorded and no longer passes a cut-short run
+  (app-mvp.md, Step notes, "After Implemented").
 
 ## Open questions
 

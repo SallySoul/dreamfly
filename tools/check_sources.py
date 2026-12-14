@@ -8,10 +8,13 @@ code"), in one of two forms:
     // Source: https://iquilezles.org/articles/morenoise/
     // Source: <key> https://doi.org/<doi>
 
-This script fails when a `Source:` line names no link, or names a key that
-is not in tex/bib/dreamfly.bib. It does not fetch links, and it cannot
-tell whether a function that needs a `Source:` line lacks one (review
-does that). Standard library only; runs under macOS's /usr/bin/python3.
+This script fails when a `Source:` line names no link; names a key that
+is not in tex/bib/dreamfly.bib; names a key whose entry's `url` or `doi`
+is not the line's link; or names a link alone that is an entry's `url` or
+`doi` (the line must name that entry's key). Links are compared loosely
+(`link_id`: scheme, case, `www.`, `dx.`, a fragment and a trailing slash
+ignored). It does not fetch links, and it cannot tell whether a function
+that needs a `Source:` line lacks one (review does that). Standard library only; runs under macOS's /usr/bin/python3.
 
     python3 tools/check_sources.py             # check crates/ against the .bib
     python3 tools/check_sources.py -v          # and list every source found
@@ -33,12 +36,42 @@ URL_RE = re.compile(r"^https?://\S+$")
 # A BibTeX key, as `bibtool` writes them (letters, digits, `:_-.`).
 KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9:_.\-]*$")
 ENTRY_RE = re.compile(r"^\s*@(?P<type>\w+)\s*\{\s*(?P<key>[^,\s]+)\s*,", re.MULTILINE)
+# A `url` or `doi` field, braced or quoted, as bibtool writes them.
+LINK_FIELD_RE = re.compile(r"^\s*(?P<field>url|doi)\s*=\s*[{\"](?P<value>[^}\"]*)[}\"]", re.MULTILINE | re.IGNORECASE)
+SKIP_TYPES = {"string", "preamble", "comment"}
+
+
+def bib_entries(text):
+    """{key: set of link_id} for each entry of a .bib file's text (not
+    @string/@preamble/@comment): the ids of its `url` and of its `doi`."""
+    matches = [m for m in ENTRY_RE.finditer(text)]
+    entries = {}
+    for i, m in enumerate(matches):
+        if m.group("type").lower() in SKIP_TYPES:
+            continue
+        body = text[m.end() : matches[i + 1].start() if i + 1 < len(matches) else len(text)]
+        links = set()
+        for f in LINK_FIELD_RE.finditer(body):
+            value = f.group("value").strip()
+            if f.group("field").lower() == "doi":
+                value = "https://doi.org/" + value
+            links.add(link_id(value))
+        entries[m.group("key")] = links
+    return entries
 
 
 def bib_keys(text):
     """The entry keys of a .bib file's text (not @string/@preamble/@comment)."""
-    skip = {"string", "preamble", "comment"}
-    return {m.group("key") for m in ENTRY_RE.finditer(text) if m.group("type").lower() not in skip}
+    return set(bib_entries(text))
+
+
+def link_id(url):
+    """A link reduced for comparison: no scheme, `www.` or fragment, `dx.doi.org`
+    as `doi.org`, no trailing slash, lower case (DOIs are case-insensitive;
+    the bibliography's URLs and the code's differ only in these)."""
+    u = re.sub(r"^https?://", "", url.strip(), flags=re.IGNORECASE).split("#", 1)[0].rstrip("/").lower()
+    u = re.sub(r"^www\.", "", u)
+    return re.sub(r"^dx\.doi\.org/", "doi.org/", u)
 
 
 def parse_source(rest):
@@ -61,8 +94,13 @@ def source_files(dirs):
                 yield path
 
 
-def check(dirs, keys, root=ROOT):
-    """Returns (sources, problems): sources as (where, key, url), problems as strings."""
+def check(dirs, entries, root=ROOT):
+    """Returns (sources, problems): sources as (where, key, url), problems as
+    strings. `entries` is `bib_entries`'s {key: link ids}."""
+    owner = {}  # link id -> the key whose entry has it
+    for key in sorted(entries):
+        for link in entries[key]:
+            owner.setdefault(link, key)
     sources, problems = [], []
     for path in source_files(dirs):
         try:
@@ -79,8 +117,14 @@ def check(dirs, keys, root=ROOT):
             except ValueError as e:
                 problems.append("%s: %s" % (where, e))
                 continue
-            if key is not None and key not in keys:
+            link = link_id(url)
+            if key is None:
+                if link in owner:
+                    problems.append("%s: the link is `%s`'s; name its key: `Source: %s %s`" % (where, owner[link], owner[link], url))
+            elif key not in entries:
                 problems.append("%s: key `%s` is not in the bibliography" % (where, key))
+            elif entries[key] and link not in entries[key]:
+                problems.append("%s: the link is not `%s`'s url or doi" % (where, key))
             sources.append((where, key, url))
     return sources, problems
 
@@ -93,19 +137,19 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        keys = bib_keys(args.bib.read_text(encoding="utf-8"))
+        entries = bib_entries(args.bib.read_text(encoding="utf-8"))
     except OSError as e:
         print("check_sources: cannot read %s: %s" % (args.bib, e), file=sys.stderr)
         return 2
     dirs = [p.resolve() for p in args.paths] or [d for d in DEFAULT_DIRS if d.exists()]
-    sources, problems = check(dirs, keys)
+    sources, problems = check(dirs, entries)
     if args.verbose:
         for where, key, url in sources:
             print("%s: %s%s" % (where, key + " " if key else "", url))
     for problem in problems:
         print(problem, file=sys.stderr)
     keyed = sum(1 for _, key, _ in sources if key)
-    print("check_sources: %d Source: lines (%d with a key), %d problem(s)" % (len(sources), keyed, len(problems)))
+    print("check_sources: %d Source: lines (%d with a key, %d with a link that has no entry), %d problem(s)" % (len(sources), keyed, len(sources) - keyed, len(problems)))
     return 1 if problems else 0
 
 
