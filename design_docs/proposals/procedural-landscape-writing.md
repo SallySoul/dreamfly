@@ -1,6 +1,6 @@
 # Writing up the procedural landscape: how the fly-through was built, and its sources
 
-- **Status:** Accepted (2026-12-13, owner)
+- **Status:** Implemented (2026-12-14; accepted by the owner 2026-12-13)
 - **Kind:** Design write-up
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
@@ -75,6 +75,7 @@ session.
 | 2026-12-14 | The example document's teaser (Step 4 gate, `sally_workflow-issues.md` issue 49; recommended: copy the commented teaser block of sally_workflow's seed into dreamfly's own `tex/docs/example-acm/main.tex`, between the abstract and `\maketitle`, and mark issue 49 resolved here): "I approve your recomemdations for the questions." (owner, 2026-12-14, answering the three recommendations put to them at Step 4's gate). | §5; Step 4 |
 | 2026-12-14 | The octaves' rotation (Step 4 gate; recommended: "rotated through an angle with rational sine and cosine" in place of "rotated by a rotation with…", in the short and long forms): "I approve your recomemdations for the questions." (owner, 2026-12-14, answering the three recommendations put to them at Step 4's gate). | §4; §5 |
 | 2026-12-14 | The report's title (owner's own request at Step 4's gate): "Could we remove the "and Where Its Techniques Come From" from the title?" (owner, 2026-12-14). The title is "dreamfly: Flying Through a Ray-Marched Procedural Landscape". | §5; Step 4 |
+| 2026-12-14 | The short form and the report (Step 4's gate, PRs #19 and #21): "Approve" (owner, 2026-12-14, answering "Do you approve the report?", asked about the report's PDF at `dc1cddc`). The short form and the report are approved; Step 7, the hand-over, follows in PR #21. | Step 4; Step 7 |
 
 ## Summary
 
@@ -495,7 +496,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - [x] **Step 4: Short form and report** (roadmap 6.1; PRs #19, #21). §5, from the
   approved long form; `tex/docs/report/main.tex`; independent read.
   **Owner review.**
-- [ ] **Step 7: Hand-over.** Status Implemented; update the index.
+- [x] **Step 7: Hand-over** (PR #21). Status Implemented; update the index.
 
 ## Step notes
 
@@ -784,6 +785,15 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     the frame-time figure at the top of the right column, about 6.75
     pages of `sigconf`, inside the owner's 6–7 and under 8 without
     citations; with the references, 8 pages. Logged: issue 49.
+
+- **Step 7 / hand-over** (2026-12-14, PR #21). The owner approved the
+  short form and the report (Decisions, "Approve"); Status set to
+  Implemented and the index updated. Every Open question here is
+  decided. Left for later work, not this proposal's: the figures are
+  still placeholders (how screenshots are made reproducible is open in
+  `tex/WORKFLOW-project.md`); the JCGT hash is named in the text but not
+  cited (`sally_workflow-issues.md` issue 30); the report's affiliation
+  is empty, the owner having given none.
 
 ## Open questions
 

@@ -20,11 +20,11 @@ and the rules for keeping this index are in
 
 | Doc | Status | Summary |
 |-----|--------|---------|
-| [proposals/mvp-roadmap.md](proposals/mvp-roadmap.md) | Accepted | Roadmap to the MVP of both deliverables: references first, then the application and the `procedural-landscape` topic and report |
+| [proposals/mvp-roadmap.md](proposals/mvp-roadmap.md) | Implemented | Roadmap to the MVP of both deliverables: references first, then the application and the `procedural-landscape` topic and report |
 | [proposals/reference-sources-investigation.md](proposals/reference-sources-investigation.md) | Proposed | Which kinds of source `procedural-landscape` will cite, and what fails with each in `bibtool` today (roadmap item 1.1) |
 | [proposals/citing-web-sources.md](proposals/citing-web-sources.md) | Implemented | How `bibtool` cites web pages, Shadertoy shaders and talks from the owner's saved PDFs, pins software to a release tag, and notes videos (roadmap item 2.1) |
 | [proposals/app-mvp.md](proposals/app-mvp.md) | Implemented | The MVP application: a mouse-steered fly-through of a ray-marched procedural landscape (snowy peaks, conifer forest, soft shadows, sky) at 30 fps or more |
-| [proposals/procedural-landscape-writing.md](proposals/procedural-landscape-writing.md) | Accepted | Writing scope for the topic `procedural-landscape`: audience, reference-list headings, long- and short-form outline, figure plan (roadmap item 3.3) |
+| [proposals/procedural-landscape-writing.md](proposals/procedural-landscape-writing.md) | Implemented | Writing scope for the topic `procedural-landscape`: audience, reference-list headings, long- and short-form outline, figure plan (roadmap item 3.3) |
 | [proposals/cheaper-lattice.md](proposals/cheaper-lattice.md) | Implemented | The terrain's lattice from a 256² texture, one gather per cell, instead of nested PCG hashes: scene pass p99 26.7 → 15.4 ms headless; a new landscape and new poses (app-mvp step 3a's first lever) |
 | [proposals/march-start-bounds.md](proposals/march-start-bounds.md) | Implemented | A start distance per ray so the terrain march skips its approach: a ¼-resolution cone pre-pass (built; scene pass p99 15.0 → 9.9 ms headless), with the owner's CPU-built bounding mesh prototyped and measured as the alternative (app-mvp step 3a's second lever) |
 
