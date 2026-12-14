@@ -825,3 +825,13 @@ suggestion, not a decision.
   sixth.
 - [x] **8. The report's class.** Decided by the owner, 2026-12-13
   (Decisions): `sigconf`; and 2026-12-14 (Decisions): with `nonacm`.
+
+## Changes
+
+<!-- Dated one-line records of changes after acceptance. -->
+
+- 2026-12-14 (owner, in chat: "Can we generate the missing figures for
+  the writeup?"): real figures, and the tooling that makes them, are now
+  in scope, replacing the Non-goal "Real figures or figure tooling
+  (placeholders only)"; designed in [report-figures.md](report-figures.md)
+  (Proposed), which also proposes how screenshots are made reproducible.
