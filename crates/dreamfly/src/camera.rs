@@ -42,7 +42,7 @@ const MIN_LOOKAHEAD_M: f32 = 60.0;
 const LOOKAHEAD_SAMPLES: usize = 12;
 
 /// Height of the target above the highest sample ahead, in meters, beyond
-/// `terrain::fine_bound()`.
+/// `ground` (the fine bound and, where trees may stand, the canopy).
 pub const CLEARANCE: f32 = 30.0;
 
 /// Time constants of the height's approach to its target, in seconds: it
@@ -51,10 +51,34 @@ pub const CLEARANCE: f32 = 30.0;
 const RISE_TAU: f32 = 0.6;
 const SINK_TAU: f32 = 2.5;
 
-/// The lowest the camera may ever be above the terrain under it, in meters,
-/// beyond `terrain::fine_bound()`: a backstop the look-ahead should never
+/// The lowest the camera may ever be above the ground under it, in meters,
+/// beyond `ground` (terrain, fine bound and canopy): a backstop the look-ahead should never
 /// need (the clearance test checks that it does not).
 pub const MIN_CLEARANCE: f32 = 3.0;
+
+/// The tallest tree, in meters (scene.wgsl, `TREE_MAX_HEIGHT`), and the
+/// terrain height above which no tree grows (`FOREST_TOP`): the camera's
+/// clearance is taken above the canopy wherever trees may stand
+/// (`canopy`). `the_canopy_constants_match_the_shader` checks both against
+/// the shader.
+pub const TREE_MAX_HEIGHT: f32 = 24.0;
+pub const FOREST_TOP: f32 = 920.0;
+
+/// The ground the camera keeps its clearance above at `(x, z)`: `terrain::h`
+/// plus `terrain::fine_bound()`, plus `TREE_MAX_HEIGHT` wherever the
+/// shader's terrain (within the fine bound of `h`) may be below
+/// `FOREST_TOP`, so trees may stand there (the shader's forest line, which
+/// thins and wanders below it, is not modeled: the tallest tree is
+/// assumed wherever one is possible).
+pub fn ground(x: f32, z: f32) -> f32 {
+    let h = terrain::h(x, z);
+    let canopy = if h - terrain::fine_bound() < FOREST_TOP {
+        TREE_MAX_HEIGHT
+    } else {
+        0.0
+    };
+    h + terrain::fine_bound() + canopy
+}
 
 /// The camera's orthonormal basis in world space.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -134,7 +158,7 @@ impl Camera {
         };
         self.pos[1] += (target - self.pos[1]) * smoothing(dt, tau);
 
-        let floor = terrain::h(self.pos[0], self.pos[2]) + terrain::fine_bound() + MIN_CLEARANCE;
+        let floor = ground(self.pos[0], self.pos[2]) + MIN_CLEARANCE;
         if self.pos[1] < floor {
             self.pos[1] = floor;
             self.backstop_steps += 1;
@@ -143,17 +167,16 @@ impl Camera {
 
     /// The height the camera aims for: the highest terrain along the next
     /// `LOOKAHEAD_S` seconds of its path (an arc, at the current yaw rate),
-    /// plus `CLEARANCE` and the bound on the octaves `terrain::h` leaves
-    /// out.
+    /// with the canopy where trees may stand (`ground`), plus `CLEARANCE`.
     fn target_height(&self, speed: f32) -> f32 {
         let length = (speed * LOOKAHEAD_S).max(MIN_LOOKAHEAD_M);
         let mut highest = f32::MIN;
         for i in 0..LOOKAHEAD_SAMPLES {
             let s = length * i as f32 / (LOOKAHEAD_SAMPLES - 1) as f32;
             let [x, z] = self.along_path(s, speed);
-            highest = highest.max(terrain::h(x, z));
+            highest = highest.max(ground(x, z));
         }
-        highest + terrain::fine_bound() + CLEARANCE
+        highest + CLEARANCE
     }
 
     /// The point `s` meters along the path the camera would fly at its
@@ -330,9 +353,10 @@ mod tests {
     }
 
     /// Camera clearance (app-mvp.md, Validation): 10 min at top speed with a
-    /// scripted mouse, at 60 Hz, stays above `terrain::h` plus the bound on
-    /// the octaves it leaves out (so above the shader's terrain) at every
-    /// step, without the backstop.
+    /// scripted mouse, at 60 Hz, stays above `ground`: `terrain::h` plus
+    /// the bound on the octaves it leaves out (so above the shader's
+    /// terrain), plus the tallest tree wherever trees may stand (so above
+    /// the canopy), at every step, without the backstop.
     #[test]
     fn ten_minutes_at_top_speed_stay_above_the_terrain() {
         let speed = *crate::ui::SPEED_RANGE.end();
@@ -340,6 +364,7 @@ mod tests {
         let steps = (600.0 / dt) as usize;
         let mut cam = Camera::default();
         let mut lowest = f32::MAX;
+        let mut lowest_terrain = f32::MAX;
         let mut farthest = 0.0f32;
         // A deterministic pseudo-random walk of the mouse: a new target
         // every 1.5 s, eased towards, so the flight weaves and circles.
@@ -355,13 +380,14 @@ mod tests {
             }
             mouse += (target - mouse) * 0.05;
             cam.advance(speed, dt, mouse);
-            let ground = terrain::h(cam.pos[0], cam.pos[2]) + terrain::fine_bound();
-            lowest = lowest.min(cam.pos[1] - ground);
+            lowest = lowest.min(cam.pos[1] - ground(cam.pos[0], cam.pos[2]));
+            lowest_terrain = lowest_terrain
+                .min(cam.pos[1] - terrain::h(cam.pos[0], cam.pos[2]) - terrain::fine_bound());
             farthest = farthest.max(cam.pos[0].hypot(cam.pos[2]));
         }
         println!(
-            "clearance: 10 min at {speed} m/s, lowest {lowest:.1} m above h + fine bound, \
-             farthest {farthest:.0} m from the origin, backstop {} steps",
+            "clearance: 10 min at {speed} m/s, lowest {lowest:.1} m above the ground \
+             (canopy included), {lowest_terrain:.1} m above h + fine bound, farthest {farthest:.0} m from the origin, backstop {} steps",
             cam.backstop_steps
         );
         assert!(lowest >= MIN_CLEARANCE, "lowest clearance {lowest} m");
@@ -374,8 +400,18 @@ mod tests {
         let mut cam = Camera::default();
         for _ in 0..6000 {
             cam.advance(80.0, 0.1, 0.3);
-            let ground = terrain::h(cam.pos[0], cam.pos[2]) + terrain::fine_bound();
-            assert!(cam.pos[1] - ground >= MIN_CLEARANCE - 1e-3);
+            assert!(cam.pos[1] - ground(cam.pos[0], cam.pos[2]) >= MIN_CLEARANCE - 1e-3);
         }
+    }
+
+    #[test]
+    fn the_canopy_constants_match_the_shader() {
+        let wgsl = crate::scene::SCENE_WGSL;
+        assert!(wgsl.contains(&format!(
+            "const TREE_MAX_HEIGHT: f32 = {TREE_MAX_HEIGHT:.1};"
+        )));
+        assert!(wgsl.contains("const FOREST_LINE: f32 = 820.0;"));
+        assert!(wgsl.contains("const FOREST_WANDER: f32 = 100.0;"));
+        assert_eq!(FOREST_TOP, 820.0 + 100.0);
     }
 }

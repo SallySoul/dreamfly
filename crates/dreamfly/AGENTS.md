@@ -33,22 +33,40 @@ stop and ask.
   is the same power of two on both sides (`wgsl_constants_match`): the
   lattice agrees bit for bit, so only the blending's rounding differs
   ([cheaper-lattice.md](../../design_docs/proposals/cheaper-lattice.md)).
-- **The camera never goes below the terrain**
-  (`ten_minutes_at_top_speed_stay_above_the_terrain`).
+- **The camera never goes below the terrain or into the canopy**
+  (`ten_minutes_at_top_speed_stay_above_the_terrain`: above `camera::ground`,
+  which adds the tallest tree wherever trees may stand).
+- **Terrain shadows reach as far as a long march:** at four poses, fewer
+  than 2% of sun-facing terrain pixels more than 0.1 brighter than a
+  fine march to 20 km (`terrain_shadows_reach_as_far_as_a_long_march`).
 - **The march does not tunnel more:** at the three screenshot poses
   (start `0,0,0`, ridge `0,-2000,136`, peaks `3500,-5750,131`, chosen
   for the texture lattice's landscape) it
-  passes through terrain on fewer than 0.03% of rays
+  passes through terrain or into a tree on fewer than 0.03% of rays
   (`the_march_matches_a_fine_reference_march`; step 2's march: 0.019% at
-  worst; the bound was set after seeing step 3a's results). Its step factor rests on the terrain's slope
-  (`slopes_are_as_documented`).
-- **The cone pre-pass never starts a ray past its surface:** the march
+  worst; the bound was set after seeing step 3a's results; with the
+  forest of step 3b, no ray passes into a tree, counted as the march
+  stopping more than 2.5 m, a quarter of the trees' spacing, past the
+  reference's tree hit, or missing it). The tree step, `TREE_STEP`, is
+  empirical, not a bound: this test is what holds it. Its step factor
+  rests on the terrain's slope (`slopes_are_as_documented`).
+- **The cone pre-pass never starts a ray past its surface,** the
+  terrain's or a tree's: the march
   test counts, with the pre-pass, the rays whose start distance is beyond
   the reference march's hit, and that count is 0 at every pose. The
   pre-pass rests on the march's slope bound (owner, 2026-12-13;
   [march-start-bounds.md](../../design_docs/proposals/march-start-bounds.md)),
   and the march keeps its fallback: a ray whose first point is below the
-  terrain is marched again from the camera.
+  terrain or inside a tree is marched again from the camera.
+- **A shadow ray never starts inside the terrain** (`shadow_origin`;
+  the march test checks every terrain hit at the three poses).
+- **The trees' layout is not the lattice table:** each tree cell's
+  offset, height and threshold come from an integer hash of the cell
+  (`tree_cell`, pcg2d), so trees do not repeat every 256 cells; a tree's
+  foot stays within `TREE_JITTER` of its cell's center, on which
+  `tree_skip` rests (`the_forest_layout_holds`). A tree's size must not
+  change fast with the point being shaded (the march's ball needs it):
+  the clearing term is taken at the tree's foot.
 - **Output:** benchmark CSVs and screenshots go to the repo-root
   `build/`; Cargo's output stays in `target/`.
 
@@ -80,8 +98,8 @@ stop and ask.
   (branches and divergence count too). Record each optimisation's before
   and after in the Step notes.
 - Feature toggles for `--bench --disable` are `override` constants in
-  scene.wgsl (`FEATURE_*`), listed in `scene::Features`; add one per
-  feature step 3b adds (trees, shadows, sky).
+  scene.wgsl (`FEATURE_*`), listed in `scene::Features`: terrain,
+  shading, fog, cone, trees, shadows, sky. A new feature gets one.
 - The steering sign: the mouse left of center (`steer < 0`) turns left,
   which is increasing heading (`mouse_left_of_center_turns_left`).
 - Checks: `python3 tools/workflow/ci.py` runs the `rust` job (fmt, clippy

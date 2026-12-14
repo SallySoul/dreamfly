@@ -40,7 +40,8 @@ usage: dreamfly [--screenshot [PATH] [--pose X,Z,HEADING]]
     --no-vsync          present without vsync (windowed)
     --disable LIST      compile features out of the scene shader, to
                         measure their cost: comma-separated, from
-                        terrain, shading, fog, cone (the pre-pass)
+                        terrain, shading, fog, cone (the pre-pass),
+                        trees, shadows, sky
     --csv PATH          where to write the CSV
   --screenshot [PATH]   render a pose offscreen at 1280x720, without the
                         panel, and write it as a PNG
@@ -193,7 +194,7 @@ mod tests {
         );
         assert!(parse_args(&args(&["--bench"])).is_err());
         assert!(parse_args(&args(&["--bench", "0"])).is_err());
-        assert!(parse_args(&args(&["--bench", "60", "--disable", "trees"])).is_err());
+        assert!(parse_args(&args(&["--bench", "60", "--disable", "clouds"])).is_err());
         assert!(parse_args(&args(&["--bench", "60", "--fast"])).is_err());
         assert_eq!(
             parse_args(&args(&["--bench", "60"])),
