@@ -592,6 +592,152 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   named in the brief), or a project setting that marks benchmarks as
   exclusive.
 
+### 29. Springer now refuses scripts, and `REFERENCES.md` says it does not
+
+- **Where:** `tex/REFERENCES.md` §3, the "Springer" row ("Can be fetched
+  directly; the abstract is in `id="Abs1-content"`").
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1 (roadmap
+  4.1): `link.springer.com/article/10.1007/s003710050084` (Hart 1996,
+  "Sphere tracing", the paper behind every ray-marching technique in the
+  topic) answered a script with a "Client Challenge" page (a bot check)
+  where item 1.1 had read the abstract the day before. Crossref has no
+  abstract for it, and ADS (`scixplorer.org`) has no record. So the
+  topic's central paper has no readable abstract and is left out.
+- **Meanwhile:** listed as waiting for the owner (an abstract read in
+  their browser, or a PDF of the paper).
+- **Possible fix:** mark Springer in §3 as refusing scripts (like
+  ScienceDirect and ACM DL), and say what stands in when no listed source
+  serves an abstract: the owner reads it in their browser and supplies
+  it, recorded as the owner's.
+
+### 30. A journal article without a DOI cannot be added
+
+- **Where:** `bibtool` (`MANUAL=` kinds; `URL=` hosts), `tex/AGENTS.md`
+  ("Manual entries").
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1: Jarzynski
+  and Olano, "Hash Functions for GPU Rendering", JCGT 9(3), 2020, the
+  source of dreamfly's PCG hash (`terrain.rs`). JCGT registers no DOIs.
+  Its page serves the abstract (`paper.json`) and its own BibTeX
+  (`bibtex.bib`) to scripts, but `URL=https://jcgt.org/…` is refused as
+  an unknown host, and there is no `MANUAL=article` (the kinds are
+  `inproceedings`, `phdthesis`, `mastersthesis`, `webpage`, `talk`,
+  `incollection`); the refusal's message suggests only those.
+- **Meanwhile:** listed as waiting; not worked around (it is not a web
+  page).
+- **Possible fix:** `MANUAL=article` (`JOURNAL=`, `VOLUME=`, `NUMBER=`,
+  `PAGES=`) from the paper's PDF, or a JCGT source for `URL=` that reads
+  `paper.json` as PMLR's page is read. (JCGT's BibTeX gives pages
+  `20--38`, its `paper.json` `21-38`: a source would need a rule for
+  which wins.)
+
+### 31. A crate with no release tag cannot be pinned to the version the build uses
+
+- **Where:** `bibtool` `URL=` with `TAG=`; `tex/AGENTS.md` ("A crate the
+  build uses is pinned to its release").
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1:
+  `pollster` 1.0.3 (`zesterer/pollster` has no tags at all) and `png`
+  0.18.1 (`image-rs/image-png` tags stop at `v0.18.0-rc.3`). Without
+  `TAG=`, `bib-add` pins the default branch's head (a commit that is not
+  the built version) and prints the reminder to pin the release, which
+  cannot be followed. There is no `COMMIT=` to pin the commit a release
+  was cut from.
+- **Meanwhile:** both left out and listed.
+- **Possible fix:** `COMMIT=<sha>` with a note `Version <crate version>,
+  commit <sha>, <date>` when the version comes from `Cargo.lock` and the
+  commit from the crate's published `.cargo_vcs_info.json` (crates.io
+  records the commit each release was packaged from).
+
+### 32. A web page that serves scripts still waits for the owner to save it
+
+- **Where:** `tex/AGENTS.md` ("Manual entries": "only with a local PDF
+  of it (for a web page, one the owner saved from their browser)").
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1:
+  Narkowicz's tone-mapping post (`knarkowicz.wordpress.com`), the GPU
+  Gems 2 chapters on `developer.nvidia.com` and the WGSL specification
+  on `w3.org` all answer scripts with 200, yet each entry must wait for
+  the owner to save a PDF. The owner-saved PDF was designed for sites
+  that refuse scripts (iquilezles.org, Shadertoy); applied to every page
+  it makes the owner's list long (16 pages in this step) and leaves
+  readable sources out of a reference list.
+- **Meanwhile:** all listed for the owner.
+- **Possible fix:** for a page that answers scripts, let the session save
+  the PDF itself (a headless print, kept under `build/`), named in the
+  hand-over; keep the owner's copy for sites that refuse scripts.
+
+### 33. Keys of organisation authors keep "The", and a title word stops at `_`
+
+- **Where:** `bibtool`'s key derivation for a braced organisation author
+  and for a title with an underscore.
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1:
+  `thewinitcontributors2026winit` (`{The winit contributors}`),
+  `therustprojectdevelopers2026log`, and `rustcliwg2026env` for
+  `env\_logger` (the title word is cut at the escaped underscore). The
+  keys follow the convention as written, but read poorly and are long;
+  the rule for a title word skips leading articles, the rule for an
+  organisation does not.
+- **Meanwhile:** kept as derived.
+- **Possible fix:** drop a leading article from an organisation's name
+  in the key, and keep a title word whole across `\_`.
+
+### 34. No rule for an author known by a handle outside Shadertoy
+
+- **Where:** `tex/AGENTS.md` ("Manual entries": `AUTHOR=` as the page or
+  slides show it) and the project's `STYLE-project.md` (a rule for
+  Shadertoy user names only).
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1: the
+  cone-marching slides (Revision 2012, the source of dreamfly's cone
+  pre-pass) print their author only as `Seven/Fulcrum`, a demoscene
+  handle and group. Added as `{Seven/Fulcrum}`, braced like a Shadertoy
+  name; the key is `sevenfulcrum2012rendering`. The same slides are "the
+  longer version of the presentation given at Revision 2012", which
+  `howpublished = {Slides of a talk at …}` cannot say.
+- **Meanwhile:** as above, named in the hand-over for the owner.
+- **Possible fix:** a sentence in AGENTS.md extending the braced-handle
+  rule to any author the source names only by a handle, and an optional
+  `howpublished` suffix for extended slides.
+
+### 35. A reference list has no form for works it is waiting on
+
+- **Where:** `tex/REFERENCES.md` §5 (the entry format) and §6, and
+  `tex/WORKFLOW.md` stage 1 (failed fetches go in the hand-over and Step
+  notes).
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1: about
+  twenty works the topic needs wait on the owner's PDFs, an abstract or a
+  `bibtool` change. The owner reviews the rendered PDF, where they do not
+  appear, and a shard can cite only keys in the `.bib`. This list ends
+  with a plain `description` of them (title and URL, no annotation).
+- **Meanwhile:** that list, plus the hand-over and Step notes.
+- **Possible fix:** a sanctioned "Works not yet added" subsection in §5,
+  naming each work and what it waits for, never describing it.
+
+### 36. `NOTES=` records the owner's notes but not the copy of the code read
+
+- **Where:** `tex/REFERENCES.md` §1 (a shader's stand-in is "its
+  description and code comments in the owner's copy") and `bibtool`'s
+  `notessource`.
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1: the
+  annotation of `lerrain2025cloudy` rests partly on the header comment of
+  the owner's copy of its code (`prompts/example_1/source_code.txt`,
+  gitignored), which the entry cannot record. The two also disagree: the
+  page title in `NOTES.md` is "Cloudy Sunrise on Alps Lake", the code's
+  header "Clouds over the Sea and Snowy Peaks".
+- **Meanwhile:** named in the annotation and the hand-over; the entry
+  uses the page title.
+- **Possible fix:** say in §1 which copy is the entry's source and how
+  the hand-over names the other.
+
+### 37. `bib-add` fails at the first HTTP 429
+
+- **Where:** `bibtool`'s fetch from doi.org.
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1: six
+  `bib-add DOI=` in a row; the fourth (`10.1145/325165.325247`) failed
+  with "HTTP 429 Too Many Requests" and succeeded when run again a few
+  minutes later. A session that follows "if a fetch fails, record it and
+  move on" literally drops the work.
+- **Meanwhile:** run again by hand.
+- **Possible fix:** honour `Retry-After` once, or say in the error that
+  a 429 is a rate limit to retry, not a failed fetch.
+
 ## Expected, not yet met
 
 None now: the talks, videos and books expected here were met by item 1.1

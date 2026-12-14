@@ -485,6 +485,52 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
   (`sigconf`).
   Merged at Proposed (PR #6); accepted by the owner after the merge,
   2026-12-13 (Decisions), recorded with app-mvp.md's step 1.
+- **Step 1 / reference list** (2026-12-13, roadmap item 4.1).
+  `references.tex` with 17 new keys, each added by `bib-add`: papers by
+  DOI `amanatides1984ray`, `hart1989ray`, `keinert2014enhanced`,
+  `musgrave1989synthesis`, `perlin1985image`, `perlin2002improving`
+  (abstracts from Crossref; Keinert's from its diglib.eg.org page);
+  web pages `quilez2019fbm` (the owner's saved PDF), `quilez2016rainforest`
+  and `lerrain2025cloudy` (the owner's `NOTES.md`; the annotations also
+  read the header comments of the owner's copies of their code under
+  `prompts/example_*/`, gitignored); talks `quilez2008rendering` and
+  `sevenfulcrum2012rendering` (slides downloaded to `build/refs/pdf/`,
+  read in full); software pinned to `Cargo.lock`'s tags (READMEs read at
+  the pinned commits) `gfxrscontributors2026wgpu` (`AUTHOR=`, the
+  owner's), `thewinitcontributors2026winit`, `ernerfeldt2026egui`
+  (`CARGO_TOML=crates/egui/Cargo.toml`), `lokathor2026bytemuck`,
+  `therustprojectdevelopers2026log`, `rustcliwg2026env`. Reused: none.
+  - **Field sources.** fbm: as trial G1 (heading "fBM - 2019"; accessed
+    2026-12-13, the PDF's date). Rainforest: as G2. `tcS3WD`: title,
+    user, year from `NOTES.md` ("Created on: 2025-02-20"); accessed
+    2026-12-12, the day the owner wrote the notes (their commit date),
+    not recorded by the owner (issue 23). NVSCENE: as G3. Cone marching:
+    title slide ("Rendering Mandelbox fractals faster / with Cone
+    Marching", "Seven/Fulcrum", "the longer version of the presentation
+    given at Revision 2012"), title joined and title-cased as G3 was;
+    year 2012 from the slide, no month printed. `env_logger`'s author is
+    GitHub's organisation name (`Rust CLI WG`), the fallback `bib-add`
+    says to ask about; `winit`'s is `Cargo.toml`'s.
+  - **Waiting for the owner's saved PDF** (iquilezles.org refuses
+    agents; the rest are readable but `MANUAL=` needs the owner's copy,
+    issue 32): iq's `morenoise`, `terrainmarching`, `outdoorslighting`,
+    `fog` (in the code), `sdfrepetition`, `smin`, `ellipsoids`,
+    `rmshadows`, `normalsSDF` (app-mvp.md's forest and lighting),
+    `raymarchingdf`, `distfunctions`; Narkowicz's ACES post; GPU Gems 2
+    ch. 26 (Green) and ch. 8 (Donnelly); the WGSL specification. Each
+    iquilezles.org URL has an Internet Archive snapshot (checked through
+    the availability API only).
+  - **Waiting on a decision or a tool:** Hart 1996 (no readable
+    abstract, issue 29); JCGT's hash paper (issue 30); Bilodeau's GDC
+    2014 talk (a recording only; slides needed); `pollster`, `png`
+    (issue 31).
+  - **Left out:** Mandelbrot and Van Ness 1968 (no abstract readable:
+    SIAM); *Real-Time Rendering* and Musgrave's chapter in *Texturing and
+    Modeling* (no abstract, and outside the breadth unless the long form
+    needs them); nimitz's cloud shader (clouds are out of the MVP);
+    `naga` (inside the wgpu repository, cited with it).
+  - **Failed fetches:** one HTTP 429 from doi.org, run again (issue 37).
+  - Logged: issues 29–37.
 
 ## Open questions
 

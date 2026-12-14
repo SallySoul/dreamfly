@@ -1,0 +1,199 @@
+% Reference list of the procedural-landscape topic (design:
+% design_docs/proposals/procedural-landscape-writing.md, section 3). The
+% sources of the techniques dreamfly's fly-through uses, the two reference
+% shaders and the shader-art history they rest on, and the software the
+% application is built on, each annotated from what was read of it.
+%
+% Citations: only keys annotated in references.tex. Cross-references:
+% long forms to long forms only (short forms to short forms only).
+% Where this text and a design doc disagree, the design doc is right.
+\shardtopic{procedural-landscape}
+\section{References: the procedural landscape}\label{procedural-landscape:sec:references}
+
+Grouped under the long form's headings (the proposal's \S4). Each entry
+says what the work is, from its abstract or what stands in for one
+(\texttt{tex/REFERENCES.md}~\S1), then why this topic cites it. Works the
+topic needs that are not yet in the bibliography are listed at the end,
+with what each waits for.
+
+\subsection{Introduction: the reference shaders and shader art}\label{procedural-landscape:sec:ref-intro}
+\begin{description}
+  \item[\citet{lerrain2025cloudy}] A Shadertoy shader of snowy mountains
+    above a seashore with islands, rendered at daytime, sunrise and
+    sunset, under CC-BY-NC-SA-4.0; its code's header comment says it
+    referenced the examples of iq and used nimitz's method for cloud
+    rendering (the owner's notes and the owner's copy of its code, not
+    the page). The first reference shader, the one the look leans
+    towards; we take techniques from its sources, never its code.
+  \item[\citet{quilez2016rainforest}] A Shadertoy terrain with cheap
+    trees made of ellipsoids and noise, computing analytic normals for
+    the terrain and the clouds, its art composed to the camera; all
+    rights reserved (the owner's notes; its code's header, in the owner's
+    copy, links the fbm and value-noise-derivative articles and a
+    making-of video). The second reference shader: dreamfly's terrain
+    normals are analytic, as its are, and \texttt{app-mvp.md} plans trees
+    of ellipsoids with noise.
+  \item[\citet{quilez2008rendering}] Slides of a talk on 4\,KB demos that
+    draw two triangles covering the screen and compute the whole image in
+    a pixel shader: old-school effects brought back by shaders, ray
+    marching of height maps, volumes and procedural isosurfaces, and
+    rendering by distance fields built procedurally (combination, domain
+    repetition and distortion, blending, normals by central differences,
+    soft shadows and ambient occlusion). Cited for the history the
+    introduction tells, shader art in the size-coding demoscene, and for
+    the pattern of dreamfly's scene pass: one full-screen draw whose
+    pixel shader ray marches the scene.
+  \item[\citet{perlin1985image}] Introduces the Pixel Stream Editor, an
+    interactive, very-high-level environment in which naturalistic
+    images are built per pixel by composing non-linear functions with
+    stochastic primitives, and the concept of solid texture; the
+    algorithms are fast and parallel at the pixel level. Cited for the
+    history the introduction tells: images built per pixel from composed
+    functions and stochastic primitives, as dreamfly's scene shader
+    builds its own.
+\end{description}
+
+\subsection{Rendering by ray marching}\label{procedural-landscape:sec:ref-marching}
+\begin{description}
+  \item[\citet{hart1989ray}] Ray traces Julia sets of quadratic functions
+    and other deterministic fractals in three dimensions, in place of a
+    boundary-tracking method that needed a large amount of storage, and
+    compares the two. Named by \citet{quilez2008rendering} as earlier
+    work on rendering with distance fields; cited for that history.
+  \item[\citet{keinert2014enhanced}] Enhancements to sphere tracing: a
+    safe, over-relaxation-based acceleration; dynamic prevention of
+    self-intersections; faster intersection of convex objects in convex
+    bounding volumes; a screen-space metric for a good hit candidate when
+    the march does not converge; and fewer discontinuity artifacts by a
+    fixed-point iteration. Our terrain march takes over-relaxed
+    steps and checks each against the safe step, falling back when it
+    fails (\texttt{scene.wgsl}).
+  \item[\citet{amanatides1984ray}] Extends a ray into a cone with a
+    spread angle and a virtual origin, for better anti-aliasing, fuzzy
+    shadows and dull reflections, the right level of detail in
+    procedural models and texture maps, and faster intersection. Cited
+    for the cone pre-pass, which marches one cone per block of
+    $4\times4$ pixels and starts each pixel's ray where the cone stopped
+    (\texttt{march-start-bounds.md}).
+  \item[\citet{sevenfulcrum2012rendering}] Slides (the longer version of
+    a talk at Revision 2012) on cone marching: the depth is found in
+    several passes, each doubling the resolution and starting from the
+    previous pass's depth, marching along a cone's center until an
+    object comes close enough to intersect it; then the full-resolution
+    pass ray marches as usual. They report speed-ups that depend on the
+    scene, and artifacts when the passes trade precision for speed. The
+    nearest source of dreamfly's cone pre-pass, which is one such coarse
+    pass before the per-pixel march.
+\end{description}
+
+\subsection{Terrain}\label{procedural-landscape:sec:ref-terrain}
+\begin{description}
+  \item[\citet{quilez2019fbm}] An article on fractional Brownian motion:
+    its theory (the Hurst exponent $H$, from rough to smooth), and how
+    graphics builds it by summing octaves of a noise function, each at
+    twice the frequency and an amplitude reduced by a gain $G=2^{-H}$;
+    it notes that octaves can be detuned from exactly two, and that in
+    2D the domain can also be rotated a little between octaves; it names
+    \citet{quilez2016rainforest} as made with fbm (the owner's saved PDF
+    of the page). Our terrain height is such an fbm, its octaves
+    rotated between one and the next (\texttt{terrain.wgsl},
+    \texttt{terrain.rs}).
+  \item[\citet{perlin2002improving}] Corrects two deficiencies of the
+    original Noise algorithm, the discontinuity of its second-order
+    interpolation and its gradient computation, so that it looks better
+    and runs faster. Our value noise blends lattice values with
+    the quintic this paper gives, whose first and second derivatives
+    vanish at the cell's edges, so the terrain's gradient and Hessian
+    are continuous (\texttt{terrain.wgsl}).
+  \item[\citet{musgrave1989synthesis}] Synthesizes fractal terrain height
+    fields with local control of the frequencies composing the surface
+    (noise synthesis), varies fractal character with altitude for more
+    realistic first approximations to eroded landscapes, suggests a
+    physical erosion model, and gives a ray tracing algorithm for height
+    fields. Cited as an earlier answer to the aim of dreamfly's
+    slope-damped octaves, whose roughness varies across the terrain for
+    an eroded look (\texttt{app-mvp.md}).
+\end{description}
+
+\subsection{Software}\label{procedural-landscape:sec:ref-software}
+Each pinned to the release tag \texttt{Cargo.lock} uses; each annotation
+is from the repository's README at that commit.
+\begin{description}
+  \item[\citet{gfxrscontributors2026wgpu}] A cross-platform, safe,
+    pure-Rust graphics API based on the WebGPU standard, running natively
+    on Vulkan, Metal, D3D12 and OpenGL\@. Our GPU device, passes and
+    WGSL shaders all go through it.
+  \item[\citet{thewinitcontributors2026winit}] A window creation and
+    management library that creates windows and delivers their events
+    (resizing, key presses, mouse movement). Our window and event
+    loop, and the cursor position that steers the camera.
+  \item[\citet{ernerfeldt2026egui}] A simple, fast, portable immediate
+    mode GUI library for Rust, usable wherever textured triangles can be
+    drawn. Our settings panel (the camera-speed slider and the
+    frame-time line), drawn by egui-wgpu over the scene and fed by
+    egui-winit, which live in the same repository.
+  \item[\citet{lokathor2026bytemuck}] Safe ``bit cast'' operations between
+    data types, slices included. We use it to pass our uniforms
+    to the GPU\@.
+  \item[\citet{therustprojectdevelopers2026log}] A logging facade: one
+    logging API over whichever implementation the program chooses.
+  \item[\citet{rustcliwg2026env}] A logger for \texttt{log} configured by
+    environment variables, for executables. With \texttt{log},
+    dreamfly's logging.
+\end{description}
+
+\subsection{Works not yet in the bibliography}\label{procedural-landscape:sec:ref-pending}
+Named here so the review can see the gaps; none is described, since none
+has been read for this list. Each waits for what its entry says.
+
+\paragraph{Pages for the owner to save as PDFs.} iquilezles.org refuses
+scripts and agents; each URL below has a snapshot in the Internet
+Archive, so \texttt{bib-add} will accept it once a PDF is saved.
+\begin{description}
+  \item[Quilez, ``Value noise derivatives''] \url{https://iquilezles.org/articles/morenoise/}:
+    the noise, its derivatives and the slope-damped octaves
+    (\texttt{terrain.wgsl}, \texttt{terrain.rs}).
+  \item[Quilez, ``Raymarching terrains''] \url{https://iquilezles.org/articles/terrainmarching/}:
+    the height-field march and the octaves falling with distance
+    (\texttt{scene.wgsl}).
+  \item[Quilez, ``Outdoors lighting''] \url{https://iquilezles.org/articles/outdoorslighting/}:
+    the sun, sky and bounce terms (\texttt{scene.wgsl}).
+  \item[Quilez, ``Better fog''] \url{https://iquilezles.org/articles/fog/}:
+    the height fog colored towards the sun (\texttt{scene.wgsl}).
+  \item[Quilez, the forest and shadow articles] \url{https://iquilezles.org/articles/sdfrepetition/},
+    \url{https://iquilezles.org/articles/smin/},
+    \url{https://iquilezles.org/articles/ellipsoids/},
+    \url{https://iquilezles.org/articles/rmshadows/},
+    \url{https://iquilezles.org/articles/normalsSDF/}: named by
+    \texttt{app-mvp.md} for the forest and lighting of step 3b, and
+    \url{https://iquilezles.org/articles/raymarchingdf/} and
+    \url{https://iquilezles.org/articles/distfunctions/} for the
+    distance functions the long form defines.
+  \item[Narkowicz, ``ACES Filmic Tone Mapping Curve''] \url{https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/}:
+    the tone map (\texttt{scene.wgsl}).
+  \item[Green, ``Implementing Improved Perlin Noise'', GPU Gems~2, ch.~26] \url{https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-26-implementing-improved-perlin-noise}:
+    the noise table in a texture (\texttt{terrain.wgsl}); an online
+    chapter without a DOI (\texttt{MANUAL=incollection}).
+  \item[Donnelly, ``Per-Pixel Displacement Mapping with Distance
+    Functions'', GPU Gems~2, ch.~8] \url{https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-8-pixel-displacement-mapping-distance-functions}:
+    named by \citet{quilez2008rendering} as earlier work on distance
+    fields.
+  \item[W3C, WGSL, \texttt{textureGather}] \url{https://www.w3.org/TR/WGSL/\#texturegather}:
+    the gather's footprint and component order (\texttt{terrain.wgsl}).
+\end{description}
+
+\paragraph{Waiting on a decision or a tool.}
+\begin{description}
+  \item[Hart, ``Sphere tracing'', 1996] DOI 10.1007/s003710050084:
+    Springer now answers scripts with a bot check and ADS has no record,
+    so no abstract was read.
+  \item[Jarzynski and Olano, ``Hash Functions for GPU Rendering'', JCGT,
+    2020] \url{https://jcgt.org/published/0009/03/02/}: the PCG hash
+    (\texttt{terrain.rs}); a journal article without a DOI, which
+    \texttt{bibtool} has no way to add.
+  \item[Bilodeau, ``Vertex Shader Tricks'', GDC 2014] the full-screen
+    triangle (\texttt{scene.wgsl}, \texttt{blit.wgsl}); the GDC Vault
+    page holds only a recording, a video, so the entry needs the slides.
+  \item[pollster and png] no release tag matches \texttt{Cargo.lock}'s
+    version, so neither can be pinned.
+\end{description}
