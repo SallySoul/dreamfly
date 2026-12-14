@@ -1116,6 +1116,8 @@ fn forest_main(@builtin(global_invocation_id) id: vec3<u32>) {
             ("ridge", 0.0, -2000.0, 136.0),
             ("peaks", 3500.0, -5750.0, 131.0),
         ];
+        // A quarter of the trees' spacing (scene.wgsl, TREE_CELL).
+        const TREE_TOL: f32 = 2.5;
         for cone in [false, true] {
             for (name, x, z, heading) in poses {
                 let rays = march_rays(&gpu, &Camera::at(x, z, heading.to_radians()), cone);
@@ -1127,8 +1129,9 @@ fn forest_main(@builtin(global_invocation_id) id: vec3<u32>) {
                 let (mut octaves, mut cone_octaves) = (0.0f64, 0.0f64);
                 // The forest: the reference's tree hits, the march's, the
                 // tunnelled rays among the reference's tree hits, the
-                // grazes (the march calls a tree hit within 2/3 of a pixel,
-                // the reference within 1/3: rays that pass a crown between
+                // grazes (the march calls a tree hit within about 0.78 of a
+                // pixel, HIT_PER_METER * t / TREE_STEP, the reference within
+                // 0.31, half of HIT_PER_METER * t: rays that pass a crown between
                 // the two stop short of the reference, as the terrain's
                 // silhouettes grew in step 3a), and the lowest shadow
                 // origin.
@@ -1141,7 +1144,17 @@ fn forest_main(@builtin(global_invocation_id) id: vec3<u32>) {
                     [r_tree, lift, _, _],
                 ] in &rays
                 {
-                    let tunnelled = r > 0.0 && (t < 0.0 || t > r + tol(r));
+                    // A tree hit is tunnelled past more than a quarter of
+                    // the trees' spacing beyond the reference's: farther
+                    // than about 800 m, 1% + 1 m would exceed the spacing
+                    // and miss a ray that went through one crown into the
+                    // next.
+                    let tol_hit = if r_tree > 0.0 {
+                        tol(r).min(TREE_TOL)
+                    } else {
+                        tol(r)
+                    };
+                    let tunnelled = r > 0.0 && (t < 0.0 || t > r + tol_hit);
                     if r_tree > 0.0 {
                         tree_ref += 1;
                         tree_tunnel += usize::from(tunnelled);
@@ -1161,7 +1174,7 @@ fn forest_main(@builtin(global_invocation_id) id: vec3<u32>) {
                     }
                     if r == -2.0 {
                         undecided += 1;
-                    } else if r > 0.0 && (t < 0.0 || t > r + tol(r)) {
+                    } else if tunnelled {
                         tunnel += 1;
                     } else if t > 0.0 && (r < 0.0 || t < r - tol(r)) {
                         if tree > 0.0 {
@@ -1224,6 +1237,126 @@ fn forest_main(@builtin(global_invocation_id) id: vec3<u32>) {
                     "{mode} at {name}: a shadow origin {lowest_lift} m below the terrain"
                 );
             }
+        }
+    }
+
+    /// The terrain's soft shadow (`terrain_shadow`) against a long, fine
+    /// reference march, at the four screenshot poses: every eighth pixel
+    /// each way whose march hits the terrain facing the sun. The
+    /// reference takes the same penumbra rule (`SHADOW_K * dy / s`,
+    /// smoothstepped) and the same terrain (`shadow_octaves`), in steps of
+    /// 5% of the height above the terrain, at least 0.2% of the distance
+    /// plus 5 cm, to 20 km or above `TERRAIN_TOP`: what the
+    /// shadow would be with no limit on steps or reach. Prints, per pose,
+    /// the mean difference, the share of pixels more than 0.1 too bright
+    /// or too dark, the shadow's octave evaluations per pixel, and pins
+    /// the share too bright (a shadow that ends too soon: app-mvp.md,
+    /// Step notes, step 3b).
+    #[test]
+    fn terrain_shadows_reach_as_far_as_a_long_march() {
+        let source = format!(
+            "{SCENE_WGSL}\n{}",
+            r#"
+@group(0) @binding(2) var<storage, read_write> out: array<vec4<f32>>;
+const STRIDE: u32 = 8u;
+
+var<private> reference_hard: bool;
+fn reference_shadow(o: vec3<f32>, t: f32) -> f32 {
+    let oct0 = lod_octaves(t);
+    reference_hard = false;
+    var res = 1.0;
+    var s = 0.0;
+    for (var i = 0; i < 200000; i++) {
+        let q = o + u.sun_dir * s;
+        if (q.y > TERRAIN_TOP || s > 20000.0) {
+            break;
+        }
+        let dy = q.y - terrain_height(q.xz, min(oct0, shadow_octaves(s)));
+        if (dy < 0.0) {
+            reference_hard = true;
+            return 0.0;
+        }
+        if (s > 0.0) {
+            res = min(res, SHADOW_K * dy / s);
+        }
+        s += max(0.05 * dy, 0.05 + 0.002 * s);
+    }
+    return smoothstep(0.0, 1.0, res);
+}
+
+@compute @workgroup_size(8, 8)
+fn shadow_main(@builtin(global_invocation_id) id: vec3<u32>) {
+    let cols = u32(u.resolution.x) / STRIDE;
+    let rows = u32(u.resolution.y) / STRIDE;
+    if (id.x >= cols || id.y >= rows) {
+        return;
+    }
+    let frag = vec2<f32>(id.xy * STRIDE) + vec2<f32>(0.5);
+    let ro = u.cam_pos;
+    let rd = camera_ray(frag);
+    let t = march(ro, rd, start_distance(frag));
+    var r = vec4<f32>(-1.0, -1.0, 0.0, 0.0);
+    if (t > 0.0 && !march_hit_tree) {
+        let p = ro + rd * t;
+        let f = terrain_fbm(p.xz, min(lod_octaves(t) + SHADING_EXTRA_OCTAVES, SHADING_MAX_OCTAVES));
+        let n = normalize(vec3<f32>(-f.y, 1.0, -f.z));
+        if (dot(n, u.sun_dir) > 0.0) {
+            let o = shadow_origin(p, t);
+            let fast = terrain_shadow(o, t);
+            r = vec4<f32>(fast, reference_shadow(o, t), shadow_octaves_used, select(0.0, 1.0, reference_hard));
+        }
+    }
+    out[id.y * cols + id.x] = r;
+}
+"#
+        );
+        let gpu = pollster::block_on(crate::gpu::Gpu::new(crate::gpu::Gpu::instance(), None))
+            .expect("this test needs a GPU (the owner's Mac has one)");
+        let (cols, rows) = (1280 / 8, 720 / 8);
+        let poses = [
+            ("start", 0.0, 0.0, 0.0f32),
+            ("ridge", 0.0, -2000.0, 136.0),
+            ("peaks", 3500.0, -5750.0, 131.0),
+            ("valley", 1200.0, -900.0, 200.0),
+        ];
+        for (name, x, z, heading) in poses {
+            let out = scene_compute(
+                &gpu,
+                &source,
+                "shadow_main",
+                &Camera::at(x, z, heading.to_radians()),
+                Features::ALL,
+                cols * rows,
+                (cols.div_ceil(8), rows.div_ceil(8)),
+            );
+            let lit: Vec<_> = out.iter().filter(|r| r[0] >= 0.0).collect();
+            let n = lit.len().max(1) as f64;
+            let mean = lit
+                .iter()
+                .map(|r| f64::from((r[0] - r[1]).abs()))
+                .sum::<f64>()
+                / n;
+            let bright = lit.iter().filter(|r| r[0] > r[1] + 0.1).count();
+            let dark = lit.iter().filter(|r| r[0] < r[1] - 0.1).count();
+            let octaves = lit.iter().map(|r| f64::from(r[2])).sum::<f64>() / n;
+            let in_shadow = lit.iter().filter(|r| r[1] < 0.5).count();
+            let hard = lit.iter().filter(|r| r[3] > 0.0).count();
+            println!(
+                "shadow at {name}: {} pixels facing the sun, {:.1}% in the reference's shadow \
+                 ({:.1}% behind terrain it hits); \
+                 mean |difference| {mean:.3}; more than 0.1 too bright {:.2}%, too dark {:.2}%; \
+                 octaves per pixel {octaves:.0}",
+                lit.len(),
+                100.0 * in_shadow as f64 / n,
+                100.0 * hard as f64 / n,
+                100.0 * bright as f64 / n,
+                100.0 * dark as f64 / n,
+            );
+            assert!(
+                (bright as f64) < 0.02 * n,
+                "{name}: {:.2}% of pixels lit where the long march finds shadow",
+                100.0 * bright as f64 / n
+            );
         }
     }
 }

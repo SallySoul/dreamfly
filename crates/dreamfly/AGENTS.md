@@ -33,16 +33,22 @@ stop and ask.
   is the same power of two on both sides (`wgsl_constants_match`): the
   lattice agrees bit for bit, so only the blending's rounding differs
   ([cheaper-lattice.md](../../design_docs/proposals/cheaper-lattice.md)).
-- **The camera never goes below the terrain**
-  (`ten_minutes_at_top_speed_stay_above_the_terrain`).
+- **The camera never goes below the terrain or into the canopy**
+  (`ten_minutes_at_top_speed_stay_above_the_terrain`: above `camera::ground`,
+  which adds the tallest tree wherever trees may stand).
+- **Terrain shadows reach as far as a long march:** at four poses, fewer
+  than 2% of sun-facing terrain pixels more than 0.1 brighter than a
+  fine march to 20 km (`terrain_shadows_reach_as_far_as_a_long_march`).
 - **The march does not tunnel more:** at the three screenshot poses
   (start `0,0,0`, ridge `0,-2000,136`, peaks `3500,-5750,131`, chosen
   for the texture lattice's landscape) it
   passes through terrain or into a tree on fewer than 0.03% of rays
   (`the_march_matches_a_fine_reference_march`; step 2's march: 0.019% at
   worst; the bound was set after seeing step 3a's results; with the
-  forest of step 3b, no ray passes into a tree, counted as the
-  reference coming within a third of a pixel of one). Its step factor
+  forest of step 3b, no ray passes into a tree, counted as the march
+  stopping more than 2.5 m, a quarter of the trees' spacing, past the
+  reference's tree hit, or missing it). The tree step, `TREE_STEP`, is
+  empirical, not a bound: this test is what holds it. Its step factor
   rests on the terrain's slope (`slopes_are_as_documented`).
 - **The cone pre-pass never starts a ray past its surface,** the
   terrain's or a tree's: the march

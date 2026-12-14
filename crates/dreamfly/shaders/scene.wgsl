@@ -6,7 +6,7 @@
 // terrain_fbm, value_noise and the TERRAIN_* constants come from it. Units are meters; y is up. Output is
 // linear color, tone-mapped here; the sRGB target does the gamma encoding.
 // The forest stands on the terrain, and the march and the cone pass march
-// both (scene_ball); soft shadows are a short march towards the sun from
+// both (scene_ball); soft shadows are a march towards the sun from
 // each hit (terrain_shadow, canopy_shadow); app-mvp.md, step 3b.
 
 struct SceneUniforms {
@@ -235,7 +235,10 @@ fn march(ro: vec3<f32>, rd: vec3<f32>, t_start: f32) -> f32 {
         }
         if (ball_tree && ball < HIT_PER_METER * t) {
             // A tree (or inside one, past a step the slope bound did not
-            // hold for): near enough to call a hit.
+            // hold for): near enough to call a hit. The ball is TREE_STEP
+            // times the distance, so the hit is within HIT_PER_METER * t /
+            // TREE_STEP of the crown, about 0.78 of a pixel (the terrain's,
+            // 0.62): silhouettes grow by that much.
             march_hit_tree = true;
             march_hit_ground = h;
             return t;
@@ -254,9 +257,9 @@ fn march(ro: vec3<f32>, rd: vec3<f32>, t_start: f32) -> f32 {
         t_prev = t;
         dy_prev = dy;
         ball_prev = ball;
-        // Near a tree, plain sphere tracing: its steps shrink as a ray
-        // grazes a crown, so the graze is seen (relaxed steps jump past
-        // a crown's tip within the hit distance; the march test).
+        // Over-relaxed everywhere, trees included: plain sphere tracing
+        // near trees cost 11% more steps and the march test finds no ray
+        // passing into a tree either way (app-mvp.md, Step notes, step 3b).
         relaxed = true;
         step = RELAX * ball;
         t += step;
@@ -384,11 +387,16 @@ const CANOPY_TOP: f32 = FOREST_TOP + TREE_MAX_HEIGHT;
 // last 30% (a tree there is a pixel or two across); farther, the valleys'
 // dark forest floor stands in for them (albedo).
 const TREE_FAR: f32 = 4000.0;
-// The safe ball near trees is this fraction of the tree distance (the
-// distance is measured in the terrain's frame, whose vertical is
-// stretched by sqrt(1 + slope^2): 0.8 holds up to slopes of 0.75; the
-// march test counts the rays that pass into a tree: none at the three
-// poses).
+// The safe ball near trees is this fraction of the tree distance.
+// Empirical, not a bound: the distance is measured in the terrain's
+// frame, whose vertical is stretched by sqrt(1 + S^2) on a slope S, which
+// 0.8 covers only up to S = 0.75; and the forest line and the far fade
+// (forest_line, tree_fade), which change a tree's size with the terrain's
+// height and the distance, add roughly 0.45 S + 0.17 more (the review of
+// PR #15's estimate), so no slope is covered by proof. The march test
+// counts the rays that pass into a tree (a hit more than 2.5 m, a
+// quarter of the spacing, beyond the reference's): none at the three
+// poses (app-mvp.md, Step notes, step 3b).
 const TREE_STEP: f32 = 0.8;
 
 // A 2D integer hash: two u32 from two.
@@ -562,14 +570,20 @@ fn tree_fade(t: f32) -> f32 {
 // ---- Shadows ---------------------------------------------------------------
 
 // The soft shadow march towards the sun: at most SHADOW_STEPS steps, to
-// SHADOW_FAR (beyond it, the fog hides most of a shadow's edge); the
-// penumbra's sharpness is SHADOW_K.
-const SHADOW_STEPS: i32 = 16;
-const SHADOW_FAR: f32 = 3000.0;
-const SHADOW_K: f32 = 10.0;
+// SHADOW_FAR or above TERRAIN_TOP, each at least SHADOW_GROWTH of the
+// distance so far, so the steps grow geometrically (with the sun 20
+// degrees up, a peak's shadow reaches about 10 km). Growth 0.15 left
+// stripes where a ray grazes a ridge far out (the step passes over it);
+// 0.05 matches a fine march (app-mvp.md, Step notes, step 3b, "Long
+// shadows"). The penumbra is SHADOW_K * dy / s, about 1 / SHADOW_K
+// radians wide.
+const SHADOW_STEPS: i32 = 96;
+const SHADOW_FAR: f32 = 12000.0;
+const SHADOW_GROWTH: f32 = 0.05;
+const SHADOW_K: f32 = 16.0;
 
 // The octaves a shadow ray needs s meters from its origin: its finest
-// cell at least s / 2, so the octaves it leaves out are small against the
+// cell at least s, so the octaves it leaves out are small against the
 // ray's distance (a penumbra's width grows with it).
 fn shadow_octaves(s: f32) -> f32 {
     return clamp(log2(1.0 / (TERRAIN_SCALE * max(s, 1e-3))), 3.0, TERRAIN_MAX_OCTAVES);
@@ -584,15 +598,21 @@ fn shadow_origin(p: vec3<f32>, t: f32) -> vec3<f32> {
 }
 
 // The terrain's soft shadow at o, a point seen from distance t: 1 lit, 0
-// shadowed. March towards the sun with the terrain march's step; the
-// nearest the ray passes to the terrain relative to its distance, k * ball
-// / s, gives the penumbra. Octaves: the hit's own near the origin, fewer
-// farther out (shadow_octaves).
+// shadowed. March towards the sun: steps of twice the slope bound's safe
+// step (2 * STEP_FACTOR * dy) or SHADOW_GROWTH of the distance, whichever
+// is longer; the nearest the ray passes to the terrain relative to its
+// distance, SHADOW_K * dy / s, gives the penumbra (dy, the height above
+// the terrain, stands for the distance to it). Octaves: the hit's own near
+// the origin, fewer farther out (shadow_octaves). The test
+// terrain_shadows_reach_as_far_as_a_long_march (scene.rs) compares it with
+// a fine march to 20 km.
 // Source: https://iquilezles.org/articles/rmshadows/
 // (Quilez, "Soft Shadows in Raymarched SDFs": the penumbra from the
 // nearest miss, k * d / t.)
+var<private> shadow_octaves_used: f32;
 fn terrain_shadow(o: vec3<f32>, t: f32) -> f32 {
     let oct0 = lod_octaves(t);
+    shadow_octaves_used = 0.0;
     var res = 1.0;
     var s = 0.0;
     for (var i = 0; i < SHADOW_STEPS; i++) {
@@ -600,17 +620,19 @@ fn terrain_shadow(o: vec3<f32>, t: f32) -> f32 {
         if (q.y > TERRAIN_TOP || s > SHADOW_FAR) {
             break;
         }
-        let dy = q.y - terrain_height(q.xz, min(oct0, shadow_octaves(s)));
+        let oct = min(oct0, shadow_octaves(s));
+        shadow_octaves_used += ceil(oct);
+        let dy = q.y - terrain_height(q.xz, oct);
         if (dy < 0.0) {
             return 0.0;
         }
         if (s > 0.0) {
-            res = min(res, SHADOW_K * STEP_FACTOR * dy / s);
+            res = min(res, SHADOW_K * dy / s);
             if (res < 0.01) {
                 return 0.0;
             }
         }
-        s += max(2.0 * STEP_FACTOR * dy, 0.5 + 0.02 * s);
+        s += max(2.0 * STEP_FACTOR * dy, 0.5 + SHADOW_GROWTH * s);
     }
     return smoothstep(0.0, 1.0, res);
 }

@@ -36,12 +36,12 @@ egui 0.38 (with egui-wgpu and egui-winit), the versions egui requires
 | `src/gpu.rs` | Instance, adapter, device (with `TIMESTAMP_QUERY` when the adapter has it); the window surface (`Fifo`; `AutoNoVsync` for `--bench --no-vsync`), its resize |
 | `src/scene.rs` | `SceneUniforms`, the cone pre-pass (`ConePass`) and its texture, the scene pass into an offscreen target, the blit pass, their GPU timestamps; the render scale; the feature toggles (`Features`); the march test |
 | `src/bench.rs` | `--bench`: the scripted flight, frame intervals and GPU times per frame, percentiles, the CSV; the headless loop and the timestamp readback |
-| `src/camera.rs` | The flight model: forward at the slider's speed, yaw rate eased towards the mouse's, roll into the turn, a fixed pitch down; height from `terrain::h` along the next 2 s of the path plus a clearance |
+| `src/camera.rs` | The flight model: forward at the slider's speed, yaw rate eased towards the mouse's, roll into the turn, a fixed pitch down; height from `ground` (`terrain::h`, its fine bound, and the tallest tree where trees may stand) along the next 2 s of the path plus a clearance |
 | `src/terrain.rs` | The CPU port of `terrain.wgsl`: the height `h` from the first 9 octaves (the camera's), the bound on the octaves it leaves out, the full fbm with its gradient (tests); the lattice (a PCG hash of the cell wrapped to 256), the lattice texture made from it and its bind group |
 | `src/ui.rs` | The egui panel: "Camera speed" slider (0–80 m/s, default 40), frame-time line |
 | `src/screenshot.rs` | `--screenshot`: renders a pose offscreen at 1280×720, writes a PNG |
 | `shaders/terrain.wgsl` | The height field: value noise (lattice values from the lattice texture, a cell's four in one gather; quintic blend) and its derivatives, slope-damped fbm (`terrain_height` for the march, `terrain_fbm` with the exact gradient for shading) |
-| `shaders/scene.wgsl` | The forest (cones on a 10 m grid with a hashed offset, height and threshold per cell, in the terrain's frame, so a height field on the terrain; `forest_sdf` reads the 2×2 nearest cells); the cone pre-pass (`fs_cone`: one cone-marched ray per 4×4 pixels, its start distance); one ray per pixel: the march of terrain and forest together (`scene_ball`: the terrain's ball, or the trees' distance where less; from its block's start distance, again from the camera if that start is below the terrain or in a tree; over-relaxed steps, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting with soft shadows (a short march towards the sun against the terrain, another against the trees), the sky (gradient, sun glow and disc), height fog fading into the background before `FAR`, ACES tone map; the `FEATURE_*` toggles |
+| `shaders/scene.wgsl` | The forest (cones on a 10 m grid with a hashed offset, height and threshold per cell, in the terrain's frame, so a height field on the terrain; `forest_sdf` reads the 2×2 nearest cells); the cone pre-pass (`fs_cone`: one cone-marched ray per 4×4 pixels, its start distance); one ray per pixel: the march of terrain and forest together (`scene_ball`: the terrain's ball, or the trees' distance where less; from its block's start distance, again from the camera if that start is below the terrain or in a tree; over-relaxed steps, checked; octaves falling with distance; secant refinement at a crossing, extrapolation at a near hit), materials, sun/sky/bounce lighting with soft shadows (a march towards the sun against the terrain, its steps growing with the distance, to 12 km or the terrain's top; a short one against the trees), the sky (gradient, sun glow and disc), height fog fading into the background before `FAR`, ACES tone map; the `FEATURE_*` toggles |
 | `shaders/blit.wgsl` | Bilinear upscale of the offscreen target to the output |
 
 **A frame**, in one command encoder: (0) the **cone pre-pass** draws a
@@ -103,8 +103,10 @@ the sum repeats only over about 3 × 10⁶ km, though fine detail recurs on
 1,000 points out to 50 km and compares (tolerance `1e-3 m + 2e-6·r`, from
 Metal's fast math and `f32` coordinates far out); another checks that
 their shared constants agree. The camera uses 9 of the shader's 11
-octaves and adds the bound on the other two (4.4 m) to its clearance; the
-clearance test flies 10 min at 80 m/s with a scripted mouse.
+octaves and adds the bound on the other two (4.4 m) to its clearance, and
+the tallest tree (24 m) wherever the terrain may be low enough for trees
+(`camera::ground`); the clearance test flies 10 min at 80 m/s with a
+scripted mouse and asserts the margin above that ground.
 
 **`--screenshot`** needs no window: it opens a device without a surface,
 runs the scene and blit passes into a 1280×720 texture at a pose (the
@@ -160,7 +162,11 @@ and its tree hits. The forest layout test (`the_forest_layout_holds`)
 checks in a compute pass that the tree hash does not repeat with the
 lattice's 256 cells, that a tree's foot stays within its cell's jitter,
 and that `forest_sdf`'s 2×2 cells, capped, are never farther than the
-trees of the 6×6 cells around a point. Opening the window needs the owner's Mac
+trees of the 6×6 cells around a point. The shadow test
+(`terrain_shadows_reach_as_far_as_a_long_march`) compares `terrain_shadow`
+at every eighth pixel of four poses (the three and `valley`
+`1200,-900,200`) with a fine march to 20 km, and pins the share of
+pixels lit where the long march finds shadow. Opening the window needs the owner's Mac
 and a display; it is not part of `ci.py`.
 
 ## The deliverables
