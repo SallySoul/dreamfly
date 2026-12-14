@@ -1,0 +1,43 @@
+% The dreamfly report (design: design_docs/proposals/procedural-landscape-writing.md,
+% section 1 and Step 4): the short form of procedural-landscape, set as a
+% SIGGRAPH Conference Papers track paper. Copied from docs/example-acm.
+% sigconf (owner, 2026-12-13); nonacm (owner, 2026-12-14): no ACM journal
+% block, copyright or reference format, since the report is not published.
+% Shards are \input by literal path relative to tex/, because the Makefile
+% runs latexmk from tex/.
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{dreamfly}
+
+\title{dreamfly: Flying Through a Ray-Marched Procedural Landscape, and
+  Where Its Techniques Come From}
+\author{Russell Bentley}
+
+\begin{document}
+\begin{abstract}
+  dreamfly is a real-time fly-through of an endless procedural landscape
+  of mountains, snow and forest, drawn without a triangle mesh: a fragment
+  shader ray marches a height-field terrain of slope-damped fractional
+  Brownian motion and a forest of cones placed by domain repetition, then
+  lights it with soft shadows, fog and a tone map. It holds
+  \SI{30}{fps} at $1280\times720$ on an Apple M1 Max. Its techniques come
+  from shader art, above all Quilez's articles and shaders, and from the
+  papers behind them. We describe how each technique is used, what we
+  changed or added, and what we cut to meet the frame budget, with
+  measurements, and we credit each technique's sources: the paper, and
+  the article, shader or talk through which it reached us.
+\end{abstract}
+
+\ccsdesc[500]{Computing methodologies~Rendering}
+\ccsdesc[500]{Computing methodologies~Ray tracing}
+\ccsdesc[300]{Computing methodologies~Shape modeling}
+\keywords{ray marching, sphere tracing, height fields, procedural terrain,
+  fractional Brownian motion, signed distance functions, shader art}
+
+\maketitle
+
+\input{shards/procedural-landscape/short}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{dreamfly}
+
+\end{document}

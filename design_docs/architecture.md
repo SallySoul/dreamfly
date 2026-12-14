@@ -194,6 +194,11 @@ a design write-up of how the fly-through is built and where each
 technique comes from. Today it has its annotated reference list,
 `tex/shards/procedural-landscape/references.tex` (stage 1), whose entries
 are in `tex/bib/dreamfly.bib`, and its long form,
-`tex/shards/procedural-landscape/long.tex` (stage 3, awaiting the
-owner's review); the short form and the report document
-`tex/docs/report/` come later.
+`tex/shards/procedural-landscape/long.tex` (stage 3, approved by the
+owner 2026-12-14), and its short form,
+`tex/shards/procedural-landscape/short.tex` (stage 4, awaiting the
+owner's review). The short form is the body of the report,
+`tex/docs/report/main.tex` (`\documentclass[sigconf,nonacm]{acmart}`),
+built by `make -C tex check-doc DOC=report` into
+`build/tex/docs/report/`. Its figures are not in yet: they wait for
+sally_workflow's fix to issue 18 (a short form may have figures).

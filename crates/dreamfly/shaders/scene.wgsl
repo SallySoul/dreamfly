@@ -752,9 +752,10 @@ fn fog_color(rd: vec3<f32>) -> vec3<f32> {
 
 const SKY_ZENITH: vec3<f32> = vec3<f32>(0.10, 0.25, 0.75);
 const SUN_DISC: vec3<f32> = vec3<f32>(40.0, 34.0, 26.0);
-// The sun's disc: about 0.6 degrees across (the real sun's 0.53, a little
-// larger so a pixel of 0.08 degrees still draws it round), with a soft
-// edge; cos of its radius and of its edge's start.
+// The sun's disc: 0.89 to 1.15 degrees across (2 acos of SUN_COS_INNER
+// and SUN_COS_OUTER), about twice the real sun's 0.53, so a pixel of
+// 0.08 degrees still draws it round, with a soft edge; cos of its radius
+// and of its edge's start.
 const SUN_COS_OUTER: f32 = 0.99995;
 const SUN_COS_INNER: f32 = 0.99997;
 

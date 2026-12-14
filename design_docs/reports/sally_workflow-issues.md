@@ -903,3 +903,55 @@ Marked in place above, each with its sally_workflow commit:
   `a9952fa`; synced by dreamfly #9, 2026-12-13).
 - Partly fixed: 12 (guide only), 16, 19, 20 (what remains is said in
   each).
+
+## Met at the short form of `procedural-landscape` (2026-12-14)
+
+Appended at the end, not among the numbered issues above, because a
+sync session edits this file at the same time; move them up when the
+two merge.
+
+### 46. `arxiv-smoke` and the `tex` CI job cover only the template document
+
+- **Where:** `tex/Makefile` (`ARXIV_DOC := example-acm`) and the common
+  `tex` job of `tools/workflow/ci.py` (both managed), at the report
+  document `tex/docs/report/` (roadmap item 6.1).
+- **What:** `make check` finds every `docs/*/main.tex`, but `make
+  arxiv-smoke`, which `ci.py` runs, flattens only `example-acm`. A
+  project's real document, the one that will be bundled, is smoke-tested
+  only when someone runs `make arxiv-smoke/<document>` by hand. Nothing
+  says where a project registers its documents, because there is no such
+  place.
+- **Meanwhile:** the step session ran `make -C tex arxiv-smoke/report` by
+  hand and says so in its hand-over.
+- **Possible fix:** `arxiv-smoke` runs every non-template document (or a
+  list in `workflow.json`), and `tex/AGENTS.md` says so.
+
+### 47. The short form's length has no stated measure
+
+- **Where:** `tex/WORKFLOW.md` stage 4 ("state the measured length
+  (columns of `acmart`)"), at the short form of `procedural-landscape`.
+- **What:** the owner's target is in pages (6–7, under 8 without
+  citations), the guide's measure is columns, and neither says whether
+  figures, floats and the reference list count, nor how to measure while
+  figures are still missing. A session can report "6 pages" for a text
+  that is 5 pages of prose plus references.
+- **Meanwhile:** the hand-over gives the page and column where the text
+  ends (references not counted), the total with references, and an
+  estimate of what the planned figures add.
+- **Possible fix:** stage 4 names the measure: pages of the built
+  document from the first page to the end of the text, citations not
+  counted, with figure placeholders at their planned size.
+
+### 48. An overfull box without a location
+
+- **Where:** `tex/overfull.awk` (managed), at `check-doc DOC=report`.
+- **What:** `Overfull \vbox (1.152pt too high) has occurred while
+  \output is active` is listed as `?:?:`, with no file or line, so a
+  `STRICT=1` build would fail on a box nobody can find from the report.
+- **Meanwhile:** left as it is; it passes without `STRICT=1`.
+- **Possible fix:** for a box met in the output routine, name the page
+  (`[<n>]` in the log) instead of `?:?`.
+
+Met again: issue 43 (chktex warning 12, five sentences of the short form
+that start with a command or "dreamfly"; each now starts its own source
+line).
