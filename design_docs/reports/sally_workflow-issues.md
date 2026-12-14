@@ -604,7 +604,9 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
   abstract for it, and ADS (`scixplorer.org`) has no record. So the
   topic's central paper has no readable abstract and is left out.
 - **Meanwhile:** listed as waiting for the owner (an abstract read in
-  their browser, or a PDF of the paper).
+  their browser, or a PDF of the paper). The owner then saved the paper's
+  PDF (2026-12-13); added by `bib-add DOI=` (Crossref's record serves
+  the fields) and annotated from the abstract in that PDF.
 - **Possible fix:** mark Springer in §3 as refusing scripts (like
   ScienceDirect and ACM DL), and say what stands in when no listed source
   serves an abstract: the owner reads it in their browser and supplies
@@ -797,6 +799,20 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Meanwhile:** the PDFs kept as printed; fields read from their text.
 - **Possible fix:** a print stylesheet or reader-mode step that hides
   fixed overlays, documented with the rule, without accepting anything.
+
+### 41. A web page that shows several years has no rule for `YEAR=`
+
+- **Where:** `tex/AGENTS.md` ("Manual entries": "`YEAR=` the year the
+  page or slides show").
+- **What:** met on 2026-12-13 by `procedural-landscape` step 1: iq's
+  "domain repetition" article is headed "2008, 2013, 2023", a page first
+  written and twice revised. `YEAR=` takes one year and no rule says
+  which; the same step met a page showing none ("distance functions",
+  which takes the access year, 2026, by the rule for that case).
+- **Meanwhile:** `quilez2023domain` takes the latest year, the one the
+  saved PDF's text dates from; named in the hand-over for the owner.
+- **Possible fix:** a rule: the latest year a page shows, the version
+  read; optionally a `note` for "first published <year>".
 
 ## Expected, not yet met
 

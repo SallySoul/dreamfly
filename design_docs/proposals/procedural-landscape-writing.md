@@ -55,6 +55,10 @@ session.
 | 2026-12-13 | Software dependencies (Step 1 review): "I don't think we need to include every software dependency in the pdf file. WGPU sure, but env_logger I'm not so sure. When in doubt, a sensible default for <SoftwareProject> authors is <SoftwareProject Contributors>." (owner). wgpu kept, `env_logger` dropped; whether `log`, `bytemuck`, `winit` and `egui` are cited is still to be asked; the author default is in `tex/STYLE-project.md`. | §3; Step 1 |
 | 2026-12-13 | The cone-marching slides' author `{Seven/Fulcrum}` (Step 1 review): "Sounds good." (owner). Demoscene authors are cited by their handle as the work shows it (`tex/STYLE-project.md`). | §3; Step 1 |
 | 2026-12-13 | Musgrave 1989 (Step 1 review): "Sounds good." (owner). `musgrave1989synthesis` kept; its annotation claims no lineage to the slope-damped octaves that no source states. | §3; Step 1 |
+| 2026-12-13 | `tcS3WD`'s access date (Step 1 review): "2026-12-12 confirmed for tcS3WD." (owner). `lerrain2025cloudy` kept as it is. | §3; Step 1 |
+| 2026-12-13 | Hart 1996 (Step 1 review): "I added the hart paper." (owner). The owner saved its PDF; `hart1996sphere` is added by DOI and annotated from it. | §3; Step 1 |
+| 2026-12-13 | Bilodeau's GDC 2014 talk (Step 1 review): "I can't grab the slides, sorry. We can still have a footnote." (owner). No entry; the full-screen triangle gets a video footnote in the long form (`tex/STYLE-project.md`). | §3, §4; Step 2 |
+| 2026-12-13 | iquilezles.org pages (Step 1 review): "I added the iquilezles pdfs as well." (owner). The 11 articles the list waited on are added from the owner's saved PDFs, accessed 2026-12-13, the day saved. | §3; Step 1 |
 
 ## Summary
 
@@ -492,14 +496,21 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - **Step 1 / reference list** (2026-12-13, roadmap item 4.1, PR #14;
   revised the same day after the coordinator's review and the owner's
   answers, Decisions).
-  `references.tex` with 20 new keys, each added by `bib-add`: papers by
-  DOI `amanatides1984ray`, `hart1989ray`, `keinert2014enhanced`,
+  `references.tex` with 32 new keys, each added by `bib-add`: papers by
+  DOI `amanatides1984ray`, `hart1989ray`, `hart1996sphere` (annotated
+  from the abstract in the owner's PDF), `keinert2014enhanced`,
   `musgrave1989synthesis`, `perlin1985image`, `perlin2002improving`
   (abstracts from Crossref; Keinert's from its diglib.eg.org page);
   web pages `quilez2019fbm` (the owner's saved PDF), `quilez2016rainforest`
   and `lerrain2025cloudy` (the owner's `NOTES.md`; the annotations also
   read the header comments of the owner's copies of their code under
-  `prompts/example_*/`, gitignored), and `narkowicz2016aces` and
+  `prompts/example_*/`, gitignored), iq's articles from the owner's saved
+  PDFs (`prompts/web_pdfs/`, accessed 2026-12-13, the day saved)
+  `quilez2002raymarching`, `quilez2008ellipsoid`,
+  `quilez2008raymarching`, `quilez2008value`, `quilez2010better`,
+  `quilez2010soft`, `quilez2013outdoors`, `quilez2013smooth`,
+  `quilez2015normals`, `quilez2023domain`, `quilez2026distance`, and
+  `narkowicz2016aces` and
   `baker2026webgpu` (PDFs the session printed, below); book chapters
   `green2005implementing` and `donnelly2005pixel` (`MANUAL=incollection`,
   PDFs the session printed); talks `quilez2008rendering` and
@@ -513,7 +524,8 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     2026-12-13, the PDF's date). Rainforest: as G2. `tcS3WD`: title,
     user, year from `NOTES.md` ("Created on: 2025-02-20"); accessed
     2026-12-12, the day the owner wrote the notes (their commit date),
-    inferred, not asked (issue 23; an owner question). NVSCENE: as G3.
+    inferred at first, not asked (issue 23), then confirmed by the owner
+    (Decisions). NVSCENE: as G3.
     Cone marching: title slide ("Rendering Mandelbox fractals faster /
     with Cone Marching", "Seven/Fulcrum", "the longer version of the
     presentation given at Revision 2012"), title joined and title-cased
@@ -528,7 +540,15 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     chapter's page. WGSL: title and "W3C Candidate Recommendation Draft,
     28 November 2026" from the page; authors are its three current
     Editors (the two Former Editors left out); URL the latest-version
-    address the page was printed from.
+    address the page was printed from. iq's articles: title and year from
+    each page's heading ("Inigo Quilez :: articles :: <title> - <year>"),
+    the title in the heading's case with acronyms braced (as `{fBM}`),
+    the author `Quilez, Iñigo` (`tex/STYLE-project.md`). Two years are
+    not plain: "distance functions" shows none, so it takes the access
+    year, 2026, and whether it is fit to cite is the owner's to say
+    (`tex/AGENTS.md`); "domain repetition" shows "2008, 2013, 2023" and
+    takes 2023, the version read (issue 41). Hart 1996: Crossref's record,
+    which matches the PDF (The Visual Computer 12, 527–545).
   - **PDFs the session saved** (owner's answer, Decisions; headless
     Chrome, a fresh profile, 2026-12-13; `robots.txt` read first, each
     page answered 200): `build/refs/pdf/narkowicz_aces/` from
@@ -545,23 +565,30 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     `pages` included). Rainforest's URL check failed on the rebuild while
     the Internet Archive's API timed out (issue 39) and passed when run
     again.
-  - **Waiting for the owner's saved PDF** (iquilezles.org refuses
-    agents): 11 of iq's articles, `morenoise`, `terrainmarching`,
-    `outdoorslighting`, `fog`, `raymarchingdf`, `distfunctions`,
-    `sdfrepetition`, `rmshadows` (all in the code since PR #15), and
-    `smin`, `ellipsoids`, `normalsSDF` (app-mvp.md's plan, not in the
-    code). Each has an Internet Archive snapshot (availability API only).
-    Also Hart 1996 (the code's sphere tracing; no readable abstract,
-    issue 29) and Bilodeau's GDC 2014 slides (SlideShare's bot check; or
-    a video footnote).
-  - **Waiting on a tool:** JCGT's hash paper, now cited in `terrain.rs`
-    and `scene.wgsl` (issue 30); `pollster`, `png` (issue 31, and the
-    owner's question on dependencies).
+  - **Waiting on a tool:** JCGT's hash paper, cited in `terrain.rs` and
+    `scene.wgsl` (issue 30); `pollster`, `png` (issue 31, and the
+    owner's question on dependencies). Nothing waits for the owner's
+    PDFs any more: 15 pages first waited (11 on iquilezles.org, saved by
+    the owner; 4 the session saved), and Hart 1996.
+  - **Footnote, no entry:** Bilodeau's GDC 2014 "Vertex Shader Tricks"
+    (the full-screen triangle), known only as a recording (owner,
+    Decisions): a video footnote in the long form. The code's `Source:`
+    lines for it (`blit.wgsl`, `scene.wgsl`) point at the GDC Vault
+    recording; changing them is app-mvp.md's, later.
+  - **Code comments that say more than their sources** (writing does not
+    change code; for app-mvp.md): `scene.wgsl`'s `lod_octaves` credits
+    "Raymarching terrains" with "fewer octaves, coarser steps, farther",
+    but the article has only the coarser steps; the sky's sun disc and
+    glow are credited as "after Quilez's outdoor lighting", which
+    describes neither.
   - **Source: lines after PR #15** (`tools/check_sources.py`: 33 lines,
     no problem): every URL maps to a key above or to a waiting item.
   - **Candidates closed out** (§3's table):
-    - Kept: everything listed above.
-    - Waiting: iq's articles above; Hart 1996; Bilodeau.
+    - Kept: everything listed above, all 11 iq articles included;
+      `smin`, `ellipsoids` and `normalsSDF` are in app-mvp.md's plan but
+      not the code (the trees are cones, the normals analytic), and their
+      annotations say so.
+    - Footnote: Bilodeau.
     - Dropped, not used by the code or the plan, so outside the breadth
       (Decisions, Q2): iq's gradient noise derivatives, domain warping,
       filtering procedural textures, biplanar mapping and fbm detail in
@@ -591,7 +618,8 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     ask; `tcS3WD`'s access date was inferred, not asked (issue 23).
   - **Failed fetches:** one HTTP 429 from doi.org, run again (issue 37);
     the Archive timeouts above (issue 39).
-  - Logged: issues 29–40; 32 and 34 updated with the owner's answers.
+  - Logged: issues 29–41; 29, 32 and 34 updated with the owner's
+    answers.
 
 ## Open questions
 

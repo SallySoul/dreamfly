@@ -51,10 +51,50 @@ with what each waits for.
     introduction tells: naturalistic images composed from functions and
     stochastic primitives, the way our scene shader composes its
     landscape.
+  \item[\citet{quilez2008raymarching}] An article on ray marching
+    signed distance fields, mostly its history: boolean operations on
+    implicit surfaces by \texttt{min} and \texttt{max} (Ricci, 1972;
+    the Wyvills, 1989), ray marching of distance fields for 3D fractals
+    (Sandin, Hart and Kauffman) and again by Hart in 1995, as ``sphere
+    tracing''; the author's own work from 2007 on art-directed SDF
+    content with soft shadows, smooth blending and domain repetition,
+    then the demoscene's and Shadertoy's; pointers to his articles,
+    videos, the NVSCENE 2008 talk and a gallery of his shaders (the
+    owner's saved PDF of the page). Cited for the history the
+    introduction tells, in the words of the author both reference
+    shaders lean on; \texttt{scene.wgsl} cites it with Hart's paper.
 \end{description}
 
 \subsection{Rendering by ray marching}\label{procedural-landscape:sec:ref-marching}
 \begin{description}
+  \item[\citet{hart1996sphere}] Introduces sphere tracing, which renders
+    implicit surfaces by geometric distance: it marches along the ray
+    towards its first intersection in steps guaranteed not to penetrate
+    the surface, needing only a bound on the magnitude of the function's
+    derivative (a Lipschitz bound), so it is robust on creased and rough
+    surfaces whose derivatives jump or vanish; it approximates cone
+    tracing for antialiasing, and derives signed distance functions for
+    primitives and operations (its abstract, in the owner's PDF of the
+    paper). The topic's central paper: our scene march is sphere tracing
+    (\texttt{scene.wgsl}), its terrain step taken from a bound on the
+    slope, and \citet{keinert2014enhanced} and the cone pre-pass build
+    on it.
+  \item[\citet{quilez2002raymarching}] An article on ray marching height
+    fields $y=f(x,z)$: step along the ray until a sample falls below the
+    terrain, refine the hit by linear interpolation between the last two
+    samples, and let the step grow linearly with distance, since detail
+    shrinks on screen; then normals by central differences, a sun and a
+    dim sky light, shadows softened from how deep the shadow ray went,
+    and materials from altitude and slope (the owner's saved PDF of the
+    page). Our terrain march is this march, its steps growing with
+    distance (\texttt{scene.wgsl}). The code's comment also credits it for
+    using fewer octaves farther away, which the article does not say.
+  \item[\citet{quilez2026distance}] A list of exact and bound signed
+    distance functions of 3D primitives (a cone among them) and of the
+    operators that combine, round, elongate, position, repeat and deform
+    them; it names domain repetition's article for repetition without
+    artifacts (the owner's saved PDF of the page, which shows no year).
+    Our trees' cone is its cone, reduced to 2D (\texttt{scene.wgsl}).
   \item[\citet{hart1989ray}] Ray traces Julia sets of quadratic functions
     and other deterministic fractals in three dimensions, in place of a
     boundary-tracking method that needed a large amount of storage, and
@@ -106,14 +146,27 @@ with what each waits for.
     of the page). Our terrain height is such an fbm, its octaves
     rotated between one and the next (\texttt{terrain.wgsl},
     \texttt{terrain.rs}).
+  \item[\citet{quilez2008value}] An article on value noise and its
+    analytic derivatives: the noise as an interpolation of lattice
+    values by a cubic or quintic, expanded so that the value and its
+    derivatives come in one evaluation, much cheaper than central
+    differences; the derivatives of an fbm as the weighted sum of its
+    octaves'; analytic normals; derivatives injected into the fbm for
+    erosion-like variety, flat areas beside rough ones; and the cubic's
+    discontinuous second derivative showing as artifacts that the
+    quintic removes. It names \citet{quilez2016rainforest} as rendered
+    with analytic normals from these derivatives (the owner's saved PDF
+    of the page). Our noise, its derivatives, the terrain's analytic
+    normals and its slope-damped octaves come from it
+    (\texttt{terrain.wgsl}, \texttt{terrain.rs}).
   \item[\citet{perlin2002improving}] Corrects two deficiencies of the
     original Noise algorithm, the discontinuity of its second-order
     interpolation and its gradient computation, so that it looks better
     and runs faster. Cited, as \texttt{terrain.wgsl} cites it, for the
     quintic blend of our value noise; that the quintic's first and
-    second derivatives vanish at the cell's edges, keeping the terrain's
-    gradient and Hessian continuous, is the code's comment, not the
-    abstract's.
+    second derivatives vanish at the cell's edges is the code's comment,
+    not the abstract's (\citet{quilez2008value} shows the cubic's
+    artifacts that the quintic removes).
   \item[\citet{green2005implementing}] A book chapter following Perlin's
     own GPU Gems chapter: a GPU implementation of the improved noise
     algorithm that exactly matches the reference CPU implementation,
@@ -140,8 +193,58 @@ with what each waits for.
     for this list connects the two.
 \end{description}
 
+\subsection{Forest}\label{procedural-landscape:sec:ref-forest}
+\begin{description}
+  \item[\citet{quilez2023domain}] An article on domain repetition:
+    making an SDF periodic by resetting its domain to a cell, so one
+    evaluation gives infinitely many copies; an id per cell for varying
+    each copy; why a copy that differs from its neighbours breaks the
+    distance, and the fix of checking the neighbouring cells; mirrored,
+    rotational and limited repetition (the owner's saved PDF of the
+    page, which shows ``2008, 2013, 2023''). Our forest is one tree per
+    cell, varied by cell, with the neighbouring cells checked
+    (\texttt{scene.wgsl}).
+  \item[\citet{quilez2013smooth}] An article on smooth-minimum
+    operators, which blend two SDFs instead of taking the nearer: a list
+    of kernels in two families, their normalization, thickness and
+    bounds, a mix factor for blending materials, their gradients, and a
+    circular profile (the owner's saved PDF of the page).
+    \texttt{app-mvp.md} names it for the forest; the code does not use
+    it yet.
+  \item[\citet{quilez2008ellipsoid}] An article on ellipsoids, which
+    have no closed-form distance in general: two bound functions whose
+    zero set is the exact ellipsoid, compared for the extra march steps
+    and the wrong shadows each causes (the owner's saved PDF of the
+    page). \texttt{app-mvp.md} names it for trees of ellipsoids, as in
+    \citet{quilez2016rainforest}; our trees are cones, so the code does
+    not use it.
+\end{description}
+
 \subsection{Materials and lighting}\label{procedural-landscape:sec:ref-shading}
 \begin{description}
+  \item[\citet{quilez2013outdoors}] An article on a lighting rig for
+    small outdoor scenes: work in linear color with a gamma curve at the
+    end; diffuse albedo near 0.2; a sun as key light with a soft
+    shadow, its penumbra tinted, never darkened by ambient occlusion; the
+    sky as a dim bluish light from straight above, times a cheap
+    occlusion; a horizontal bounce light opposite the sun; and fog (the
+    owner's saved PDF of the page). Our sun, sky fill and bounce are
+    this rig (\texttt{scene.wgsl}). The code also credits it for the
+    sky's sun disc and glow, which the article does not describe.
+  \item[\citet{quilez2010soft}] An article on soft shadows when ray
+    marching SDFs: march towards the light and take, over the steps, the
+    smallest ratio of the distance to the nearest surface to the
+    distance along the ray, scaled by $k$, which acts as the inverse of
+    the light's size; with improvements by Aaltonen and by Shadertoy user
+    nurof3n (the owner's saved PDF of the page). Our terrain's and
+    trees' soft shadows use this penumbra (\texttt{scene.wgsl}).
+  \item[\citet{quilez2015normals}] An article on normals of an SDF as
+    its gradient: forward and central differences, a four-sample
+    tetrahedron technique, how to keep the compiler from inlining the
+    map too many times, central differences for height-field terrains,
+    and sampling and aliasing (the owner's saved PDF of the page).
+    \texttt{app-mvp.md} names it for lighting; our terrain's normals are
+    analytic (\citet{quilez2008value}), so the code does not cite it.
   \item[\citet{narkowicz2016aces}] A blog post fitting a simple curve to
     samples of ACES's transforms (its RRT, then the REC709 D65 ODT
     with the 2.4 gamma removed), by hand to be precise in the blacks and pre-exposed
@@ -149,6 +252,17 @@ with what each waits for.
     under CC0 or MIT\@; an update notes that the luminance-only fit
     over-saturates brights (a PDF of the page). Our scene shader's tone
     map is this fit (\texttt{scene.wgsl}).
+\end{description}
+
+\subsection{Atmosphere}\label{procedural-landscape:sec:ref-atmosphere}
+\begin{description}
+  \item[\citet{quilez2010better}] An article on fog beyond a blend by
+    distance: fog colored towards the sun's hue when looking towards
+    it; the blend split into extinction and inscattering with their own
+    coefficients; and, after Crytek, a density falling exponentially
+    with height, whose integral along the ray has a closed form (the
+    owner's saved PDF of the page). Our height fog and its color towards
+    the sun are this fog (\texttt{scene.wgsl}).
 \end{description}
 
 \subsection{Software}\label{procedural-landscape:sec:ref-software}
@@ -182,46 +296,16 @@ is from the repository's README at that commit.
 Named here so the review can see the gaps; none is described, since none
 has been read for this list. Each waits for what its entry says.
 
-\paragraph{Pages for the owner to save as PDFs.} iquilezles.org refuses
-scripts and agents; each URL below has a snapshot in the Internet
-Archive, so \texttt{bib-add} will accept it once a PDF is saved.
+\paragraph{Waiting on a decision or a tool, or a footnote.}
 \begin{description}
-  \item[Quilez, ``Value noise derivatives''] \url{https://iquilezles.org/articles/morenoise/}:
-    the noise, its derivatives and the slope-damped octaves
-    (\texttt{terrain.wgsl}, \texttt{terrain.rs}).
-  \item[Quilez, ``Raymarching terrains''] \url{https://iquilezles.org/articles/terrainmarching/}:
-    the height-field march and the octaves falling with distance
-    (\texttt{scene.wgsl}).
-  \item[Quilez, ``Outdoors lighting''] \url{https://iquilezles.org/articles/outdoorslighting/}:
-    the sun, sky and bounce terms (\texttt{scene.wgsl}).
-  \item[Quilez, ``Better fog''] \url{https://iquilezles.org/articles/fog/}:
-    the height fog colored towards the sun (\texttt{scene.wgsl}).
-  \item[Quilez, the distance-function, forest and shadow articles] \url{https://iquilezles.org/articles/raymarchingdf/},
-    \url{https://iquilezles.org/articles/distfunctions/} (the trees'
-    cone), \url{https://iquilezles.org/articles/sdfrepetition/} (the
-    forest's cells), \url{https://iquilezles.org/articles/rmshadows/}
-    (the soft shadows), all in \texttt{scene.wgsl}; and
-    \url{https://iquilezles.org/articles/smin/},
-    \url{https://iquilezles.org/articles/ellipsoids/} and
-    \url{https://iquilezles.org/articles/normalsSDF/}, named by
-    \texttt{app-mvp.md} for the forest and lighting but not in the code.
-\end{description}
-
-\paragraph{Waiting on a decision or a tool.}
-\begin{description}
-  \item[Hart, ``Sphere tracing'', 1996] DOI 10.1007/s003710050084:
-    the sphere tracing of the scene march (\texttt{scene.wgsl}); Springer
-    now answers scripts with a bot check and ADS has no record, so no
-    abstract was read: the entry needs the owner's PDF\@.
   \item[Jarzynski and Olano, ``Hash Functions for GPU Rendering'', JCGT,
     2020] \url{https://jcgt.org/published/0009/03/02/}: the PCG hash
     (\texttt{terrain.rs}, \texttt{scene.wgsl}); a journal article without a DOI, which
     \texttt{bibtool} has no way to add.
   \item[Bilodeau, ``Vertex Shader Tricks'', GDC 2014] the full-screen
-    triangle (\texttt{scene.wgsl}, \texttt{blit.wgsl}); the GDC Vault
-    page holds only a recording, a video, and the slides' one host,
-    SlideShare, answers scripts with a bot check: the entry needs the
-    owner's PDF of the slides, or the video becomes a footnote.
+    triangle (\texttt{scene.wgsl}, \texttt{blit.wgsl}); known only as a
+    recording, so a video footnote in the long form, never an entry
+    (\texttt{tex/STYLE-project.md}).
   \item[pollster and png] no release tag matches \texttt{Cargo.lock}'s
     version, so neither can be pinned; whether the report cites them at
     all is the owner's question, as for the other dependencies.
