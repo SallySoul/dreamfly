@@ -18,7 +18,8 @@
   of mountains, snow and forest, drawn without a triangle mesh: a fragment
   shader ray marches a height-field terrain of slope-damped fractional
   Brownian motion and a forest of cones placed by domain repetition, then
-  lights it with soft shadows, fog and a tone map. It holds
+  lights it with sun, sky and bounce light and soft shadows, adds fog,
+  and tone maps the result. It holds
   \SI{30}{fps} at $1280\times720$ on an Apple M1 Max. Its techniques come
   from shader art, above all Quilez's articles and shaders, and from the
   papers behind them. We describe how each technique is used, what we

@@ -62,12 +62,12 @@ shader composes its landscape the same way.
 
 \paragraph{The reference shaders.} We chose two shaders from
 \emph{Shadertoy}, the website on which both are published.
-\citet{lerrain2025cloudy} shows snowy mountains above a seashore at
+The first, \citet{lerrain2025cloudy}, shows snowy mountains above a seashore at
 daytime, sunrise and sunset; the look dreamfly leans towards (low sun,
 snow on the peaks) is this one's. Its code's header says it referenced
 the examples of iq (Quilez's user name).
 % iq is Quilez: the project's citing rule (tex/STYLE-project.md, owner).
-\citet{quilez2016rainforest}, Rainforest, is a terrain with cheap trees made of
+The second, \citet{quilez2016rainforest}, Rainforest, is a terrain with cheap trees made of
 ellipsoids and noise, and analytic normals for terrain and clouds.\footnote{Video: \emph{I
   painted a Landscape with Mathematics}, Inigo Quilez on YouTube, 2022,
   \url{https://www.youtube.com/watch?v=BFld4EBO2RE}. The shader's
@@ -302,6 +302,8 @@ give
   n = a + (b-a)\,u_x + (c-a)\,u_y + (a-b-c+e)\,u_x u_y,
 \end{equation}
 blended by $u(t)=6t^5-15t^4+10t^3$ of each coordinate of $\mathbf{t}$.
+Our noise is Equation~\eqref{procedural-landscape:short:eq:value-noise}
+with values between $-1$ and $1$.
 \citet{quilez2008value} expands the blend so that the value and its
 derivatives come in one evaluation, far cheaper than central differences:
 $\partial n/\partial x = u'_x\,\bigl((b-a)+(a-b-c+e)\,u_y\bigr)$, and
@@ -326,8 +328,8 @@ gathering the four corners in one read is ours. The texture made the
 scene pass 1.8 times faster: over a 60\,s flight its mean fell from 19.11
 to \SI{10.39}{\milli\second} and its 99th percentile from 26.67 to
 \SI{15.42}{\milli\second}. The lattice now repeats every 256 cells in
-each octave. The octaves are rotated and offset from each
-other, so their sum repeats only over about $3\times10^6$\,km, though fine
+each octave. The octaves are rotated by a rotation with rational sine and cosine and
+offset from each other, so their sum repeats only over about $3\times10^6$\,km, though fine
 detail recurs, modulated by the coarse octaves, on scales of 1 to
 \SI{20}{\kilo\meter}.
 
@@ -524,7 +526,9 @@ the neighboring cells, is \citet{quilez2023domain}'s, and the cone's
 distance comes from the same author's list \citep{quilez2026distance}.
 Trees of simple shapes over a terrain of noise are what
 \citet{quilez2016rainforest} shows, with ellipsoids where we use cones.
-The tree hash is the PCG hash of the terrain's lattice, in its 2D form.
+The tree hash is an integer hash, not the terrain's lattice texture,
+which repeats every 256 cells: the PCG hash that fills the terrain's
+lattice, in its 2D form (pcg2d), from the same JCGT article.
 The forest's layout, its density and the bounds that skip the trees are
 ours.
 
@@ -567,8 +571,8 @@ geometrically and the ray reaches \SI{12}{\kilo\meter}, or the terrain's
 highest point; the trees' shadow is a second march of 8 steps against
 the tree distance. The shadows' reach cost the most care. The march as first cut for the frame budget took 16 steps and called a
 ray lit when it ran out of steps: on flat ground with the sun at
-$20^\circ$, from a point
-\SI{1}{\kilo\meter} from the camera reached \SI{268}{\meter}, where a
+$20^\circ$, it reached \SI{268}{\meter} from a point \SI{1}{\kilo\meter}
+from the camera, where a
 peak's shadow reaches about \SI{10}{\kilo\meter}: against a march of 400 steps to
 \SI{20}{\kilo\meter}, 60\% of the pixels at one pose were more than 30 levels (of 255)
 too bright. Shorter marches compared with each other could not show it,
@@ -687,10 +691,11 @@ scale is not a lever.
 the \emph{frame interval}, the time between two frames being presented,
 which vsync rounds to whole refreshes of the display. A benchmark mode
 flies a scripted path at \SI{80}{\meter\per\second} for 60 seconds. In a
-window it records the frame intervals and, where the GPU supports
-timestamp queries, the GPU time of the scene pass from the cone
-pre-pass's start; it passes when it ran its full time and at least 99\%
-of the intervals take no more refreshes than fit in \SI{33.3}{\milli\second}.
+window it records the frame intervals; the run passes when it ran its
+full time and at least 99\% of the intervals take no more refreshes than
+fit in \SI{33.3}{\milli\second}. Where the GPU supports timestamp
+queries, it also records the GPU time of the scene pass, measured from
+the cone pre-pass's start.
 Headless, it advances simulated time by 1/30\,s per frame, so two builds
 render exactly the same frames, and reports the GPU time. The 99th
 percentile ($p_{99}$) is the time that 99\% of frames stay within. The
