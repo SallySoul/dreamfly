@@ -1,0 +1,709 @@
+% Short form of the procedural-landscape topic (design:
+% design_docs/proposals/procedural-landscape-writing.md, section 5). How
+% dreamfly's fly-through is built and where each technique comes from,
+% compressed from the approved long form as the body of the report
+% (tex/docs/report/), for a reader with an undergraduate graphics course.
+%
+% Written only from long.tex (tex/STYLE.md, section 7): every claim, number
+% and citation here is the long form's. Its numbers were measured on the
+% owner's M1 Max; long.tex names where each is recorded.
+%
+% Citations: only keys annotated in references.tex. Cross-references:
+% long forms to long forms only (short forms to short forms only).
+% Where this text and a design doc disagree, the design doc is right.
+\shardtopic{procedural-landscape}
+\section{Introduction}\label{procedural-landscape:short:sec:intro}
+
+dreamfly is a real-time fly-through of an endless procedural landscape of
+mountains, snow and forest. The camera flies forward on its own, and the
+mouse steers it left or right. The goal is a stable frame rate of at
+least \SI{30}{fps} on one machine, a laptop with an Apple M1 Max, at
+$1280\times720$ shaded pixels.
+
+Nothing in the scene is a triangle mesh. The landscape is
+\emph{implicit geometry}: surfaces defined by functions of a point in
+space, such as a terrain height $y=h(x,z)$ or the signed distance to a
+tree, which a fragment shader evaluates for each pixel. Each frame draws
+one triangle that covers the screen, and the fragment shader casts a ray
+through every pixel, finds where it meets the surfaces, and shades the
+hit. The scene costs no storage, so the landscape is endless; and the
+cost is per pixel, not per triangle, so it grows only with how hard each
+ray's search is.
+% The two properties are our own reasoning, not a source's.
+
+\paragraph{Shader art.} The application follows a body of work we call
+\emph{shader art}: images computed entirely by a fragment shader from
+functions of the pixel, with no geometry uploaded.
+\citet{quilez2008rendering}'s slides describe it in the \emph{size-coding}
+demoscene, where a demo must fit in a few kilobytes: such demos draw two
+triangles that cover the screen and compute the whole image in a pixel
+shader, by ray marching height maps, volumes and procedural isosurfaces,
+and by rendering distance fields built procedurally, combined, repeated,
+distorted and blended, with soft shadows and ambient occlusion. The
+slides name earlier work on rendering with distance fields:
+\citet{hart1989ray}, who ray trace Julia sets and other fractals in three
+dimensions, and \citet{donnelly2005pixel}, whose distance maps let a pixel
+shader ray trace small-scale displacements of a surface.
+\citet{quilez2008raymarching} tells a longer history: boolean operations
+on implicit surfaces by $\min$ and $\max$, ray marching distance fields
+to render 3D fractals, sphere tracing (we cite \citet{hart1996sphere}),
+then the author's own art-directed scenes from 2007 on, with soft
+shadows, smooth blending and domain repetition (one shape evaluated as infinitely
+many copies), and after them the
+demoscene's and Shadertoy's. Further back, \citet{perlin1985image}
+composed naturalistic images from non-linear functions and stochastic
+primitives, with algorithms parallel at the level of the pixel; our scene
+shader composes its landscape the same way.
+
+\paragraph{The reference shaders.} We chose two shaders from
+\emph{Shadertoy}, the website on which both are published.
+\citet{lerrain2025cloudy} shows snowy mountains above a seashore at
+daytime, sunrise and sunset; the look dreamfly leans towards (low sun,
+snow on the peaks) is this one's. Its code's header says it referenced
+the examples of iq (Quilez's user name).
+% iq is Quilez: the project's citing rule (tex/STYLE-project.md, owner).
+\citet{quilez2016rainforest}, Rainforest, is a terrain with cheap trees made of
+ellipsoids and noise, and analytic normals for terrain and clouds.\footnote{Video: \emph{I
+  painted a Landscape with Mathematics}, Inigo Quilez on YouTube, 2022,
+  \url{https://www.youtube.com/watch?v=BFld4EBO2RE}. The shader's
+  description links it as its making-of tutorial.} Its code's header
+links two of Quilez's articles, on fractional Brownian motion
+\citep{quilez2019fbm}, or fbm, which sums \emph{octaves} of a noise
+function, each finer than the last, and on the derivatives of value noise
+\citep{quilez2008value}, a noise that blends random values given at the
+corners of a lattice. From it dreamfly takes the plan of its scene: a
+terrain of noise with analytic normals, and trees made of simple shapes.
+
+We took techniques from these shaders, never code or frames. The first
+is licensed CC-BY-NC-SA-4.0, a non-commercial share-alike license; the
+second reserves all rights. So we read each shader only to learn which
+techniques it uses, and implemented each technique from the article or
+paper that describes it. Quilez's articles on iquilezles.org are the main
+body of work we drew on, and the papers behind them where we read them.
+Each technique's sources close its section;
+Table~\ref{procedural-landscape:short:tab:lineage} gathers them, with the
+function in our code that names each source in a \texttt{Source:}
+comment.
+
+\begin{table*}[t]
+  \small
+  \caption{The lineage of dreamfly's techniques: for each, the paper,
+    the article, shader or talk it reached us through, and the code that
+    names them (files under \texttt{crates/dreamfly/}). ``Ours'' marks a
+    technique no source we read describes.}\label{procedural-landscape:short:tab:lineage}
+  \begin{tabular}{@{}p{0.24\linewidth}p{0.2\linewidth}p{0.24\linewidth}p{0.24\linewidth}@{}}
+    \toprule
+    Technique & Paper & Article, shader or talk & Our code \\
+    \midrule
+    Whole image in a pixel shader & --- & \citet{quilez2008rendering} &
+      The scene pass \\
+    Full-screen triangle & --- & A talk, a video only (footnote in
+      Section~\ref{procedural-landscape:short:sec:performance}) &
+      \texttt{vs\_main} (\texttt{scene.wgsl}, \texttt{blit.wgsl}) \\
+    Sphere tracing & \citet{hart1996sphere} &
+      \citet{quilez2008raymarching} & \texttt{scene\_ball} \\
+    Marching a height field, refined at the crossing & --- &
+      \citet{quilez2002raymarching} & \texttt{march} \\
+    Step proportional to the height above the terrain & \citet{hart1996sphere}
+      (a slope bound; ours) & \citet{quilez2008raymarching} &
+      \texttt{scene\_ball} \\
+    Over-relaxed steps & \citet{keinert2014enhanced} & --- & \texttt{march} \\
+    Cone pre-pass & \citet{amanatides1984ray} &
+      \citet{sevenfulcrum2012rendering} & \texttt{cone\_start} \\
+    Value noise, analytic derivatives & --- & \citet{quilez2008value} &
+      \texttt{value\_noise} (\texttt{terrain.wgsl}) \\
+    Quintic blend & \citet{perlin2002improving} & \citet{quilez2008value} &
+      \texttt{value\_noise} \\
+    Lattice values in a texture & \citet{green2005implementing},
+      \citet{baker2026webgpu} & --- & \texttt{lattice\_corners} \\
+    Fractional Brownian motion & --- & \citet{quilez2019fbm} &
+      \texttt{terrain\_height}, \texttt{terrain\_fbm} \\
+    Slope-damped octaves & --- & \citet{quilez2008value} &
+      \texttt{terrain\_height}, \texttt{terrain\_fbm} \\
+    Octaves by distance & --- & \citet{quilez2002raymarching} (error
+      growing with distance), \citet{quilez2019fbm} (one sentence); ours &
+      \texttt{lod\_octaves} \\
+    Tree cone & --- & \citet{quilez2026distance} & \texttt{cone\_sdf} \\
+    Domain repetition & --- & \citet{quilez2023domain} &
+      \texttt{forest\_sdf} \\
+    Integer hash (PCG) & A JCGT article, not yet in our bibliography & --- &
+      \texttt{pcg2d}, the lattice in \texttt{terrain.rs} \\
+    Soft shadows & --- & \citet{quilez2010soft} &
+      \texttt{terrain\_shadow}, \texttt{canopy\_shadow} \\
+    Sun, sky and bounce light & --- & \citet{quilez2013outdoors} &
+      \texttt{lighting} \\
+    Height fog, colored towards the sun; the sky's glow around the sun
+      & --- & \citet{quilez2010better} &
+      \texttt{apply\_fog}, \texttt{fog\_color}, \texttt{sky} \\
+    Tone map & --- & \citet{narkowicz2016aces} & \texttt{tone\_map} \\
+    Materials, forest layout, sky gradient and sun disc, far fade,
+      flight model & --- & Ours & \texttt{albedo}, \texttt{forest\_line},
+      \texttt{sky}, \texttt{atmosphere}, \texttt{camera.rs} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\section{Rendering by ray marching}\label{procedural-landscape:short:sec:marching}
+
+\emph{Ray marching} finds where a ray $\mathbf{r}(t)=\mathbf{o}+t\mathbf{d}$
+(origin $\mathbf{o}$, unit direction $\mathbf{d}$) first meets a surface
+by stepping along it: at each sample $t_i$ it evaluates a function of the
+point $\mathbf{r}(t_i)$, decides whether the ray has reached the surface,
+and chooses the next step. Too large a step passes through thin parts of
+the surface; too small a step spends the march far from anything.
+
+\paragraph{Sphere tracing.} A \emph{signed distance function}
+$f:\mathbb{R}^3\to\mathbb{R}$ gives the distance from a point to a
+surface, negative inside it; a \emph{distance bound} gives at most that
+distance in magnitude. Either way, a ball of radius $|f(\mathbf{p})|$
+around $\mathbf{p}$ contains no surface; \citet{hart1996sphere} calls it
+an unbounding sphere, after \citet{hart1989ray}.
+\emph{Sphere tracing} steps by
+that radius, $t_{i+1} = t_i + f(\mathbf{r}(t_i))$, which never passes
+through the surface and converges to the first intersection when there
+is one \citep{hart1996sphere}. If
+$|f(\mathbf{x})-f(\mathbf{y})|\le\lambda\|\mathbf{x}-\mathbf{y}\|$ for all
+$\mathbf{x}$, $\mathbf{y}$, then $f/\lambda$ is a distance bound of the
+surface $f=0$ \citep[Theorem~1]{hart1996sphere}.
+
+\paragraph{Height fields.} The terrain is a \emph{height field}, a
+surface $y=h(x,z)$. The height of a point above it,
+$g(x,y,z)=y-h(x,z)$, is not a distance: on a slope the nearest point of
+the terrain lies to the side. If the terrain's slope is at most $S$
+($\|\nabla h\|\le S$), then $g$ has Lipschitz constant $\sqrt{1+S^2}$,
+% Elementary: |g(a)-g(b)| <= |a_y-b_y| + S |(a-b)_xz| <= sqrt(1+S^2) |a-b|
+% by Cauchy-Schwarz.
+so sphere tracing on that bound steps
+\begin{equation}\label{procedural-landscape:short:eq:height-step}
+  t_{i+1} = t_i + c\,\Delta y_i, \qquad c \le 1/\sqrt{1+S^2},
+\end{equation}
+with $\Delta y_i$ the sample's height above the terrain.
+dreamfly uses
+$c=0.35$, safe for slopes up to $S=2.68$ ($70^\circ$). Our terrain has no
+slope bound that can be proved. Measured over the terrain with all its
+octaves, the slope has a median of 0.63, a 99th percentile of 2.35 and a
+maximum of 6.15. So the march is sphere tracing on a slope bound that the
+steepest 1\% exceeds. There, a step can land below the surface, which the
+crossing test below catches, or pass through a ridge thinner than one
+step, which nothing catches. Against a reference march of small steps,
+on every fourth pixel's ray at three poses (57,600 rays each), the march
+passes through the terrain on 4, 2 and 7 rays.
+
+\paragraph{Crossing and hit.} When a sample falls below the terrain, the
+ray has crossed it between the last two samples, and
+\citet{quilez2002raymarching} refines the intersection by interpolating
+the heights linearly between them. We do so twice, keeping each time the
+part of the interval that still brackets the crossing. A ray also stops
+within $0.001\,t$ of the terrain, about 0.62 of a pixel at 720 rows and a
+$60^\circ$ field of view; the tolerance grows with distance, as
+\citet{quilez2002raymarching} lets the march's error grow, because detail
+shrinks on screen inversely with distance. We then extrapolate the height
+along the ray to zero from the last two samples (ours), so the pixel is
+shaded where it looks. Half that tolerance, the one first used, cost
+about 10\% more frame time for no visible difference once the hit was
+extrapolated; silhouettes grow by about 0.4 pixels on average.
+
+\paragraph{Over-relaxation.} \citet{keinert2014enhanced} accelerate sphere
+tracing by stepping $\omega$ times the bound, $1\le\omega<2$, and
+checking each step: when the unbounding spheres of two consecutive points
+overlap, the segment between them holds no surface; when
+$|f(\mathbf{p}_{i-1})|+|f(\mathbf{p}_i)|$ is less than the step between
+them, the step may have passed over a surface, and the march falls
+back to plain sphere tracing from the previous point. They leave relaxing
+again after a fallback to future work. Our march applies their check to
+the bound of Equation~\eqref{procedural-landscape:short:eq:height-step}
+with $\omega=1.5$, and relaxes again after the step that follows a
+fallback. Over-relaxation removed about 30\% of the march's noise evaluations and
+cut the scene pass's time to 0.72 of what it was; $\omega$ between 1.4
+and 1.6 performed within 3\% of each other, and from 1.8 the checks
+failed so often that the march slowed. It also tunneled less, since
+fewer steps give the steep 1\% fewer chances.
+
+\paragraph{The cone pre-pass.} About half of a ray's steps were spent
+more than 12 pixels' height above the terrain, approaching it, and
+neighboring rays repeat that approach almost exactly.
+\citet{amanatides1984ray} extends a ray into a cone with a spread angle,
+for anti-aliasing, level of detail and faster intersection; the
+cone-marching slides of \citet{sevenfulcrum2012rendering} march cones in
+several passes of rising resolution, each starting from the depth the
+last found.
+dreamfly runs one such pass at a quarter of the resolution in
+each axis. For each block of $4\times4$ pixels it marches the ray through
+the block's center. Every pixel ray of the block differs from it in
+direction by at most $\delta$, so at distance $t$ it is within $\delta t$
+of the central ray's point:
+\begin{equation}\label{procedural-landscape:short:eq:cone-delta}
+  \delta = 1.01\cdot 1.5\sqrt{2}\cdot\frac{2\tan(\phi/2)}{n_{\mathrm{rows}}},
+\end{equation}
+for a vertical field of view $\phi$ and $n_{\mathrm{rows}}$ rows of pixels
+($\delta=0.0034$ at 720 rows and $60^\circ$; the farthest pixel centers
+are 1.5 pixels off in each axis, and 1.01 is a margin for rounding). If the ball of radius $\rho$ around the central point holds
+no surface, every block ray's segment over $[t,t+\Delta]$ lies inside it
+when
+\begin{equation}\label{procedural-landscape:short:eq:cone-step}
+  \Delta = \frac{\rho-\delta t}{1+\delta},
+\end{equation}
+% march-start-bounds.md, Design; elementary.
+so the cone steps by $\Delta$ until $\rho-\delta t<\rho/4$, and every ray
+of the block starts its own march from there. Its soundness rests on the
+same slope bound; a ray whose first point is below the terrain (or inside
+a tree) is marched again from the camera. The pre-pass cut the noise evaluations per ray by half or more at three test poses,
+the pre-pass's own share included, and cut the scene
+pass to 0.68 of its time.
+
+\paragraph{The cost.} A ray's cost is its number of steps times the cost
+of one evaluation of the scene. The march gives up after 300 steps and
+sees at most \SI{24}{\kilo\meter}. With the pre-pass, the forest and
+over-relaxation, a ray takes on average 9 to 13 steps at the three test
+poses; each step evaluates up to 11 octaves of noise and, near the
+forest, the trees.
+
+\paragraph{Sources.} We follow \citet{hart1996sphere}'s account of sphere
+tracing, whose Lipschitz bounds are how we justify marching a height
+field by its height.
+\citet{quilez2008raymarching}'s article teaches it
+and tells its history, and \citet{quilez2008rendering}'s talk shows ray
+marching of distance fields in size-coded demos. Marching a terrain until
+a sample falls below it, and refining the crossing, is from
+\citet{quilez2002raymarching}'s article; our step is not its
+distance-proportional step but the slope-bound step above.
+Over-relaxation is from \citet{keinert2014enhanced}'s paper, and cones
+from \citet{amanatides1984ray}'s; our one coarse pass is a single-pass
+form of the cone marching in \citet{sevenfulcrum2012rendering}'s slides.
+
+\section{Terrain}\label{procedural-landscape:short:sec:terrain}
+
+\paragraph{Value noise.} \emph{Value noise} assigns a random value to each
+point of an integer lattice and interpolates between them. In 2D, at a point with integer part $\mathbf{i}$ and
+fraction $\mathbf{t}$, the corner values $a$, $b$, $c$, $e$ (at
+$\mathbf{i}$, $\mathbf{i}+(1,0)$, $\mathbf{i}+(0,1)$, $\mathbf{i}+(1,1)$)
+give
+\begin{equation}\label{procedural-landscape:short:eq:value-noise}
+  n = a + (b-a)\,u_x + (c-a)\,u_y + (a-b-c+e)\,u_x u_y,
+\end{equation}
+blended by $u(t)=6t^5-15t^4+10t^3$ of each coordinate of $\mathbf{t}$.
+\citet{quilez2008value} expands the blend so that the value and its
+derivatives come in one evaluation, far cheaper than central differences:
+$\partial n/\partial x = u'_x\,\bigl((b-a)+(a-b-c+e)\,u_y\bigr)$, and
+likewise for $y$.
+The blend $u$ is the quintic of \citet{perlin2002improving}, whose first
+and second derivatives vanish at the cell's edges (our code's comment;
+\citet{quilez2008value} shows the artifacts that the cubic's
+discontinuous second derivative leaves). For shading we also take the
+noise's second derivatives (ours).
+
+\paragraph{The lattice.} The lattice values must be reproducible, and the
+same on the CPU, which computes the camera's height, as on the GPU\@.
+They were first a hash of the integer cell computed per corner, eight
+hashes per cell; computing that hash twice showed it to be about half the
+march's cost (13 of \SI{24}{\milli\second}). So the CPU now hashes each cell of a $256\times256$ lattice once,
+and the values are uploaded as a texture. One \texttt{textureGather},
+which returns one channel of the four texels that bilinear filtering
+would read \citep{baker2026webgpu}, gives a cell's four corners. Holding
+a noise function's tables in a texture is how
+\citet{green2005implementing} implemented improved noise on the GPU\@;
+gathering the four corners in one read is ours. The texture made the
+scene pass 1.8 times faster: over a 60\,s flight its mean fell from 19.11
+to \SI{10.39}{\milli\second} and its 99th percentile from 26.67 to
+\SI{15.42}{\milli\second}. The lattice now repeats every 256 cells in
+each octave. The octaves are rotated and offset from each
+other, so their sum repeats only over about $3\times10^6$\,km, though fine
+detail recurs, modulated by the coarse octaves, on scales of 1 to
+\SI{20}{\kilo\meter}.
+
+\paragraph{Fractional Brownian motion.} Fbm gives a terrain detail at
+many scales by summing octaves of a noise function, each at twice the previous frequency
+and its amplitude multiplied by a gain $G$; \citet{quilez2019fbm} relates
+the gain to the Hurst exponent $H$, $G=2^{-H}$, and notes that in 2D the
+domain can be rotated a little between octaves. Our terrain takes
+$G=1/2$ ($H=1$) and rotates each octave by $36.87^\circ$, the rotation of
+\citet{quilez2008value}'s erosion listing:
+\begin{equation}\label{procedural-landscape:short:eq:fbm}
+  \begin{aligned}
+  h(x,z) &= \SI{700}{\meter} + \SI{1500}{\meter}\cdot\sum_{k=0}^{K-1}
+    \frac{2^{-k}\,n_k(\mathbf{p}_k)}{1+\|\mathbf{d}_k\|^2},\\
+  \mathbf{p}_k & = 2^k R^k\,\frac{(x,z)}{\SI{4000}{\meter}} + \mathbf{s},
+  \end{aligned}
+\end{equation}
+where $R$ is the rotation, $\mathbf{s}$ a small fixed shift, and $n_k$
+value noise reading its own cells of the lattice. The first octave's
+cells are \SI{4}{\kilo\meter} wide; the eleventh's, \SI{3.9}{\meter}.
+Since $|n_k|\le1$ and the damping is at most 1, the sum lies in $[-2,2]$
+and the terrain below \SI{3700}{\meter}, which lets a ray above that height
+skip down to it.
+
+\paragraph{Slope-damped octaves.} The denominator of
+Equation~\eqref{procedural-landscape:short:eq:fbm} is the erosion-like
+variant of \citet{quilez2008value}: its listing accumulates the octaves'
+derivatives in $\mathbf{d}$ and divides each octave's value by
+$1+\|\mathbf{d}\|^2$, giving flat areas beside rough ones. Where the
+terrain is already steep, later octaves add little.
+% Our reading of the formula.
+Our $\mathbf{d}_k$ is the gradient of the undamped sum of octaves $0$ to
+$k$, each octave's gradient rotated back into the first octave's frame
+(ours).
+\citet{musgrave1989synthesis} also varies a fractal terrain's character
+across the surface for a more eroded look, with altitude; no source we
+read connects the two.
+
+\paragraph{Analytic normals.} \citet{quilez2008value} computes analytic
+normals as the weighted sum of the octaves' gradients. With slope damping
+that is not the whole gradient: the damping depends on the point too, and
+its own derivative,
+\begin{equation}\label{procedural-landscape:short:eq:damping-gradient}
+  \nabla\frac{1}{1+\|\mathbf{d}_k\|^2}
+  = -2{\left(\frac{1}{1+\|\mathbf{d}_k\|^2}\right)}^{2} D_k\,\mathbf{d}_k,
+  \qquad D_k = \sum_{i\le k} 2^i\,{(R^i)}^{\mathsf T} H_i\, R^i,
+\end{equation}
+with $H_i$ the Hessian of octave $i$'s noise, is as large as the rest:
+dropping it gave flat, speckled normals. We keep it; its derivation is
+ours. Shading evaluates two more octaves than the march at the same distance,
+up to 13.
+
+\paragraph{Level of detail.} The march evaluates
+\begin{equation}\label{procedural-landscape:short:eq:lod}
+  K(t) = \operatorname{clamp}\left(\log_2\frac{\SI{4000}{\meter}}{2\,w(t)},\ 3,\ 11\right)
+\end{equation}
+octaves at distance $t$, with $w(t)$ the width of a pixel there, so the
+finest octave's cells stay at least two pixels wide; the last octave
+fades in by $K$'s fraction, so detail does not pop. This rule is ours.
+\citet{quilez2019fbm} observes that detail added octave by octave is easy
+to band-limit, and \citet{quilez2002raymarching} lets the march's error
+grow with distance; neither drops octaves.
+
+\paragraph{The terrain on the CPU.} The camera needs the terrain's height
+ahead of it, so the CPU has a port of the shader's height function,
+reading the same lattice values. It evaluates the first 9 of the 11
+octaves. Octave $k$ changes the height by at most
+$\SI{1500}{\meter}\cdot2^{-k}$ and does not change the earlier octaves'
+terms, so the two it leaves out move the surface by at most
+\SI{4.4}{\meter}, which the camera adds to its clearance.
+
+\paragraph{Sources.} Value noise and its analytic derivatives,
+slope-damped fbm and analytic terrain normals reached us through
+\citet{quilez2008value}'s and \citet{quilez2019fbm}'s articles, the two
+that \citet{quilez2016rainforest}'s code links; the articles teach each
+step, and Rainforest shows the result running. The quintic blend comes
+from \citet{perlin2002improving}'s paper, which corrected the
+discontinuity of the original noise's interpolation. The lattice in a
+texture follows \citet{green2005implementing}'s book chapter, and relies
+on the WGSL specification's \texttt{textureGather}
+\citep{baker2026webgpu}. The lattice hash is a PCG hash from a JCGT
+article not yet in our bibliography. The damped gradient and the octave
+rule are ours.
+
+\section{Forest}\label{procedural-landscape:short:sec:forest}
+
+\paragraph{One tree.} Each conifer is a cone standing on the terrain,
+13 to \SI{24}{\meter} tall, its base radius 0.22 of its height. With $r$
+the horizontal distance from the tree's axis and $y$ the height above its
+foot, the signed distance to a cone of height $H$ and base radius $\rho$
+is the distance to its side line, or to its apex where the apex is
+nearer:
+\begin{equation}\label{procedural-landscape:short:eq:cone}
+  f(r,y) =
+  \begin{cases}
+    \bigl\|(r,\,y-H)\bigr\| & \text{if } (r,\,y-H)\cdot(\rho,\,-H) < 0,\\[2pt]
+    \dfrac{(r,\,y-H)\cdot(H,\,\rho)}{\|(\rho,\,-H)\|} & \text{otherwise,}
+  \end{cases}
+\end{equation}
+exact outside the cone: the cone of \citet{quilez2026distance}'s list of
+distance functions, reduced to two dimensions. Its gradient gives the tree's exact normal at no extra
+evaluation. We measure the height in the terrain's frame, as the height
+above the terrain, which the march already knows, so a tree costs no
+terrain evaluation of its own. The trees shear a little on slopes; they
+grow low in the valleys, where slopes are gentle.
+
+\paragraph{Domain repetition.} \emph{Domain repetition} makes one shape
+into infinitely many: it maps each point into a cell of a grid and
+evaluates the shape there, and a per-cell identifier varies each copy
+\citep{quilez2023domain}. A copy that differs from its neighbors breaks
+the distance, since the nearest tree may stand in the next cell;
+\citet{quilez2023domain}'s fix is to check the neighboring cells too. Our
+forest has one tree per \SI{10}{\meter} cell, and a hash of the cell
+gives the tree's offset (up to \SI{2}{\meter} along each axis), height,
+tint and threshold. The tree distance reads the $2\times2$ cells whose
+centers are nearest the point; every other tree is then at least
+\SI{2.7}{\meter} away at the ground and \SI{7.8}{\meter} at the canopy's
+top (our argument), and the tree distance is capped there.
+
+\paragraph{Where trees grow.} A forest density decides where trees stand:
+full where the terrain is below a forest line near \SI{820}{\meter} that
+wanders by $\pm\SI{100}{\meter}$ with value noise, none above it,
+thinning over the \SI{300}{\meter} below it, and times a second term for
+clearings in patches about \SI{250}{\meter} wide. A tree stands where the
+density is above its cell's threshold, and grows in over the next 0.4 of
+density, so trees at the forest's edges are smaller. These rules and numbers are ours. A tree's
+size must not change fast with the point at which it is evaluated, or
+its distance is not a distance: read at the shaded point, a clearing's
+edge let 0.17\% of rays pass through trees, so the clearing term is now
+taken at each tree's foot. Beyond \SI{2.8}{\kilo\meter} the trees sink
+into the ground, gone at \SI{4}{\kilo\meter}, where the valleys' dark
+forest floor stands in for them.
+
+\paragraph{One march for terrain and trees.} The march's step at a point
+is the radius of a ball that holds no surface: the terrain's,
+$0.35\,\Delta y$, or, where a tree is nearer, $0.8$ times the tree
+distance. A cheap test skips the trees where none can be within the
+terrain's ball. The factor 0.8 is empirical, not a bound: the terrain's
+frame stretches the tree distance by $\sqrt{1+S^2}$ on a slope $S$, which
+0.8 covers only up to $S=0.75$, and the forest line and the trees' fade
+with distance change a tree's size with the point as well. What holds it
+is a test: at three poses, marching every fourth pixel's ray against a reference
+march of small steps, no ray passes into a tree, counted as a hit more than \SI{2.5}{\meter}
+beyond the reference's.
+
+\paragraph{What was planned and cut.} Our first design marched the trees
+in a second march through the canopy layer, after the terrain's. With
+shadows off, the trees then cost \SI{13.4}{\milli\second} a frame over
+the forest valley at the flight's start; with one march, measured with
+shading also off, they cost \SI{4.5}{\milli\second} there. The two
+configurations differ, so the comparison is indicative. The design also
+blended trees into the ground with a smooth minimum
+(\citet{quilez2013smooth}'s operators blend two distance functions
+instead of taking the nearer), which would turn the march near the
+ground into a tree march; and it made the trees of ellipsoids, as
+Rainforest's are \citep{quilez2016rainforest}, with noise on their crowns; an ellipsoid has, in general, no closed-form
+distance, only bounds \citep{quilez2008ellipsoid}. Our trees are cones
+with no noise yet; their look (crowns without noise, forest edges that
+are walls of full-height trees, rows visible from some angles) is future
+work.
+
+\paragraph{Sources.} Domain repetition with per-cell variety, and checking
+the neighboring cells, is \citet{quilez2023domain}'s, and the cone's
+distance comes from the same author's list \citep{quilez2026distance}.
+Trees of simple shapes over a terrain of noise are what
+\citet{quilez2016rainforest} shows, with ellipsoids where we use cones.
+The tree hash is the PCG hash of the terrain's lattice, in its 2D form.
+The forest's layout, its density and the bounds that skip the trees are
+ours.
+
+\section{Materials and lighting}\label{procedural-landscape:short:sec:shading}
+
+\paragraph{Materials and normals.} \citet{quilez2002raymarching} colors a
+terrain by its altitude and slope, randomized with noise, and keeps snow
+and grass off steep slopes. Our rules do that: rock by default, grass on
+gentle slopes below about \SI{1100}{\meter}, a darker forest floor where
+the forest is dense, and snow above a line near \SI{1450}{\meter} that
+wanders with noise, on no slope steeper than about $50^\circ$. The
+terrain's normals are analytic and the trees' are their cones'. Our first
+design took the trees' normals by finite differences of the distance
+function, as \citet{quilez2015normals} describes; together with reading
+the clearing noise once per evaluation, dropping them saved about
+\SI{1}{\milli\second} a frame over the forest valley.
+
+\paragraph{Light.} The scene works in linear color. It is lit by the rig that \citet{quilez2013outdoors} describes for small
+outdoor scenes: the sun as the key light,
+$\max(\mathbf{n}\cdot\mathbf{l},0)$ times its soft shadow; the sky as a
+dim bluish fill light from above; and a horizontal bounce light opposite
+the sun, which in our scenes keeps shadowed slopes from going black. The fill
+and bounce are multiplied by an occlusion term, under the trees $1-0.6$
+times the forest's density. The sun is fixed,
+$20^\circ$ above the horizon.
+
+\paragraph{Soft shadows.} \citet{quilez2010soft} turns a shadow ray's
+march towards the sun into a soft shadow: over the steps, the smallest
+ratio of the distance to the nearest surface, $d$, to the distance along
+the ray, $s$, scaled by a constant $k$ that acts as the inverse of the
+light's size,
+\begin{equation}\label{procedural-landscape:short:eq:penumbra}
+  \text{shadow} = \min_i\, \frac{k\,d_i}{s_i},
+\end{equation}
+clamped and smoothed. For the terrain we use the height above it for
+$d$, and $k=16$, a penumbra about $3.6^\circ$ wide. The march takes at
+most 96 steps, each twice the slope bound's safe step or \SI{0.5}{\meter}
+plus 5\% of the distance so far, whichever is longer, so the steps grow
+geometrically and the ray reaches \SI{12}{\kilo\meter}, or the terrain's
+highest point; the trees' shadow is a second march of 8 steps against
+the tree distance. The shadows' reach cost the most care. The march as first cut for the frame budget took 16 steps and called a
+ray lit when it ran out of steps: on flat ground with the sun at
+$20^\circ$, from a point
+\SI{1}{\kilo\meter} from the camera reached \SI{268}{\meter}, where a
+peak's shadow reaches about \SI{10}{\kilo\meter}: against a march of 400 steps to
+\SI{20}{\kilo\meter}, 60\% of the pixels at one pose were more than 30 levels (of 255)
+too bright. Shorter marches compared with each other could not show it,
+since all stopped short. A test now compares the shadow at every eighth
+pixel of four poses with a fine march to \SI{20}{\kilo\meter}; the 96-step march leaves at
+most 0.08\% of pixels more than 0.1 too bright. In paired 60\,s runs it costs 1.15 times the 16-step march's scene pass, about \SI{1.6}{\milli\second}. 48 steps
+with 15\% growth cost \SI{0.8}{\milli\second} less but left stripes
+where rays graze a distant ridge.
+
+\paragraph{Sources.} The lighting rig is \citet{quilez2013outdoors}'s
+article, whose key, fill and bounce lights and linear workflow we use.
+The soft shadow's penumbra is \citet{quilez2010soft}'s, written for
+distance fields, which we apply to the height above a terrain; its width,
+the growing steps and the reach are ours, measured against a long march.
+Coloring by altitude and slope is suggested in
+\citet{quilez2002raymarching}; the material rules are ours.
+
+\section{Atmosphere}\label{procedural-landscape:short:sec:atmosphere}
+
+\paragraph{Sky and fog.} A ray that meets nothing shows the sky: the
+fog's color at the horizon, deepening towards a zenith blue; a glow
+around the sun, as two lobes, powers 12 and 300 of the cosine between the
+ray and the sun; and the sun's disc, a soft edge from $0.89^\circ$ to
+$1.15^\circ$ across, about twice the real sun's size.
+% 2 acos of SUN_COS_INNER and SUN_COS_OUTER (scene.wgsl); long.tex.
+Fog blends a surface's color towards a fog color by $1-e^{-\int\sigma}$,
+the integral of the fog's density $\sigma$ along the ray.
+% Elementary (exponential extinction); no source claimed.
+\citet{quilez2010better} colors it towards the sun's hue when looking
+towards the sun, and, after Crytek, lets the density fall exponentially
+with height, $\sigma(y)=a\,e^{-by}$, whose integral along the ray has a
+closed form:
+\begin{equation}\label{procedural-landscape:short:eq:fog}
+  \int_0^t a\,e^{-b(o_y + s\,d_y)}\,\mathrm{d}s
+  = a\,e^{-b\,o_y}\,\frac{1-e^{-b\,d_y t}}{b\,d_y}.
+\end{equation}
+We use $a=\SI{1.2e-4}{\per\meter}$ and $b=\SI{7e-4}{\per\meter}$, a
+density that halves about every kilometer of height, and turn the fog's
+color towards the sun's by the eighth power of the cosine to the sun. The
+sky's glow
+builds on the same article's fog, which colors the fog by a power of the
+cosine to the sun and notes that varying the exponent can fake a glow;
+our lobes' fixed exponents, the gradient and the disc are ours.
+
+\paragraph{The far fade.} A ray that marches \SI{24}{\kilo\meter} without
+a hit stops. Our first design had the fog hide that cut-off, but with the
+density falling with height, the fog over a level \SI{24}{\kilo\meter}
+ray is only 43\% from the highest test pose. So beyond
+\SI{12}{\kilo\meter} the terrain fades into exactly what a ray that
+misses shows, fully at \SI{24}{\kilo\meter}; since the sky's horizon is
+the fog's color, no edge remains. The fade also erases mountain ranges
+12 to \SI{24}{\kilo\meter} away; a longer view is future work.
+
+\paragraph{Tone map.} A \emph{tone map} maps the scene's linear radiance
+to displayable values in $[0,1]$; we use \citet{narkowicz2016aces}'s fit
+to the transforms of ACES, the Academy Color Encoding System,
+% ACES's expansion is general knowledge, not from the post's annotation.
+\begin{equation}\label{procedural-landscape:short:eq:aces}
+  T(x) = \frac{x\,(2.51\,x + 0.03)}{x\,(2.43\,x + 0.59) + 0.14},
+\end{equation}
+applied to each channel and clamped. An update to the post notes that
+the fit, made on luminance only, over-saturates brights. The offscreen
+image's sRGB format then does the gamma encoding. The sky and the fog are
+cheap: compiled out, each leaves the scene pass's time unchanged within
+the measurement's noise.
+
+\paragraph{Sources.} The fog is \citet{quilez2010better}'s article, and
+the tone map is from \citet{narkowicz2016aces}'s blog post, given as a few lines
+of shader code under CC0 or MIT\@. The sky's gradient, the glow's lobes,
+the disc and the far fade are ours.
+
+\section{Camera and interaction}\label{procedural-landscape:short:sec:camera}
+
+The camera flies forward at a set speed, and its yaw rate eases towards
+one set by the cursor's horizontal position, by exponential smoothing,
+in about a third of a second; it banks into the turn. Its height follows,
+by exponential smoothing, the highest of 12 samples of the CPU's height
+function along the next \SI{2}{\second} of the path, plus margins for the
+octaves the CPU leaves out, the tallest tree wherever the terrain may be low enough for
+trees, and a clearance of
+\SI{30}{\meter}. In a test flying the model for ten minutes at top speed with a scripted
+mouse,
+the camera came no lower than \SI{26.7}{\meter} above the ground, trees
+included. An immediate-mode panel \citep{ernerfeldt2026egui} holds one
+setting, the camera's speed; the window and its events come from
+\citet{thewinitcontributors2026winit}. The flight model is ours; its
+parts are textbook, and we cite none.
+
+\section{Performance}\label{procedural-landscape:short:sec:performance}
+
+\paragraph{A frame.} Each frame runs three passes: the cone pre-pass,
+into a texture of a quarter of the image's size in each axis; the scene
+pass, whose fragment shader marches and shades one ray per pixel into an
+offscreen texture; and a blit onto the window, under the settings panel.
+Each draws a \emph{full-screen triangle}, one triangle made in the vertex
+shader from the vertex index, whose clipped area is the whole
+viewport\footnote{Video: \emph{Advanced Visual Effects with DirectX 11:
+  Vertex Shader Tricks -- New Ways to Use the Vertex Shader to Improve % chktex 8: the page's spaced hyphen
+  Performance}, Bill Bilodeau (AMD), GDC Vault, GDC 2014,
+  \url{https://www.gdcvault.com/play/1020624/Advanced-Visual-Effects-with-DirectX}.}:
+two triangles would shade the pixel quads (the $2\times2$ blocks of
+pixels a GPU shades together) along their shared diagonal
+twice.
+% The diagonal's cost is our code's reasoning (scene.wgsl, vs_main), not
+% read from the talk, which we know only as a recording.
+All of it runs on wgpu \citep{gfxrscontributors2026wgpu}, a Rust
+graphics API based on the WebGPU standard, here on Metal; the shaders
+are WGSL \citep{baker2026webgpu}. The scene is shaded at a \emph{render scale} times the window's size and
+upscaled by the blit.
+dreamfly shades one pixel per logical pixel of the
+window; that resolution is fixed for the frame-rate goal, so the render
+scale is not a lever.
+
+\paragraph{The frame budget.} At \SI{30}{fps} a frame has a
+\emph{frame budget} of \SI{33.3}{\milli\second}. What the viewer sees is
+the \emph{frame interval}, the time between two frames being presented,
+which vsync rounds to whole refreshes of the display. A benchmark mode
+flies a scripted path at \SI{80}{\meter\per\second} for 60 seconds. In a
+window it records the frame intervals and, where the GPU supports
+timestamp queries, the GPU time of the scene pass from the cone
+pre-pass's start; it passes when it ran its full time and at least 99\%
+of the intervals take no more refreshes than fit in \SI{33.3}{\milli\second}.
+Headless, it advances simulated time by 1/30\,s per frame, so two builds
+render exactly the same frames, and reports the GPU time. The 99th
+percentile ($p_{99}$) is the time that 99\% of frames stay within. The
+machine was shared with other work and successive runs drifted by up to
+7\%, so changes were compared by alternating short headless runs of the
+two builds and taking the median of their paired ratios.
+
+\paragraph{Where the time goes.} The march was about 96\% of the frame,
+before the forest and shadows.
+Table~\ref{procedural-landscape:short:tab:march-history} follows the
+terrain's scene pass through the changes of
+Sections~\ref{procedural-landscape:short:sec:marching}
+and~\ref{procedural-landscape:short:sec:terrain}. The forest and the shadows were then added. Each feature's cost was
+measured over the first 10\,s of the flight, the forest valley, in paired
+headless runs with that feature removed: the trees cost 1.44
+times the scene pass without them (\SI{5.0}{\milli\second}), the shadows
+1.29 times (\SI{3.6}{\milli\second}), and the sky and fog nothing
+measurable. Over the whole 60\,s flight, headless, the final build's
+scene pass takes \SI{12.16}{\milli\second} on average, with a $p_{99}$ of
+\SI{23.36}{\milli\second}. In a window, on a \SI{120}{\hertz} display,
+100.0\% of 5,099 frame intervals were within four refreshes: their mean
+was \SI{11.77}{\milli\second} and their $p_{99}$
+\SI{25.18}{\milli\second}. The goal is met on this machine.
+
+\begin{table}[t]
+  \small
+  \caption{The terrain's scene pass over a 60\,s headless flight on the
+    M1 Max, GPU time in milliseconds, as each change was added. The
+    rows of the second and third groups are each a pair measured in one
+    session; the first group's come from one table, which does not
+    record its sessions. Groups ran under different loads.}\label{procedural-landscape:short:tab:march-history}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Build & Mean & $p_{99}$ \\
+    \midrule
+    Height-field march, hit at 0.31 of a pixel & 28.9 & 42.0 \\
+    + over-relaxation & 21.5 & 31.6 \\
+    + hit at 0.62 of a pixel & 19.0 & 26.7 \\
+    \midrule
+    Same build, a later session & 19.11 & 26.67 \\
+    + lattice texture & 10.39 & 15.42 \\
+    \midrule
+    Same build, a later session & 10.24 & 14.95 \\
+    + cone pre-pass & 6.87 & 9.89 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{What was cut.} To meet the budget with the forest, the second
+canopy march gave way to one march, the trees' normals became analytic,
+and the shadow marches were shortened, until their reach had to be
+restored: over the forest valley, from \SI{28.5}{\milli\second} as first
+built to \SI{15.8}{\milli\second} before the long shadows. Some levers
+were tried and not kept: sharing hash work between a cell's corners,
+marching on coarse octaves with a bound on the rest, halving the view
+distance and shortening the trees' range.
+\emph{Temporal reprojection},
+which reuses the previous frame's results where the scene has not moved,
+was set aside: the goal was met without it.
+% Definition of reprojection: the term's meaning, no source claimed.
+\citet{quilez2016rainforest} lists it among its tags.
+
+\paragraph{Sources.} The full-screen triangle is from a GDC talk known to
+us only as a recording. The budget, the benchmark and the order in which
+we tried the levers are ours; every number above was measured on the M1
+Max while the application was built.

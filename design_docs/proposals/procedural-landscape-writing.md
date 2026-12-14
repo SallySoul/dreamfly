@@ -68,6 +68,8 @@ session.
 | 2026-12-14 | iq's lower-case titles (Step 3 review; recommended: keep them as the pages show them): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §3 |
 | 2026-12-14 | The years of `quilez2023domain` and `quilez2026distance` (Step 3 review; recommended: `quilez2023domain` stays 2023; `quilez2026distance` takes its access year and is accepted as a primary source): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §3 |
 | 2026-12-14 | The frame-time figure, `…:fig:frametime` (Step 3 review; recommended: draw it from paired headless runs with one feature disabled at a time, with the windowed total beside them as the budget check): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §4, `…:fig:frametime` |
+| 2026-12-14 | `nonacm` (Step 4; asked whether to add it, with the recommendation to add it): the owner chose "Add nonacm (Recommended)". The report is `\documentclass[sigconf,nonacm]{acmart}`: no ACM journal block, copyright or reference format; nothing claims it was published. Closes Open question 8 and the item in `tex/WORKFLOW-project.md`. | §1; §5; Step 4 |
+| 2026-12-14 | Issue 18 for Step 4 (asked how to handle the managed guides' "a short form has no figures"): the owner chose "Fix in parallel (Recommended)". The fix is made in sally_workflow while Step 4 writes the text without figures; the figures are added after the sync merges into `main`. | §5; Step 4 |
 
 ## Summary
 
@@ -195,9 +197,8 @@ Directory `tex/shards/procedural-landscape/`; files `references.tex`,
 `procedural-landscape:<kind>:<name>` in the long form and reference
 list, `procedural-landscape:short:<kind>:<name>` in the short form.
 Document `tex/docs/report/` (Step 4), copied from `docs/example-acm`
-with `\documentclass[sigconf]{acmart}` (owner, 2026-12-13; whether to
-add `nonacm` is a known open item of `tex/WORKFLOW-project.md`, not
-decided here: Open question 8). New
+with `\documentclass[sigconf,nonacm]{acmart}` (owner: `sigconf`
+2026-12-13, `nonacm` 2026-12-14; Decisions, Open question 8). New
 topic: nothing is renamed. The topic is added to `architecture.md`
 ("Writing") at Step 1.
 
@@ -220,7 +221,7 @@ Q1).
 | Height field | app-mvp.md "Terrain" | 4.2 |
 | Step proportional to height above the terrain; refinement at the crossing | app-mvp.md "Terrain" | 4.2 |
 | Value noise | app-mvp.md "Terrain" | 4.3 |
-| Fractal Brownian motion (fbm), octave | app-mvp.md "Terrain", "Camera" | 4.3 |
+| Fractional Brownian motion (fbm), octave | app-mvp.md "Terrain", "Camera" | 4.3 |
 | Analytic noise derivatives; damping octaves by slope (erosion look) | app-mvp.md "Terrain" | 4.3 |
 | Level of detail (fewer octaves with distance) | app-mvp.md "Terrain", "Performance" | 4.3 |
 | Domain repetition, random offset per cell | app-mvp.md "Forest" | 4.4 |
@@ -486,7 +487,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - [x] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2; PR #18). §4,
   citing only approved keys; independent read before hand-over. **Owner
   review.**
-- [ ] **Step 4: Short form and report** (roadmap 6.1). §5, from the
+- [x] **Step 4: Short form and report** (roadmap 6.1; PR #19). §5, from the
   approved long form; `tex/docs/report/main.tex`; independent read.
   **Owner review.**
 - [ ] **Step 7: Hand-over.** Status Implemented; update the index.
@@ -710,6 +711,63 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     header; and `fig:frametime`'s placeholder and caption redrawn as
     paired headless runs with the windowed total beside them.
 
+- **Step 4 / short form and report** (2026-12-14, roadmap item 6.1,
+  PR #19).
+  `short.tex`, written only from the approved `long.tex`, in §4's order;
+  `tex/docs/report/main.tex`, copied from `docs/example-acm`, as
+  `\documentclass[sigconf,nonacm]{acmart}` (owner, Decisions), titled
+  and with an abstract, CCS concepts (`\ccsdesc` only, no CCSXML) and
+  keywords written from the short form; author Russell Bentley, with no
+  affiliation, which the owner has not given.
+  - **Measured length** (`make -C tex check-doc DOC=report`, text without
+    figures): the text runs from page 1 to halfway down page 6's right
+    column, about 5.75 pages of `sigconf`; the references fill the rest
+    of page 6 and page 7. The five planned figures, at the long form's
+    placeholder size, add about 0.7 page, which brings the text to about
+    6.5 pages, inside the 6–7 the owner set and under 8 without
+    citations. Re-measured once the figures are in.
+  - **What was cut**, by section (no citation was cut: all 30 keys of
+    the long form are cited): §1, the settings panel and the figure;
+    the detail of Quilez's history (named names and years) and of the
+    reference shaders' pages. §2, the sphere-tracing
+    recurrence's display, the 99.9th slope percentile, the cost paragraph's start distance and
+    skip, and over-relaxation's safety remark. §3, the lattice's
+    rotation's sine and cosine, the CPU height test and its tolerance
+    (which needs the precision note). §4, the forest's caps' derivation,
+    the clearing's extrapolation,
+    the far trees' size in pixels, the march's skip conditions, and the
+    cut design's numbers other than the two costs. §5, the snow line's
+    wander and the trees' shading paragraph (needles, whorls, wrap
+    light). §6, the far fade's pose height. §7, the flight model's
+    equations, its constants and the backstop, kept as one paragraph with
+    its two citations. §8, the pass details, the render scale's
+    explanation, the 3\% shading share, the measurement of each lever
+    not kept, and **the precision note, whole** (owner's brief: cut
+    first).
+  - **Figures** wait for sally_workflow's fix to issue 18 (owner,
+    Decisions: "Fix in parallel"). Planned: `…:short:fig:frame`, and
+    `…:short:fig:heightfield-march`, `…:short:fig:octaves`,
+    `…:short:fig:forest` and `…:short:fig:frametime` as far as the page
+    budget keeps them.
+  - **Code:** `scene.wgsl`'s sun-disc comment now says 0.89–1.15° across,
+    as Step 3's review found; nothing else in the code changed.
+  - **Independent read** (a read-only subagent given both forms, §5,
+    `references.tex` and the style guides): no number differed and no
+    key was missing. Fixed from it: conditions dropped from kept numbers
+    (the 16-step shadow march "as first cut", on flat ground with the sun
+    at 20°, to 20 km; every fourth pixel's ray; the pre-pass's own
+    share; paired runs), two changed attributions (the 1 ms saved
+    "together with" the clearing read; each octave's *gradient* rotated),
+    Rainforest's normals "for terrain and clouds", the outdoors rig's
+    "small outdoor scenes", terms used before their definition (octaves,
+    value noise, domain repetition, unbounding sphere, pixel quads,
+    render scale), and the derivations of the 3,700 m and 4.4 m bounds.
+    Not fixed, as it is the approved long form's: `long.tex` says an
+    ellipsoid has "no closed-form distance", where the annotation of
+    `quilez2008ellipsoid` says "in general"; the short form says "in
+    general".
+  - Logged: issues 46–48; 43 met again.
+
 ## Open questions
 
 For the owner. Each lists options; where a lean is given it is a
@@ -739,5 +797,4 @@ suggestion, not a decision.
   the owner, 2026-12-14 (Decisions, Q4 and Q7): five figures, no
   sixth.
 - [x] **8. The report's class.** Decided by the owner, 2026-12-13
-  (Decisions): `sigconf`. Whether to add `nonacm` stays open
-  (`tex/WORKFLOW-project.md`, Known open items).
+  (Decisions): `sigconf`; and 2026-12-14 (Decisions): with `nonacm`.
