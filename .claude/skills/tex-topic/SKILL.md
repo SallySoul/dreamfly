@@ -86,7 +86,10 @@ next stage.
 - A findings report is written from the approved long form and adds no
   source. Once merged its findings are not rewritten; a correction is
   appended as a dated line (`tex/WORKFLOW.md` stage 6).
-- The short form comes only from the approved long form.
+- The short form comes only from the approved long form. It may have
+  figures, as floats in `short.tex` labelled `<topic>:short:fig:…`; an
+  `acmart` teaser is in the document's `main.tex` instead (`tex/AGENTS.md`,
+  "Topic files").
 - Long forms `\shardref` long forms only; short forms short forms only.
 - Writing does not change code; report inconsistencies instead.
 - A gate is passed only when the owner says so. A merged PR with no word

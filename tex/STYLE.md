@@ -74,6 +74,7 @@ does.
 
 - Compress the approved long form; add no claim or citation it lacks.
 - Keep each citation attached to the claim it supports.
+- A figure shows nothing the long form does not state.
 - Cut whole subjects before cutting conditions or caveats from the ones
   kept (§5).
 

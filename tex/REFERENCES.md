@@ -11,7 +11,8 @@ sally_workflow, which manages it) as topics teach more.
 ## 1. The rule that matters most
 
 **Describe a work only after reading at least its abstract**, from the
-publisher, arXiv or ADS. Never from memory. The "what it is" sentence must
+publisher, arXiv, ADS or HAL (an open archive of the authors' own
+deposits, §3). Never from memory. The "what it is" sentence must
 say no more than the abstract does. If you cannot read the abstract, leave
 the work out and list it in the hand-over (§6). Do not cite a substitute in its place
 unless its own abstract supports the reason (for example, a later paper
@@ -73,6 +74,7 @@ repository.
 | Springer | `link.springer.com` article and chapter pages | Can be fetched directly; the abstract is in `id="Abs1-content"`. |
 | Oxford Academic, AIP | through the `web-fetch` agent | Readable that way (Oxford's abstract shows even when the article is paywalled). The browser pane got a bot check. |
 | ADS | `scixplorer.org` in the browser pane: search `doi:"<doi>"`, open the record | Good for astrophysics and some CS (it had the SC14 paper). Several `doi:"…"` terms joined by `OR` work; a DOI with parentheses breaks the query parser. |
+| HAL | the search API, `https://api.archives-ouvertes.fr/search/?q=…&fl=halId_s,title_s,authFullName_s,producedDateY_i,doiId_s,abstract_s`, with `q=doiId_s:"<doi>"`, `q=title_t:(<words>)` or `q=halId_s:<id>` | The French open archive (`hal.science`), good for INRIA and other French authors. Its web pages put up a bot check (do not try to get past it); the API answers scripts and returns the abstract. A record is the authors' deposit and may lack the DOI, so search by title too, and check that it is the same work as the DOI: title, authors and year (a deposit's year may be the preprint's). HAL is a source only for the abstract; the venue, year and pages still come from the DOI's record through `bib-add`. |
 | PMLR | `proceedings.mlr.press/v<N>/<id>.html` pages, fetched directly | Abstract and PMLR's BibTeX on the page; `bib-add URL=` takes the BibTeX. PMLR registers no DOIs. |
 | Eurographics Digital Library | `diglib.eg.org` item pages, fetched directly (the DOI's `url`, `…/handle/10.2312/<id>.<first>-<last>`) | The abstract is on the page. Its DOIs (`10.2312/…`) are registered with DataCite, not Crossref (Crossref's API has no record); `bib-add DOI=` writes them as `@inproceedings` (§4). |
 | Handle System | `https://hdl.handle.net/api/handles/<prefix>/<suffix>` | Confirms a handle exists and names the repository page it points to. UT Austin's DSpace (Texas ScholarWorks) answers scripts with 403 even through its REST API and OAI-PMH; read its item page in a browser. |
@@ -83,7 +85,7 @@ repository.
 | Bilibili | the owner's browser | Answers scripts 412. A title in Chinese cannot be set by pdfLaTeX; give it translated in brackets. |
 | crates.io | `https://crates.io/api/v1/crates/<name>` | Names a crate's repository and versions: cite the repository (`URL=… TAG=…`), not crates.io. |
 | Internet Archive | `https://archive.org/wayback/available?url=<url>` | A URL check only: `bib-add` asks it whether it holds a snapshot with status 200 when a site refuses scripts (AGENTS.md). Never cited in place of the page. |
-| ScienceDirect, ACM DL, SIAM | none found | Refuse automated access (403 or a Cloudflare bot check). **Do not try to get past a bot check.** Look for an arXiv or ADS copy; otherwise leave the work out and list it. |
+| ScienceDirect, ACM DL, SIAM | none found | Refuse automated access (403 or a Cloudflare bot check). **Do not try to get past a bot check.** Look for an arXiv, ADS or HAL copy; otherwise leave the work out and list it. |
 
 ## 4. Fetched-metadata quirks
 

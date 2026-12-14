@@ -1,0 +1,27 @@
+% Managed by sally_workflow (https://github.com/SallySoul/sally_workflow): do not edit it here; change it there and run tools/workflow/sync.py.
+% selftest fixture: an acmart teaser, a \figureplaceholder before \maketitle
+% (tex/AGENTS.md, "Topic files"). The document check passes and lists it at
+% line 26, \maketitle's: acmart typesets the teaser there, not where it is
+% written (moving \maketitle means updating the Makefile's test). The
+% abstract's \ref fails if acmart drops the teaser.
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{dreamfly}
+
+\title{Teaser fixture}
+\author{The example authors}
+\affiliation{%
+  \institution{Example institution}
+  \city{Example city}
+  \country{Example country}}
+
+\begin{document}
+\begin{abstract}
+  Figure~\ref{teaser:short:fig:teaser} is the teaser.
+\end{abstract}
+% The teaser illustrates the short form of the topic teaser.
+\begin{teaserfigure}
+  \figureplaceholder[3cm]{What the teaser shows.}
+  \caption{A placeholder teaser.}\label{teaser:short:fig:teaser}
+\end{teaserfigure}
+\maketitle
+\end{document}
