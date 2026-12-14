@@ -14,11 +14,13 @@
 //! ```
 //!
 //! Made so far: `octaves` (step 1), `heightfield-march` (step 2, in
-//! `figures/march.rs`) and `forest` (step 3, in `figures/forest.rs`). The
-//! others are refused with the step that adds them.
+//! `figures/march.rs`), `forest` (step 3, in `figures/forest.rs`) and
+//! `teaser` (step 4, in `figures/teaser.rs`: a rendered frame, made only
+//! when named). The others are refused with the step that adds them.
 
 mod forest;
 mod march;
+mod teaser;
 
 use crate::gpu::Gpu;
 use crate::terrain;
@@ -43,9 +45,17 @@ const PLANNED: &[(&str, &str)] = &[
     ("frametime", "step 5"),
 ];
 
-/// The figures this build can make. With no `NAME`, all of them that are
-/// derived (computed from the code; report-figures.md §1).
-const MADE: &[&str] = &["octaves", "heightfield-march", "forest"];
+/// The figures this build can make.
+const MADE: &[&str] = &["octaves", "heightfield-march", "forest", "teaser"];
+
+/// The derived ones (computed from the code; report-figures.md §1): made
+/// with no `NAME`, and compared by `--check`.
+const DERIVED: &[&str] = &["octaves", "heightfield-march", "forest"];
+
+/// The rendered ones (a GPU frame, report-figures.md §2): made only when
+/// named, from a clean tree, and kept in the manifest when the derived
+/// ones are regenerated; `--check` reports them stale, without failing.
+const RENDERED: &[&str] = &["teaser"];
 
 /// A millimeter, in the figures' unit (meters): GPU numbers are written to
 /// it and compared within it (report-figures.md §7).
@@ -107,6 +117,19 @@ impl Options {
                     }
                 }
             }
+        }
+        if options.check.is_some()
+            && let Some(name) = options
+                .names
+                .iter()
+                .find(|n| RENDERED.contains(&n.as_str()))
+        {
+            // A frame is not recomputed and compared: --check keeps its entry
+            // and reports it stale instead (report-figures.md §4, §7).
+            return Err(format!(
+                "--check compares the derived figures; {name} is rendered: \
+                 make it without --check"
+            ));
         }
         if options
             .check
@@ -200,12 +223,24 @@ pub(super) fn mm(v: f32) -> String {
 /// with `--check` compares them with the committed ones.
 pub fn run(options: Options) -> Result<(), String> {
     let names: Vec<&str> = if options.names.is_empty() {
-        MADE.to_vec()
+        DERIVED.to_vec()
     } else {
         options.names.iter().map(String::as_str).collect()
     };
     let mut files = Vec::new();
     let mut gpu = None;
+    let mut png = None;
+    // The rendered entries of the manifest: made now, or kept from the
+    // committed manifest (`--check`'s directory, else `--out`'s), so that a
+    // frame's commit, date and adapter survive a regeneration of the
+    // derived figures.
+    let previous = options.check.as_ref().unwrap_or(&options.out);
+    let previous =
+        std::fs::read_to_string(previous.join(TOPIC).join("manifest.json")).unwrap_or_default();
+    let mut rendered: Vec<(&str, String)> = RENDERED
+        .iter()
+        .filter_map(|name| kept_entry(&previous, name).map(|e| (*name, e)))
+        .collect();
     for name in &names {
         match *name {
             "octaves" => files.push(Octaves::compute().data_file()),
@@ -223,6 +258,16 @@ pub fn run(options: Options) -> Result<(), String> {
                 let gpu = gpu.as_ref().expect("opened above");
                 files.push(forest::Forest::compute(gpu)?.data_file());
             }
+            "teaser" => {
+                if gpu.is_none() {
+                    gpu = Some(pollster::block_on(Gpu::new(Gpu::instance(), None))?);
+                }
+                let gpu = gpu.as_ref().expect("opened above");
+                let made = teaser::Teaser::render(gpu)?;
+                rendered.retain(|(n, _)| *n != "teaser");
+                rendered.push(("teaser", made.entry));
+                png = Some(made.png);
+            }
             other => unreachable!("{other} is refused by Options::parse"),
         }
     }
@@ -230,7 +275,7 @@ pub fn run(options: Options) -> Result<(), String> {
     // for: they are fixed descriptions of the inputs, cheap to write.
     files.push(Generated {
         file: "manifest.json".into(),
-        text: manifest(),
+        text: manifest(&rendered),
         compare: Compare::Exact,
     });
 
@@ -240,6 +285,12 @@ pub fn run(options: Options) -> Result<(), String> {
     for f in &files {
         let path = dir.join(&f.file);
         std::fs::write(&path, &f.text)
+            .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+        println!("wrote {}", path.display());
+    }
+    if let Some(png) = png {
+        let path = dir.join(teaser::FILE);
+        std::fs::write(&path, png)
             .map_err(|e| format!("could not write {}: {e}", path.display()))?;
         println!("wrote {}", path.display());
     }
@@ -256,6 +307,18 @@ pub fn run(options: Options) -> Result<(), String> {
             stale.push(format!("{}: {why}", path.display()));
         }
     }
+    // The rendered figures: there, naming the commit the manifest does, and
+    // stale (a warning) when their inputs changed since.
+    for (name, entry) in &rendered {
+        match check_rendered(&committed, name, entry) {
+            Ok(warnings) => {
+                for w in warnings {
+                    eprintln!("warning: {w}");
+                }
+            }
+            Err(why) => stale.push(why),
+        }
+    }
     if stale.is_empty() {
         println!(
             "figures: {} file(s) in {} match the code",
@@ -265,7 +328,7 @@ pub fn run(options: Options) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "these derived figure files no longer match the code:\n  {}\n\
+            "these figure files no longer match the code or the manifest:\n  {}\n\
              regenerate them with `cargo run --release -- --figures --out {}` \
              and read the figures again",
             stale.join("\n  "),
@@ -379,11 +442,70 @@ fn pieces(word: &str) -> Vec<Piece<'_>> {
     out
 }
 
+/// A rendered figure in the committed directory `committed`: its file must
+/// be there and name, in its text chunks, the commit its manifest entry
+/// records (else an error); the warnings say whether it is stale, that is
+/// whether a file it depends on changed since that commit (report-figures.md
+/// §4; Decisions, Q6: a warning, not a failure).
+fn check_rendered(
+    committed: &std::path::Path,
+    name: &str,
+    entry: &str,
+) -> Result<Vec<String>, String> {
+    assert_eq!(name, "teaser", "the one rendered figure so far");
+    let path = committed.join(teaser::FILE);
+    let commit = teaser::recorded_commit(entry)
+        .ok_or_else(|| format!("manifest.json: the {name} entry records no commit"))?;
+    let chunks = teaser::text_chunks(&path)?;
+    let png_commit = chunks.iter().find(|(k, _)| k == "Commit").map(|(_, t)| t);
+    if png_commit.map(String::as_str) != Some(commit) {
+        return Err(format!(
+            "{}: its Commit text chunk is {png_commit:?}, the manifest's {commit}",
+            path.display()
+        ));
+    }
+    Ok(match teaser::changed_since(commit) {
+        Ok(changed) if changed.is_empty() => {
+            println!("figures: {name} is rendered at {commit}; its inputs have not changed since");
+            Vec::new()
+        }
+        Ok(changed) => vec![format!(
+            "{} is stale: rendered at {commit}, and its inputs changed since:\n    {}\n  \
+             remake it from a clean tree with `cargo run --release -- --figures {name} \
+             --out tex/figures` and read it again (report-figures.md §4)",
+            path.display(),
+            changed.join("\n    ")
+        )],
+        Err(why) => vec![format!(
+            "{}: cannot tell whether it is stale: {why}",
+            path.display()
+        )],
+    })
+}
+
+/// The entry for `name` in a manifest written by `manifest`, as it stands
+/// there: from its line `    "name": {` to the next line that is `    }`
+/// or `    },` (the manifest's fixed form; `teaser.rs` tests it), without
+/// the comma. `None` if it has none.
+fn kept_entry(manifest: &str, name: &str) -> Option<String> {
+    let first = format!("    \"{name}\": {{\n");
+    let start = manifest.find(&first)?;
+    let rest = &manifest[start..];
+    let end = rest
+        .find("\n    }\n")
+        .into_iter()
+        .chain(rest.find("\n    },\n"))
+        .min()?;
+    Some(rest[..end + "\n    }".len()].to_string())
+}
+
 /// `manifest.json`: per generated file, what made it (report-figures.md
 /// §2). Written whole, in a fixed order, so it compares byte for byte.
 /// Derived figures record no commit: the check proves they match every
-/// commit at which it passes.
-fn manifest() -> String {
+/// commit at which it passes. The rendered entries come last, as made or
+/// kept (`run`).
+fn manifest(rendered: &[(&str, String)]) -> String {
+    let rendered: String = rendered.iter().map(|(_, e)| format!(",\n{e}")).collect();
     let o = Octaves::layout();
     format!(
         r#"{{
@@ -413,7 +535,7 @@ fn manifest() -> String {
       }}
     }},
 {march},
-{forest}
+{forest}{rendered}
   }}
 }}
 "#,
@@ -630,8 +752,12 @@ mod tests {
             Ok(expected)
         );
         assert!(Options::parse(&args(&["clouds"])).is_err());
-        let later = Options::parse(&args(&["teaser"])).unwrap_err();
-        assert!(later.contains("step 4"), "{later}");
+        let later = Options::parse(&args(&["frametime"])).unwrap_err();
+        assert!(later.contains("step 5"), "{later}");
+        assert!(Options::parse(&args(&["teaser"])).is_ok());
+        // A frame is not compared; --check reports it stale instead.
+        let rendered = Options::parse(&args(&["teaser", "--check", "tex/figures"]));
+        assert!(rendered.unwrap_err().contains("rendered"));
         assert!(Options::parse(&args(&["--out"])).is_err());
         assert!(Options::parse(&args(&["--fast"])).is_err());
         // Compared with itself, the check would always pass.
@@ -752,6 +878,24 @@ mod tests {
         }
         assert_eq!(layout.ymin, (lo / 100.0).floor() * 100.0, "lowest {lo}");
         assert_eq!(layout.ymax, (hi / 100.0).ceil() * 100.0, "highest {hi}");
+    }
+
+    /// A rendered entry is kept, as it stands, when the manifest is written
+    /// again without it being remade.
+    #[test]
+    fn manifest_keeps_a_rendered_entry() {
+        let derived = manifest(&[]);
+        assert_eq!(kept_entry(&derived, "teaser"), None);
+        let entry =
+            "    \"teaser\": {\n      \"kind\": \"rendered\",\n      \"commit\": \"abc\"\n    }";
+        let with = manifest(&[("teaser", entry.to_string())]);
+        assert_eq!(kept_entry(&with, "teaser").as_deref(), Some(entry));
+        // Written again from what was kept, it is the same file.
+        let kept = kept_entry(&with, "teaser").unwrap();
+        assert_eq!(manifest(&[("teaser", kept)]), with);
+        // And the derived entries read back too, as written.
+        assert!(kept_entry(&with, "forest").unwrap().ends_with("\n    }"));
+        assert!(with.ends_with("    }\n  }\n}\n"));
     }
 
     #[test]

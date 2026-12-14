@@ -26,7 +26,8 @@ pub fn capture(path: &Path, camera: &Camera) -> Result<(), String> {
 }
 
 /// Renders one frame and reads it back as tightly packed RGBA8 rows.
-fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
+/// `--figures teaser` renders through it too (report-figures.md §3.4).
+pub(crate) fn render(gpu: &Gpu, camera: &Camera, time: f32) -> Result<Vec<u8>, String> {
     let (width, height) = SIZE;
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("screenshot target"),
