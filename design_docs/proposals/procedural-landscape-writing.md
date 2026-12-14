@@ -4,7 +4,7 @@
 - **Kind:** Design write-up
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
-- **Last updated:** 2026-12-13
+- **Last updated:** 2026-12-14
 - **Related:** item 3.3 of [mvp-roadmap.md](mvp-roadmap.md) (this
   proposal), then items 4.1, 5.1 and 6.1; the design written up,
   [app-mvp.md](app-mvp.md); how its sources are cited,
@@ -62,6 +62,12 @@ session.
 | 2026-12-13 | The software cited (Step 1 review; recommended: keep winit and egui, drop log, bytemuck, pollster and png): "Yes, they stand" (owner, to the recommendations put to them). The cited software is wgpu, winit and egui; `log` and `bytemuck` dropped, `pollster` and `png` no longer waiting. | §3; Step 1 |
 | 2026-12-13 | WGSL's authors (Step 1 review; recommended: keep its three current editors): "Yes, they stand" (owner, to the recommendations put to them). `baker2026webgpu` kept as it is. | §3; Step 1 |
 | 2026-12-13 | The talk titles in title case (Step 1 review; recommended: accept): "Yes, they stand" (owner, to the recommendations put to them). `quilez2008rendering` and `sevenfulcrum2012rendering` kept as they are. | §3; Step 1 |
+| 2026-12-14 | The long form (Step 3's gate, PR #18): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). The long form is approved; the rows below record what the same words answer. | Step 3; §4 |
+| 2026-12-14 | Q4 and Q7, figure vocabulary and terms, a sixth figure (Step 3 review; recommended: accept the proposal's figure vocabulary and terms; keep five figures, no sixth; US English spelling throughout): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). The vocabulary is written in `tex/WORKFLOW-project.md`, the terms and spelling in `tex/STYLE-project.md`. | §4; Open questions 4, 7 |
+| 2026-12-14 | Bilodeau's footnote (Step 3 review, `sally_workflow-issues.md` issue 42; recommended: in place of channel and upload date, give speaker, company and event, "Bill Bilodeau (AMD), GDC Vault, GDC 2014", and add that form to `tex/STYLE-project.md`): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §4; `tex/STYLE-project.md` |
+| 2026-12-14 | iq's lower-case titles (Step 3 review; recommended: keep them as the pages show them): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §3 |
+| 2026-12-14 | The years of `quilez2023domain` and `quilez2026distance` (Step 3 review; recommended: `quilez2023domain` stays 2023; `quilez2026distance` takes its access year and is accepted as a primary source): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §3 |
+| 2026-12-14 | The frame-time figure, `…:fig:frametime` (Step 3 review; recommended: draw it from paired headless runs with one feature disabled at a time, with the windowed total beside them as the budget check): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §4, `…:fig:frametime` |
 
 ## Summary
 
@@ -364,8 +370,8 @@ footnotes.
    intervals on the owner's Mac); render scale; what was cut, from
    app-mvp.md's Step notes; `f32` precision. Only measured numbers
    (`tex/STYLE.md` §6). Sources paragraph: §3, 4.8.
-**Figure placeholders** (the roadmap's five; figure questions deferred
-by the owner until the writing is further along, Decisions, Q4), each a `figure` float with
+**Figure placeholders** (the roadmap's five, and no sixth: owner,
+2026-12-14, Decisions, Q4 and Q7), each a `figure` float with
 `\figureplaceholder`, caption and label as the real figure will have:
 
 | Label | Section | Caption (draft) | Needs |
@@ -374,25 +380,27 @@ by the owner until the writing is further along, Decisions, Q4), each a `figure`
 | `procedural-landscape:fig:heightfield-march` | 2 | A ray marching a height field: steps proportional to its height above the terrain, refined where it crosses. | A 2D profile of the terrain, the ray and its sample points; the shared vocabulary (below) |
 | `procedural-landscape:fig:octaves` | 3 | Terrain profiles by octave: the height along one line after 1, 2, 4 and all octaves of fbm, with and without slope damping. | The CPU height function sampled along a line |
 | `procedural-landscape:fig:forest` | 4 | The tree layer: tree distance functions placed by domain repetition with a random offset per cell, inside the canopy band. | A 2D section through cells, trees and the band |
-| `procedural-landscape:fig:frametime` | 8 | Frame time by feature: the 50th and 99th percentile of frame intervals as each feature is added, against the 33.3 ms budget. | `--bench` runs with features toggled (app-mvp.md, step 3, as noted at the owner's word) |
+| `procedural-landscape:fig:frametime` | 8 | Frame time by feature: each feature's cost to the scene pass, from paired headless runs with that feature disabled, beside the whole scene's windowed frame interval against the 33.3 ms budget. | Paired headless `--bench` runs, one feature disabled at a time; a windowed `--bench` run of the whole scene as the budget check (owner, 2026-12-14, Decisions) |
 
 **Figure vocabulary** (dreamfly's first, `tex/WORKFLOW.md`
-"Conventions"; proposed, provisional: Open question 4, deferred): a ray
+"Conventions"; accepted by the owner, 2026-12-14, Decisions, Q4): a ray
 is an arrow from the camera, drawn as a small hollow circle; sample points on a ray are filled
 dots; a distance bound is a dashed circle around its sample point; a
 surface (terrain profile, tree outline) is a solid thick line, filled
 below for terrain; a band or cell boundary is a thin dotted line. Stated
 once in the caption of the first figure with geometry
-(`…:fig:heightfield-march`) and in the long form's header comment, then
-written in `tex/WORKFLOW-project.md` when the owner accepts it.
+(`…:fig:heightfield-march`) and in the long form's header comment, and
+written in `tex/WORKFLOW-project.md`.
 
 **Terms and spelling** (dreamfly's first, `tex/STYLE-project.md`:
-"the first topic proposes them and the owner decides"; provisional:
-Open question 4, deferred):
+"the first topic proposes them and the owner decides"; accepted by the
+owner, 2026-12-14, Decisions, Q4, and written there, with US English
+spelling throughout):
 *distance function* (SDF in the short form only, defined once); *ray
 marching* for the general method and *sphere tracing* for marching by a
-distance bound; *fbm* in prose after "fractal Brownian motion" is
-defined; *height field*, two words; the author as *Quilez* in prose and
+distance bound; *fbm* in prose after "fractional Brownian motion" is
+defined (this said "fractal" until PR #18's review, which followed the
+article; the long form the owner approved says "fractional"); *height field*, two words; the author as *Quilez* in prose and
 *iq* only as a Shadertoy name.
 
 ### 5. Short form
@@ -475,7 +483,7 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - [x] **Step 2: Code** (roadmap 3.2 and 4.2; PRs #7, #8, #10, #13, #12, #15): app-mvp.md's steps 1–3,
   under that proposal and its reviews ("The code stage"). Ticked here
   with their PR numbers when app-mvp.md's step 3 merges.
-- [ ] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2). §4,
+- [x] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2; PR #18). §4,
   citing only approved keys; independent read before hand-over. **Owner
   review.**
 - [ ] **Step 4: Short form and report** (roadmap 6.1). §5, from the
@@ -629,6 +637,78 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     the Archive timeouts above (issue 39).
   - Logged: issues 29–41; 29, 32 and 34 updated with the owner's
     answers.
+- **Step 3 / long form** (2026-12-14, roadmap item 5.1, PR #18). `long.tex`,
+  sections 1–8 in §4's order, each technique section closing with its
+  sources paragraph; the lineage table (`…:tab:lineage`) at the end of
+  the introduction, beside the shader-art history; a second table
+  (`…:tab:march-history`) for the terrain's scene pass by change; the
+  five figure placeholders with §4's labels and captions, the figure
+  vocabulary in the first geometric figure's caption and the header
+  comment (provisional until the owner accepted it, 2026-12-14).
+  - **The outline against the code.** §4 was written before the code;
+    the text follows the code (app-mvp.md, Decisions and Changes): one
+    march for terrain and trees, not a canopy march (13.4 ms against
+    4.5 ms); no smooth minimum; cones, not ellipsoids, with no crown
+    noise; the cones' analytic normals, not finite differences; the far
+    fade, not the fog, hides the cut-off; render scale is not a lever.
+    Each cut is said in the text with its measurement. §2's
+    "canopy layer" is now the test that skips the trees
+    (`canopy_free`), and over-relaxation, the cone pre-pass, the lattice
+    texture, Lipschitz bounds and the far fade are terms §2 did not
+    list; each is defined.
+  - **Read past annotations, and widened in `references.tex`:**
+    `hart1996sphere` (Theorem 1, the recurrence, "unbounding sphere";
+    the owner's PDF); `keinert2014enhanced` (§3.1, over-relaxation and
+    its fallback; the paper's PDF from the Eurographics Digital Library,
+    downloaded 2026-12-14 to `build/refs/pdf/keinert2014/` in the main
+    checkout, not committed, as the owner allowed); `quilez2008value`
+    (its erosion listing); `quilez2002raymarching` (refinement, error
+    linear in distance, material rules), whose "why" was also wrong:
+    the code's step is proportional to the height above the terrain,
+    which the article does not have (sphere tracing on a slope bound,
+    `hart1996sphere`); `quilez2016rainforest` (its tags, from the
+    owner's notes, include reprojection).
+  - **Footnotes.** The Rainforest making-of: title and channel from
+    YouTube's oEmbed, upload date 2022-04-10 from the page's JSON, read
+    2026-12-14. Bilodeau: title, speaker, company and event from the GDC
+    Vault page (re-read by script 2026-12-14); channel and upload year
+    are not on the page (issue 42), so put to the owner.
+  - **Numbers.** None was measured for the text: every number comes
+    from app-mvp.md's Step notes or Outcome, march-start-bounds.md or
+    cheaper-lattice.md, each named in a `%` comment beside it (issue 44).
+    No new `--bench` run was needed; the frame-time figure stays a
+    placeholder.
+  - **Not cited: the JCGT hash** (issue 30); the text names it as a PCG
+    hash from a JCGT article not yet in the bibliography.
+  - Logged: issues 43, 44; 42 met again.
+  - **Review round** (2026-12-14, the coordinator's review of PR #18).
+    Three `%` comments placed mid-line had deleted prose from the PDF;
+    each comment is now on its own line, and no other prose line holds a
+    `%` (issue 45). Two errors in app-mvp.md, found against the code and
+    corrected there with a dated note: the sun's disc is 0.89–1.15°
+    across (`2 acos` of `SUN_COS_INNER` and `SUN_COS_OUTER`), not 0.6°,
+    which `scene.wgsl`'s comment still says (a code follow-up); and the
+    terrain's top is 3,700 m (`700 + 1500 × 2`), not 2,300 m. The text
+    now names each measurement's configuration where two differ (the
+    canopy march's 13.4 ms with shadows off, the single march's 4.5 ms
+    with shading also off; the features' 10 s paired runs against the
+    terrain's 60 s mean), and the lineage table follows the code's
+    `Source:` lines (`sky` and `quilez2010better`, `lod_octaves` and
+    `quilez2002raymarching`, `scene_ball` for the step, a PCG row
+    without a key). `quilez2008value`'s annotation now gives its
+    listing's rotation, `mat2(0.8,-0.6,0.6,0.8)`, read from the owner's
+    PDF; the text credits it. "Fractal Brownian motion" is now
+    "fractional", as the article and annotation say. ACES's expansion is
+    general knowledge, noted in a `%` comment.
+  - **Approved** (owner, 2026-12-14, "Approve, accept all", answering
+    the five recommendations put to them; Decisions). Recorded in the
+    same PR: the figure vocabulary in `tex/WORKFLOW-project.md`; the
+    terms, US spelling and the talk-video footnote form in
+    `tex/STYLE-project.md`; the remaining British spellings changed
+    (`tunnelled`, `travelled` in `long.tex`; `neighbour(s/ing)` in
+    `references.tex`); the provisional note dropped from `long.tex`'s
+    header; and `fig:frametime`'s placeholder and caption redrawn as
+    paired headless runs with the windowed total beside them.
 
 ## Open questions
 
@@ -643,10 +723,10 @@ suggestion, not a decision.
   reference shaders; no history of terrain generation in general.
 - [x] **3. Short-form length.** Decided by the owner, 2026-12-13
   (Decisions, Q3): 6–7 pages for the MVP report.
-- [ ] **4. Figure vocabulary and terms** (§4): accept the vocabulary
-  and the terms proposed, or change them. *Deferred by the owner,
-  2026-12-13 (Decisions, Q4), until the writing is further along; the
-  reference list comes first.*
+- [x] **4. Figure vocabulary and terms** (§4). Decided by the owner,
+  2026-12-14 (Decisions, Q4 and Q7): the vocabulary and terms proposed,
+  with US English spelling throughout; deferred on 2026-12-13 until the
+  writing was further along.
 - [x] **5. Where the sources discussion goes.** Decided by the owner,
   2026-12-13, for now (Decisions, Q5): (c), a sources paragraph closing
   each technique section, plus a lineage table; to be revisited during
@@ -654,9 +734,10 @@ suggestion, not a decision.
 - [x] **6. Figures in the report.** Decided by the owner, 2026-12-13
   (Decisions, Q6): the short form may carry figures; the change is made
   in sally_workflow (issue 18), not as a dreamfly exception.
-- [ ] **7. A sixth figure** for sphere tracing by distance bounds
-  (Alternatives), or the height-field figure with an inset. *Deferred
-  by the owner with question 4 (Decisions).*
+- [x] **7. A sixth figure** for sphere tracing by distance bounds
+  (Alternatives), or the height-field figure with an inset. Decided by
+  the owner, 2026-12-14 (Decisions, Q4 and Q7): five figures, no
+  sixth.
 - [x] **8. The report's class.** Decided by the owner, 2026-12-13
   (Decisions): `sigconf`. Whether to add `nonacm` stays open
   (`tex/WORKFLOW-project.md`, Known open items).

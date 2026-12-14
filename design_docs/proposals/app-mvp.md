@@ -547,8 +547,9 @@ against what was measured:
     within about `0.35·Δy` along the ray, at slopes of about 3 or more) is
     tunnelled through, so rare pinholes are possible. A hit is a
     height below `0.0005·t` (a third of a pixel); `NEAR` 0.5 m, `FAR`
-    24 km, 300 steps; rays above the terrain's top (2,300 m, since
-    `|Σ| ≤ 2`) skip to it or leave.
+    24 km, 300 steps; rays above the terrain's top (3,700 m, since
+    `|Σ| ≤ 2`; corrected 2026-12-14: this note said 2,300 m, never
+    right since `TERRAIN_AMPLITUDE` is 1500) skip to it or leave.
   - **Fine-octave bound:** the camera's `terrain::h` uses 9 octaves; octave
     `k` changes the height by at most `1500 · 0.5^k` (`|n| ≤ 1`, damping
     `≤ 1`) and never changes earlier octaves, so octaves 9 and 10 add at
@@ -1000,7 +1001,9 @@ against what was measured:
     surface points towards the sun.
   - **Sky and sun** (`sky`): the fog's color at the horizon deepening to
     a zenith blue, a glow around the sun (two lobes, powers 12 and 300
-    of the cosine) and its disc, 0.6° across with a soft edge; the gradient and
+    of the cosine) and its disc, 0.89–1.15° across with a soft edge (corrected
+    2026-12-14: earlier versions of this note said 0.6°, as `scene.wgsl`'s
+    comment still does); the gradient and
     lobes are ours. **The far fade hides the `FAR` cut-off** (step 2's
     note), not the fog: beyond half of `FAR` (12 km, `FAR_FADE`) the
     terrain fades into exactly what a ray that misses shows (the sky

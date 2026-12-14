@@ -833,6 +833,61 @@ coped meanwhile, and a possible fix (a suggestion, not a decision).
 - **Possible fix:** a row for conference vaults (GDC Vault, SIGGRAPH's
   on-demand pages) in §3, and a footnote form for a talk recording:
   speaker, event and year in place of channel and upload year.
+- **Met again** (2026-12-14, the long form of `procedural-landscape`):
+  the footnote is written with what the page shows (title, speaker,
+  AMD, GDC Vault, GDC 2014, URL; re-read by script that day), and its
+  missing fields are put to the owner in the hand-over.
+
+### 43. chktex's warning 12 fires on a sentence that starts with a command
+
+- **Where:** `tex/.chktexrc` (managed) and `make check-shard`, at the
+  long form of `procedural-landscape` (2026-12-14, roadmap item 5.1).
+- **What:** chktex reports "Interword spacing (`\ `) should perhaps be
+  used" (warning 12) after a full stop followed on the same line by a
+  sentence that opens with a command (`\citet{…}`, `\emph{…}`) or a
+  lower-case word (a name such as "dreamfly"): it takes the full stop
+  for an abbreviation's. Six such sentences in one long form; none is an
+  abbreviation. `tex/STYLE.md` §8 lists the idioms chktex catches but not
+  this false positive, and a `% chktex 12` per line would be noise.
+- **Meanwhile:** each such sentence starts on a new line of the source,
+  which chktex does not flag and LaTeX sets the same.
+- **Possible fix:** a line in STYLE.md §8 ("start a sentence that opens
+  with a command or a lower-case word on a new line"), or tune warning
+  12 in `.chktexrc`.
+
+### 44. No form for citing where a number of our own was measured
+
+- **Where:** `tex/STYLE.md` §6 ("No performance claims or numbers that
+  were not measured") and `tex/WORKFLOW.md` stage 3, at the long form of
+  `procedural-landscape` (2026-12-14).
+- **What:** a design write-up's numbers are measured by the project
+  (frame times, test counts), and recorded in a proposal's Step notes,
+  not in any work the bibliography can hold. Nothing says how a shard
+  names where each was measured, so a reviewer can check it, while the
+  reader of the paper sees only the measurement's conditions.
+- **Meanwhile:** each number's paragraph states its conditions (machine,
+  headless or windowed, paired runs) in prose, and a `%` comment beside
+  it names the proposal and Step note it comes from; the shard's header
+  comment says so.
+- **Possible fix:** make that the rule in STYLE.md §6 (a `%` comment
+  naming the design doc and section for each measured number), and have
+  the independent read check it.
+
+### 45. `check-shard` passes prose deleted by a `%` on its line
+
+- **Where:** `make check-shard` (managed `tex/Makefile`), at the long
+  form of `procedural-landscape` (2026-12-14, PR #18's review).
+- **What:** a `%` comment added at the end of a prose line, with the
+  rest of that line's prose after it, silently removes that prose from
+  the PDF. The shard still compiles, chktex is silent and no reference
+  breaks, so three sentence fragments went missing in one long form and
+  only a reader comparing the PDF with the source caught them.
+- **Meanwhile:** every comment sits on a line of its own; a grep for an
+  unescaped `%` after text on a line lists the rest (here, one
+  intentional `% chktex 8`).
+- **Possible fix:** a check-shard lint that flags an unescaped `%`
+  after non-blank text unless what follows is `% chktex N`, or a
+  STYLE.md rule that comments go on their own lines.
 
 ## Expected, not yet met
 

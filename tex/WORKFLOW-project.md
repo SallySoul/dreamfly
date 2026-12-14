@@ -39,7 +39,20 @@ that fails any of these is listed for the owner, as before.
 
 ## Figure vocabulary
 
-Not set for dreamfly; the first topic with figures sets it. The templates
+dreamfly's, proposed by `procedural-landscape` and accepted by the owner
+(2026-12-14: "Approve, accept all";
+`design_docs/proposals/procedural-landscape-writing.md`, Decisions):
+
+- a ray is an arrow from the camera, which is drawn as a small hollow
+  circle;
+- sample points on a ray are filled dots;
+- a distance bound is a dashed circle around its sample point;
+- a surface (terrain profile, tree outline) is a solid thick line,
+  filled below for terrain;
+- a band or cell boundary is a thin dotted line.
+
+A topic states it once, in the caption of its first figure with
+geometry. The templates
 (`tex/shards/example*/`) draw each point as a filled dot labelled in math
 italic ($a$, $b$, $c$), and a directed line as an arrow from its first
 point to its second.
