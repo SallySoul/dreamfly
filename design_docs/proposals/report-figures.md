@@ -31,6 +31,7 @@
 | 2026-12-14 | Q5, the march figure: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (a): the march is drawn as built, over-relaxed (steps 1.5 times the bound, overlapping circles), its caption gaining "over-relaxed". | §3.2; step 2 |
 | 2026-12-14 | Q6, stale figures: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). (a): the `figures` job warns when a rendered or measured figure predates a change to its inputs; derived (computed) figures fail when stale. | §4; §7 |
 | 2026-12-14 | The proposal: "Accept all, valley" (owner, 2026-12-14, answering "Do you accept recommendations 1, 2, 4, 5 and 6, and which teaser pose do you want: ridge, valley or start?", relayed by the coordinator session). Accepted, with the answers above; the Known open item on reproducible screenshots (`tex/WORKFLOW-project.md`) is decided by §4, its rule written there at step 4. | Whole proposal |
+| 2026-12-14 | At step 1's gate, the owner chose not to add "vertical scale compressed" to the octaves captions: "Fixes only" (owner, 2026-12-14). The captions stay unchanged. | §3.1; step 1 |
 
 ## Summary
 
@@ -656,10 +657,13 @@ its figure in both forms.
   file sets `\dfOctavesPanelHeight`, `\dfOctavesYmin` and `\dfOctavesYmax`,
   and the drawing uses them, so the drawing cannot change the scale the
   tolerance assumes.
-- *No vertical exaggeration:* the panels are compressed vertically
-  (about 3.5 times in the report's column: 4 km in about 205 pt across,
-  1.9 km in 28 pt up), not exaggerated; the axes are labelled in meters.
-  The captions are unchanged.
+- *No vertical exaggeration:* the panels are compressed vertically, not
+  exaggerated; the axes are labelled in meters. The axis is
+  `\linewidth-14.5mm` wide: in the report's sigconf column (241.1 pt)
+  that is 199.9 pt for 4 km across, against 28 pt for 1.9 km up, so
+  about 3.4 times; in the long form's article build (345 pt) it is
+  303.7 pt, about 5.2 times. The captions are unchanged (Decisions,
+  2026-12-14, step 1's gate).
 - *Heights* are written in Rust's shortest form that reads back as the
   same `f32`, so each plotted vertex is an exact value of
   `profile_height` (`octaves_data_file_holds_the_vertices`); the damped

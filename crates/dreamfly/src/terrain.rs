@@ -177,7 +177,8 @@ pub fn height(x: f32, z: f32, octaves: u32) -> f32 {
 /// `height` with the slope damping as a switch, for the octaves figure
 /// (`figures.rs`; report-figures.md §3.1): with `damped`, the same
 /// operations in the same order as `height`, so the two agree to the bit
-/// (`profile_height_damped_is_height`); without, every octave's `damp` is
+/// (`figures::tests::octaves_damped_profiles_are_the_height_function`);
+/// without, every octave's `damp` is
 /// 1, the plain fbm the damping changes. `height` stays as it is: its
 /// agreement with the shader is tested on it, not on this twin.
 pub fn profile_height(x: f32, z: f32, octaves: u32, damped: bool) -> f32 {

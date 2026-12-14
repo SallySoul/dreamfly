@@ -121,8 +121,9 @@ the given path). The panel is not drawn.
 `<name>-data.tex` of inline pgfplots tables, and the topic's
 `manifest.json` (each file's kind, command and inputs). So far it makes
 `octaves`: the height along the line from the start pose along +z, 4 km,
-every 1 m, after 1, 2, 4 and 11 octaves, damped (`terrain::height`
-itself) and undamped (`terrain::profile_height`), each simplified by
+every 1 m, after 1, 2, 4 and 11 octaves, damped and undamped, both from
+`terrain::profile_height` (the damped values equal `terrain::height`'s
+bit for bit, a test checks), each simplified by
 Douglas–Peucker to within 0.05 pt of the 1 m samples at the printed
 vertical scale. The committed copies are in `tex/figures/` (below);
 `--check tex/figures` regenerates into `build/figures/` and compares,
