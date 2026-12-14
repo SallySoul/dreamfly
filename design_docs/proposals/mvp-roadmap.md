@@ -4,7 +4,7 @@
 - **Kind:** Plan (roadmap)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-12
-- **Last updated:** 2026-12-13
+- **Last updated:** 2026-12-14
 - **Related:** [app-mvp.md](app-mvp.md) (the application, item 3.2);
   [architecture.md](../architecture.md);
   [sally_workflow-issues.md](../reports/sally_workflow-issues.md);
@@ -37,6 +37,7 @@
 | 2026-12-13 | The report's format: "Let's lockin `sigconf`." (owner). The report uses `sigconf`, the SIGGRAPH Conference Papers track (`\documentclass[sigconf]{acmart}`); this supersedes the `acmtog` part of the 2026-12-12 row. Whether to add `nonacm` stays open (`tex/WORKFLOW-project.md`). | Items 3.3, 6.1 |
 | 2026-12-13 | The report document: "Yes we will need to make the main.tex file." (owner). Item 3.3's proposal builds `tex/docs/report/main.tex`, in its step 4 (item 6.1). | Item 6.1 |
 | 2026-12-13 | Where item 2.1's proposal lives: "Let's handle those proposals here in dreamfly." (owner). Item 2.1's proposal, and by the owner's words proposals of this kind found here, are written in dreamfly's `design_docs/proposals/`; the code is still made in sally_workflow (item 3.1). Confirmed by the owner, 2026-12-13: "Yes, let's handle changes to sally_workflow here where the context lives." | Item 2.1; Open questions |
+| 2026-12-14 | The long form (item 5.1, PR #18): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). The long form is approved; the recommendations it answers are recorded in [procedural-landscape-writing.md](procedural-landscape-writing.md)'s Decisions. | Item 5.1 |
 
 ## Summary
 

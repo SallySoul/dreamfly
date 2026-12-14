@@ -1,11 +1,24 @@
 # Terms and notation for `dreamfly`
 
 This project's own terms, read with `tex/STYLE.md` (it extends §6 there).
-Seeded: the project keeps it, and sync never writes it. None of dreamfly's
-own terms is settled yet; the first topic proposes them and the owner
-decides. The rules for citing that follow are the owner's (2026-12-13,
+Seeded: the project keeps it, and sync never writes it. dreamfly's own
+terms were proposed by the first topic and accepted by the owner (below).
+The rules for citing that follow are the owner's (2026-12-13,
 `design_docs/proposals/citing-web-sources.md`, Decisions); they extend
 `tex/REFERENCES.md` and `tex/AGENTS.md` ("Manual entries").
+
+## Terms and spelling
+
+Accepted by the owner, 2026-12-14 ("Approve, accept all";
+`design_docs/proposals/procedural-landscape-writing.md`, Decisions, Q4):
+
+- **Spelling:** US English throughout (color, neighbor, traveled).
+- *distance function*; "SDF" in the short form only, defined once.
+- *ray marching* for the general method; *sphere tracing* for marching
+  by a distance bound.
+- *fbm* in prose once "fractional Brownian motion" is defined.
+- *height field*, two words.
+- The author as *Quilez* in prose; *iq* only as a Shadertoy user name.
 
 ## Citing
 
@@ -36,6 +49,15 @@ it takes this form:
   title pdfLaTeX cannot set is given translated, in brackets.
 - A talk known only as a recording is a video. A talk with slides or
   published notes is cited from those, as `MANUAL=talk`.
+- A talk's recording on a host that does not show a channel or upload
+  date (GDC Vault, members only) gives, in their place, the speaker,
+  their company and the event (owner, 2026-12-14, "Approve, accept all";
+  `sally_workflow-issues.md`, issue 42):
+
+  ```latex
+  \footnote{Video: \emph{<title>}, Bill Bilodeau (AMD), GDC Vault,
+    GDC 2014, \url{https://www.gdcvault.com/play/1020624/...}.}
+  ```
 
 ### Shadertoy authors: user names, except iq
 

@@ -5,8 +5,8 @@
 % its frame budget) and where each technique comes from, for a reader with
 % an undergraduate graphics course.
 %
-% Figure vocabulary (provisional, the proposal's Open question 4, put to the
-% owner with this draft): a ray is an arrow from the camera, drawn as a
+% Figure vocabulary (tex/WORKFLOW-project.md, accepted by the owner
+% 2026-12-14): a ray is an arrow from the camera, drawn as a
 % small hollow circle; sample points on a ray are filled dots; a distance
 % bound is a dashed circle around its sample point; a surface (terrain
 % profile, tree outline) is a solid thick line, filled below for terrain;
@@ -283,7 +283,7 @@ Over-relaxation removed about 30\% of the march's noise evaluations (one
 per octave at each step; Section~\ref{procedural-landscape:sec:terrain}) and
 cut the scene pass's time to 0.72 of what it was; $\omega$ between 1.4
 and 1.6 performed within 3\% of each other, and from 1.8 the checks
-failed so often that the march slowed. It also tunnelled less, since
+failed so often that the march slowed. It also tunneled less, since
 fewer steps give the steep 1\% fewer chances.
 % app-mvp.md, Step notes, step 3a (the optimizations table; paired runs).
 On the same slope bound, it is as safe as the plain march.
@@ -694,7 +694,7 @@ at most 96 steps, each twice the slope bound's safe step or
 \SI{0.5}{\meter} plus 5\% of the distance so far, whichever is longer, so the steps grow geometrically and
 the ray reaches \SI{12}{\kilo\meter}, or the terrain's highest point,
 within them; far from its origin it evaluates fewer octaves, keeping the
-finest cell at least as wide as the distance travelled. The trees' shadow
+finest cell at least as wide as the distance traveled. The trees' shadow
 is a second, short march of 8 steps against the tree distance, with the
 ground taken as flat along it (the ray leaves the canopy within about
 \SI{70}{\meter}), so it needs no terrain evaluation; its penumbra is
@@ -950,8 +950,8 @@ times (\SI{3.6}{\milli\second}), and the sky and fog nothing measurable.
 The longer shadow march then cost 15\% more than the 16-step one, in
 paired 60\,s runs (Section~\ref{procedural-landscape:sec:shading}).
 % app-mvp.md, Step notes, step 3b ("Each feature's cost", "Long shadows").
-Figure~\ref{procedural-landscape:fig:frametime} shows the frame time as
-each feature is added. Over the whole 60\,s flight, headless, the final
+Figure~\ref{procedural-landscape:fig:frametime} shows each feature's cost
+beside the whole scene's frame time. Over the whole 60\,s flight, headless, the final
 build's scene pass takes \SI{12.16}{\milli\second} on average, with a
 $p_{99}$ of \SI{23.36}{\milli\second}. In a window, on a \SI{120}{\hertz}
 display, 100.0\% of 5,099 frame intervals were within four refreshes:
@@ -963,14 +963,17 @@ valley where the flight begins.
 % app-mvp.md, Outcome and Step notes, step 3b ("The frame-rate goal holds").
 
 \begin{figure}[t]
-  \figureplaceholder[5cm]{Bars or points for each build as features are
-    added in turn (terrain alone; with the cone pre-pass; with trees;
-    with shadows; with sky and fog: the whole scene): the 50th and 99th
-    percentile of the frame interval, in milliseconds, with a horizontal
-    line at the \SI{33.3}{\milli\second} budget. Data: windowed 60\,s
-    benchmark runs with features compiled out, on the M1 Max.}
-  \caption{Frame time by feature: the 50th and 99th percentile of frame
-    intervals as each feature is added, against the
+  \figureplaceholder[5cm]{Left: for each feature (trees, shadows, sky
+    and fog), the scene pass's GPU time in milliseconds with all
+    features and with that one disabled, from paired headless runs.
+    Right: the whole scene in a window, the 50th and 99th percentile of
+    the frame interval, with a horizontal line at the
+    \SI{33.3}{\milli\second} budget. Data: benchmark runs on
+    the M1 Max, headless and paired for the features, windowed for the
+    whole scene.}
+  \caption{Frame time by feature: each feature's cost to the scene pass,
+    from paired headless runs with that feature disabled, beside the
+    whole scene's windowed frame interval against the
     \SI{33.3}{\milli\second} budget.}\label{procedural-landscape:fig:frametime}
 \end{figure}
 
