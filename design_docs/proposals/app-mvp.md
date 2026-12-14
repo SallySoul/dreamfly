@@ -160,6 +160,13 @@ struct SceneUniforms {
 }
 ```
 
+That is bind group 0. Bind group 1 is the terrain's **lattice texture**
+and its sampler (PR #13; [cheaper-lattice.md](cheaper-lattice.md);
+Changes): a 256×256 `R32Float` texture of the value noise's lattice
+values, made once on the CPU from the same hash the CPU's terrain uses
+and uploaded when the passes are made, read with a repeat, non-filtering
+sampler; every pipeline that evaluates the terrain binds it.
+
 ### Scene shader
 
 Units are meters; `y` is up. Each technique below names the article it
@@ -169,7 +176,9 @@ comes from; the papers behind them are found by the reference work
 - **Terrain:** a height field `y = h(x, z)` of fractal Brownian motion
   (fbm) of value noise, whose analytic derivatives damp later octaves on
   steep slopes for an eroded look (Quilez, "Value noise derivatives",
-  "FBM"). Rays march the height field with steps proportional to their
+  "FBM"); its lattice values come from the lattice texture, a cell's four
+  corners in one gather, periodic every 256 cells per octave (PR #13;
+  [cheaper-lattice.md](cheaper-lattice.md); Changes). Rays march the height field with steps proportional to their
   height above it, refined at the crossing (Quilez, "Raymarching
   terrains"). Fewer octaves far from the camera.
 - **Materials:** rock on steep slopes, grass and forest floor low, snow
@@ -342,8 +351,8 @@ Step 3 is split in two (owner, 2026-12-13; Decisions), so the forest is
 added against a measured baseline with headroom.
 
 - [ ] **3a. Benchmark and the march's budget.** (PR #10: `--bench`, the
-  march test, over-relaxation and the hit threshold, p99 26.7 ms; open
-  until the cheaper lattice and the cone pre-pass land and the terrain
+  march test, over-relaxation and the hit threshold, p99 26.7 ms; PR #13:
+  the texture lattice, p99 15.4 ms; open until the cone pre-pass lands and the terrain
   is measured at p99 ≤ 14 ms, the owner's target) `--bench`, as
   Validation, "Frame rate" describes, able to run with features toggled;
   then the march optimisations (fewer octaves while marching, with a bound
@@ -767,6 +776,22 @@ added against a measured baseline with headroom.
     worth adopting. The coordinator answered the cone, which still
     removes more (0.66× today's scene pass against the mesh's 0.72×, in
     PR #12's interleaved runs). The owner may revisit it.
+  - **The cheaper lattice** (PR #13; [cheaper-lattice.md](cheaper-lattice.md),
+    Accepted): the lattice values come from a 256×256 `R32Float` texture,
+    a cell's four corners in one `textureGather`, where they were eight
+    nested PCG hashes per cell; the CPU hashes the cell wrapped to 256 and
+    fills the texture with those values, so the CPU reference still
+    matches bit for bit in the lattice. Hashing was about half the
+    march's cost, not the quarter estimated above (13 of 24 ms, measured by
+    computing it twice). 60 s headless, scene pass: **mean 10.39 ms, p99
+    15.42 ms** (load average 18.2, then 15.0), against 19.11 / 26.67 ms in
+    the same session (load average 15.0, then 10.3): under the budget,
+    not yet under the 14 ms target, so 3a stays open for the cone. Every
+    mountain moved (owner: the look may change), so the screenshot poses
+    are new: start `0,0,0`, ridge `0,-2000,136`, peaks `3500,-5750,131`
+    (the march test's too); the march tunnels 2 / 11 / 9 rays of 57,600
+    there (0.019% at worst). The lattice is new bind group 1 at the
+    Rust–WGSL boundary.
   - **Sources:** over-relaxation, Keinert et al., "Enhanced Sphere
     Tracing" (STAG 2014), `https://doi.org/10.2312/stag.20141233`: the
     DOI is Keinert et al.'s (bibtool fetched its DataCite record at trial
@@ -866,3 +891,9 @@ added against a measured baseline with headroom.
   budget" is the terrain alone at scene-pass p99 ≤ 14 ms headless; the
   levers are the cheaper lattice, then the cone pre-pass, with
   reprojection parked (Implementation steps; Step notes).
+- 2026-12-13 (PR #13, owner's plan for 3a): the value noise reads its
+  lattice from a 256² texture (bind group 1), periodic every 256 cells per
+  octave, not from a PCG hash per corner (Design, "Frame": bind group 1;
+  "Scene shader": "Terrain"); the landscape changed, and the screenshot and march-test
+  poses are now start `0,0,0`, ridge `0,-2000,136`, peaks
+  `3500,-5750,131` ([cheaper-lattice.md](cheaper-lattice.md)).

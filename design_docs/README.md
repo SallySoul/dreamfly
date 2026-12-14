@@ -25,6 +25,7 @@ and the rules for keeping this index are in
 | [proposals/citing-web-sources.md](proposals/citing-web-sources.md) | Implemented | How `bibtool` cites web pages, Shadertoy shaders and talks from the owner's saved PDFs, pins software to a release tag, and notes videos (roadmap item 2.1) |
 | [proposals/app-mvp.md](proposals/app-mvp.md) | Accepted | The MVP application: a mouse-steered fly-through of a ray-marched procedural landscape at 30 fps or more |
 | [proposals/procedural-landscape-writing.md](proposals/procedural-landscape-writing.md) | Accepted | Writing scope for the topic `procedural-landscape`: audience, reference-list headings, long- and short-form outline, figure plan (roadmap item 3.3) |
+| [proposals/cheaper-lattice.md](proposals/cheaper-lattice.md) | Implemented | The terrain's lattice from a 256² texture, one gather per cell, instead of nested PCG hashes: scene pass p99 26.7 → 15.4 ms headless; a new landscape and new poses (app-mvp step 3a's first lever) |
 
 ## Reports
 

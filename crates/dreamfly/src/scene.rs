@@ -170,6 +170,7 @@ pub struct ScenePasses {
     scene_pipeline: wgpu::RenderPipeline,
     uniforms: wgpu::Buffer,
     scene_bind_group: wgpu::BindGroup,
+    lattice_bind_group: wgpu::BindGroup,
     blit_pipeline: wgpu::RenderPipeline,
     blit_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -185,6 +186,7 @@ impl ScenePasses {
     /// are compiled into the scene pipeline.
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         output_format: wgpu::TextureFormat,
         output_size: (u32, u32),
         render_scale: f32,
@@ -223,11 +225,13 @@ impl ScenePasses {
                 resource: uniforms.as_entire_binding(),
             }],
         });
+        let lattice_layout = crate::terrain::lattice_layout(device);
+        let lattice_bind_group = crate::terrain::lattice_bind_group(device, queue, &lattice_layout);
         let scene_pipeline = fullscreen_pipeline(
             device,
             "scene",
             &scene_shader,
-            &scene_layout,
+            &[&scene_layout, &lattice_layout],
             OFFSCREEN_FORMAT,
             &features.constants(),
         );
@@ -257,7 +261,7 @@ impl ScenePasses {
             device,
             "blit",
             &blit_shader,
-            &blit_layout,
+            &[&blit_layout],
             output_format,
             &[],
         );
@@ -277,6 +281,7 @@ impl ScenePasses {
             scene_pipeline,
             uniforms,
             scene_bind_group,
+            lattice_bind_group,
             blit_pipeline,
             blit_layout,
             sampler,
@@ -358,6 +363,9 @@ impl ScenePasses {
             });
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, bind_group, &[]);
+            if index == 0 {
+                pass.set_bind_group(1, &self.lattice_bind_group, &[]);
+            }
             pass.draw(0..3, 0..1); // the full-screen triangle
         }
     }
@@ -371,13 +379,13 @@ fn fullscreen_pipeline(
     device: &wgpu::Device,
     name: &str,
     shader: &wgpu::ShaderModule,
-    layout: &wgpu::BindGroupLayout,
+    layouts: &[&wgpu::BindGroupLayout],
     format: wgpu::TextureFormat,
     constants: &[(&str, f64)],
 ) -> wgpu::RenderPipeline {
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(name),
-        bind_group_layouts: &[Some(layout)],
+        bind_group_layouts: &layouts.iter().map(|l| Some(*l)).collect::<Vec<_>>(),
         immediate_size: 0,
     });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -597,17 +605,18 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("march test"),
-            layout: None,
-            module: &module,
-            entry_point: Some("march_main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let (pipeline, layout0, lattice) = crate::terrain::terrain_compute_pipeline(
+            gpu,
+            &module,
+            "march_main",
+            &[
+                wgpu::BufferBindingType::Uniform,
+                wgpu::BufferBindingType::Storage { read_only: false },
+            ],
+        );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("march test"),
-            layout: &pipeline.get_bind_group_layout(0),
+            layout: &layout0,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -624,6 +633,7 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
+            pass.set_bind_group(1, &lattice, &[]);
             pass.dispatch_workgroups(cols.div_ceil(8), rows.div_ceil(8), 1);
         }
         encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, size);
@@ -637,8 +647,9 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
         bytemuck::cast_slice(&mapped).to_vec()
     }
 
-    /// The march against the reference march at the owner's three poses
-    /// (app-mvp.md, Step notes, step 2): how often it **tunnels** (the
+    /// The march against the reference march at the three screenshot poses
+    /// (cheaper-lattice.md, Decisions: chosen for the texture lattice's
+    /// landscape; `--pose X,Z,HEADING` with the heading in degrees): how often it **tunnels** (the
     /// reference hits the terrain and the march misses it or stops more
     /// than 1% + 1 m beyond; the thin-ridge pinholes of step 2's notes),
     /// how often it stops **short** (more than 1% + 1 m before the
@@ -651,12 +662,12 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
         let gpu = pollster::block_on(crate::gpu::Gpu::new(crate::gpu::Gpu::instance(), None))
             .expect("this test needs a GPU (the owner's Mac has one)");
         let poses = [
-            ("start", 0.0, 0.0),
-            ("ridge", 0.0, 5000.0),
-            ("peaks", -5000.0, 11000.0),
+            ("start", 0.0, 0.0, 0.0f32),
+            ("ridge", 0.0, -2000.0, 136.0),
+            ("peaks", 3500.0, -5750.0, 131.0),
         ];
-        for (name, x, z) in poses {
-            let rays = march_rays(&gpu, &Camera::at(x, z, 0.0));
+        for (name, x, z, heading) in poses {
+            let rays = march_rays(&gpu, &Camera::at(x, z, heading.to_radians()));
             let n = rays.len() as f64;
             let tol = |r: f32| 1.0 + 0.01 * r;
             let (mut tunnel, mut short, mut undecided) = (0usize, 0usize, 0usize);
@@ -691,8 +702,10 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
                 undecided,
             );
             // Step 2's march tunnelled 3, 11 and 5 of these 57,600 rays
-            // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10. More than
-            // 0.03% would be noticeably worse.
+            // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10 (the old
+            // lattice and poses); with the texture lattice at the new
+            // poses, 2, 11 and 9. More than 0.03% would be noticeably
+            // worse.
             assert!(
                 pct(tunnel) < 0.03,
                 "{name}: {:.3}% of rays tunnelled",

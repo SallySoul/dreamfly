@@ -507,7 +507,14 @@ pub fn run_headless(options: Options) -> Result<(), String> {
         view_formats: &[],
     });
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let passes = ScenePasses::new(&gpu.device, FORMAT, RESOLUTION, 1.0, options.features);
+    let passes = ScenePasses::new(
+        &gpu.device,
+        &gpu.queue,
+        FORMAT,
+        RESOLUTION,
+        1.0,
+        options.features,
+    );
     let mut timer = GpuTimer::new(&gpu);
     let mut recorder = Recorder::new(options, passes.render_size(), timer.is_some());
     loop {

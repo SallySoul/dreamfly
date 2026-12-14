@@ -18,20 +18,39 @@ const TERRAIN_ROT: vec2<f32> = vec2<f32>(0.8, 0.6);      // (cos, sin) between o
 const TERRAIN_SHIFT: vec2<f32> = vec2<f32>(0.43, 0.29);
 const TERRAIN_OCTAVE_CELLS: vec2<i32> = vec2<i32>(1619, 31337);
 
-// The PCG hash; two dimensions by nesting, pcg(x + pcg(y)).
-// Source: https://jcgt.org/published/0009/03/02/
-// (Jarzynski and Olano, "Hash Functions for GPU Rendering", JCGT 2020.)
-fn pcg(v: u32) -> u32 {
-    let state = v * 747796405u + 2891336453u;
-    let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
-    return (word >> 22u) ^ word;
-}
+// The lattice texture: LATTICE_SIZE x LATTICE_SIZE random values in
+// [-1, 1), R32Float, so exact; texel (x, y) holds the lattice value at
+// (x, y). The CPU makes it with an integer hash (terrain.rs, `lattice`,
+// `lattice_texels`) and evaluates the same lattice itself, so the two
+// agree exactly. The lattice repeats
+// every LATTICE_SIZE cells, so octave k repeats every
+// LATTICE_SIZE * 4 km / 2^k (1024 km for the first, 1 km for the
+// eleventh). The rotation between octaves is rational, so the sum is
+// periodic too, but only over about 3e6 km; fine detail recurs on 1-20 km
+// scales, modulated by the coarse octaves (cheaper-lattice.md, Design,
+// "Periodicity").
+const LATTICE_SIZE: u32 = 256u;
+@group(1) @binding(0) var lattice_texture: texture_2d<f32>;
+@group(1) @binding(1) var lattice_sampler: sampler; // repeat; the gather does not filter
 
-// The random value at a lattice point, in [-1, 1): 24 bits of the hash,
-// exact in f32 on CPU and GPU alike.
-fn lattice(c: vec2<i32>) -> f32 {
-    let h = pcg(pcg(bitcast<u32>(c.y)) + bitcast<u32>(c.x));
-    return f32(h >> 8u) * (1.0 / 8388608.0) - 1.0;
+// A cell's four lattice values (a, b, c, e) at i, i + (1, 0), i + (0, 1)
+// and i + (1, 1), in one gather: the 2x2 texels bilinear filtering would
+// read around the corner between texels m and m + 1, at
+// (m + 1) / LATTICE_SIZE, which is exact in f32 (m < LATTICE_SIZE, a power
+// of two), so the gather's texel choice has no rounding to get wrong. Its
+// components are (min x, max y), (max, max), (max, min), (min, min). Four
+// textureLoads give the same values and measured 11% slower
+// (cheaper-lattice.md, Performance).
+// Source: https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-26-implementing-improved-perlin-noise
+// (Green, "Implementing Improved Perlin Noise", GPU Gems 2, 2005: noise's
+// tables in wrap-addressed textures, a 256x256 2D table read by one
+// lookup. Gathering a cell's four lattice values at once is ours.)
+// Source: https://www.w3.org/TR/WGSL/#texturegather
+// (WGSL, textureGather: the footprint and the order of its components.)
+fn lattice_corners(i: vec2<i32>) -> vec4<f32> {
+    let m = vec2<f32>(bitcast<vec2<u32>>(i) & vec2<u32>(LATTICE_SIZE - 1u));
+    let g = textureGather(0, lattice_texture, lattice_sampler, (m + 1.0) * (1.0 / f32(LATTICE_SIZE)));
+    return vec4<f32>(g.w, g.z, g.x, g.y);
 }
 
 // Value noise and its analytic derivatives: (n, dn/dx, dn/dy), n in
@@ -47,10 +66,11 @@ fn value_noise(p: vec2<f32>, cells: vec2<i32>) -> vec3<f32> {
     let t = p - f;
     let u = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
     let du = 30.0 * t * t * (t * (t - 2.0) + 1.0);
-    let a = lattice(i);
-    let b = lattice(i + vec2<i32>(1, 0));
-    let c = lattice(i + vec2<i32>(0, 1));
-    let e = lattice(i + vec2<i32>(1, 1));
+    let l = lattice_corners(i);
+    let a = l.x;
+    let b = l.y;
+    let c = l.z;
+    let e = l.w;
     let k1 = b - a;
     let k2 = c - a;
     let k3 = a - b - c + e;
@@ -80,10 +100,11 @@ fn value_noise_d2(p: vec2<f32>, cells: vec2<i32>) -> Noise2 {
     let u = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
     let du = 30.0 * t * t * (t * (t - 2.0) + 1.0);
     let ddu = 60.0 * t * ((2.0 * t - 3.0) * t + 1.0);
-    let a = lattice(i);
-    let b = lattice(i + vec2<i32>(1, 0));
-    let c = lattice(i + vec2<i32>(0, 1));
-    let e = lattice(i + vec2<i32>(1, 1));
+    let l = lattice_corners(i);
+    let a = l.x;
+    let b = l.y;
+    let c = l.z;
+    let e = l.w;
     let k1 = b - a;
     let k2 = c - a;
     let k3 = a - b - c + e;

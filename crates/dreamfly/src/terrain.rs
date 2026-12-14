@@ -240,11 +240,163 @@ fn quintic(t: f32) -> (f32, f32, f32) {
     (u, du, ddu)
 }
 
+/// The lattice repeats every `LATTICE_SIZE` cells: the shader reads it from
+/// a texture this wide and high (`lattice_corners` in terrain.wgsl, one
+/// gather per cell; `LATTICE_SIZE` there). A power of two, so wrapping is a
+/// mask and the gather's coordinates are exact. Octave `k` repeats every
+/// `LATTICE_SIZE × 4 km / 2^k` (1 km for the finest). `ROT` is rational,
+/// so the sum is periodic too, but only over about 3 × 10⁶ km; fine detail
+/// recurs on 1–20 km scales, modulated by the coarse octaves
+/// (cheaper-lattice.md, Design, "Periodicity").
+pub const LATTICE_SIZE: u32 = 256;
+
+/// The lattice texture's values, row by row: texel `(x, y)` is the
+/// lattice value at `(x, y)`, so the shader's texture and `lattice` agree
+/// exactly (`f32`, 24 bits of the hash: no rounding on upload).
+pub fn lattice_texels() -> Vec<f32> {
+    (0..LATTICE_SIZE as i32)
+        .flat_map(|y| (0..LATTICE_SIZE as i32).map(move |x| lattice(x, y)))
+        .collect()
+}
+
+/// Bind group layout 1 of every pipeline that evaluates the terrain: the
+/// lattice texture and its sampler (repeat, nearest; `R32Float` is not
+/// filterable without a device feature, and the gather does not filter).
+pub fn lattice_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    let visibility = wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("lattice bind group layout"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
+                count: None,
+            },
+        ],
+    })
+}
+
+/// The lattice texture, uploaded once, and its bind group for
+/// `lattice_layout`.
+pub fn lattice_bind_group(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layout: &wgpu::BindGroupLayout,
+) -> wgpu::BindGroup {
+    use wgpu::util::DeviceExt;
+    let texture = device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some("lattice"),
+            size: wgpu::Extent3d {
+                width: LATTICE_SIZE,
+                height: LATTICE_SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        bytemuck::cast_slice(&lattice_texels()),
+    );
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("lattice sampler (repeat, nearest)"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
+        ..Default::default()
+    });
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("lattice"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(
+                    &texture.create_view(&Default::default()),
+                ),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+        ],
+    })
+}
+
+/// A compute pipeline over the terrain for the GPU tests: bind group 0
+/// holds buffers of the given types at bindings 0, 1, ...; bind group 1 is
+/// the lattice. Returns the pipeline, group 0's layout and group 1's bind
+/// group.
+#[cfg(test)]
+pub(crate) fn terrain_compute_pipeline(
+    gpu: &crate::gpu::Gpu,
+    module: &wgpu::ShaderModule,
+    entry_point: &str,
+    buffers: &[wgpu::BufferBindingType],
+) -> (
+    wgpu::ComputePipeline,
+    wgpu::BindGroupLayout,
+    wgpu::BindGroup,
+) {
+    let device = &gpu.device;
+    let entries: Vec<_> = buffers
+        .iter()
+        .enumerate()
+        .map(|(i, &ty)| wgpu::BindGroupLayoutEntry {
+            binding: i as u32,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            ty: wgpu::BindingType::Buffer {
+                ty,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        })
+        .collect();
+    let layout0 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("terrain test buffers"),
+        entries: &entries,
+    });
+    let layout1 = lattice_layout(device);
+    let lattice = lattice_bind_group(device, &gpu.queue, &layout1);
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some(entry_point),
+        bind_group_layouts: &[Some(&layout0), Some(&layout1)],
+        immediate_size: 0,
+    });
+    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some(entry_point),
+        layout: Some(&pipeline_layout),
+        module,
+        entry_point: Some(entry_point),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+    (pipeline, layout0, lattice)
+}
+
 /// The random value at a lattice point, in `[-1, 1)`: the top 24 bits of
-/// an integer hash, exact in `f32` on CPU and GPU alike (a `sin`-based
-/// hash would not be).
+/// an integer hash of the point wrapped to `LATTICE_SIZE`, exact in `f32`
+/// (a `sin`-based hash would not be). The shader reads the same values
+/// from the lattice texture, which `lattice_texels` fills with this.
 fn lattice(ix: i32, iy: i32) -> f32 {
-    let h = pcg(pcg(iy as u32).wrapping_add(ix as u32));
+    let mask = LATTICE_SIZE - 1;
+    let h = pcg(pcg(iy as u32 & mask).wrapping_add(ix as u32 & mask));
     (h >> 8) as f32 * (1.0 / 8_388_608.0) - 1.0
 }
 
@@ -429,17 +581,18 @@ mod tests {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("terrain reference"),
-            layout: None,
-            module: &module,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let (pipeline, layout0, lattice) = terrain_compute_pipeline(
+            &gpu,
+            &module,
+            "main",
+            &[
+                wgpu::BufferBindingType::Storage { read_only: true },
+                wgpu::BufferBindingType::Storage { read_only: false },
+            ],
+        );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("terrain reference"),
-            layout: &pipeline.get_bind_group_layout(0),
+            layout: &layout0,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -456,6 +609,7 @@ mod tests {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
+            pass.set_bind_group(1, &lattice, &[]);
             pass.dispatch_workgroups((points.len() as u32).div_ceil(64), 1, 1);
         }
         encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, size);
@@ -565,5 +719,17 @@ mod tests {
         assert_eq!(value("TERRAIN_BASE"), BASE);
         assert_eq!(value("TERRAIN_MAX_OCTAVES"), MAX_OCTAVES as f32);
         assert_eq!(value("TERRAIN_LACUNARITY"), LACUNARITY);
+        let (_, c) = module
+            .constants
+            .iter()
+            .find(|(_, c)| c.name.as_deref() == Some("LATTICE_SIZE"))
+            .expect("terrain.wgsl has const LATTICE_SIZE");
+        match module.global_expressions[c.init] {
+            wgpu::naga::Expression::Literal(wgpu::naga::Literal::U32(v)) => {
+                assert_eq!(v, LATTICE_SIZE)
+            }
+            ref e => panic!("LATTICE_SIZE is not a u32 literal: {e:?}"),
+        }
+        assert!(LATTICE_SIZE.is_power_of_two());
     }
 }
