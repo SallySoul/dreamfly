@@ -8,6 +8,11 @@
 % and citation here is the long form's. Its numbers were measured on the
 % owner's M1 Max; long.tex names where each is recorded.
 %
+% Figures: the four below are figure placeholders; the report's teaser,
+% procedural-landscape:short:fig:teaser, is in tex/docs/report/main.tex
+% (tex/AGENTS.md, "Topic files"), and its caption states the figure
+% vocabulary of tex/WORKFLOW-project.md. This text does not \ref it.
+%
 % Citations: only keys annotated in references.tex. Cross-references:
 % long forms to long forms only (short forms to short forms only).
 % Where this text and a design doc disagree, the design doc is right.
@@ -57,12 +62,12 @@ shader composes its landscape the same way.
 
 \paragraph{The reference shaders.} We chose two shaders from
 \emph{Shadertoy}, the website on which both are published.
-\citet{lerrain2025cloudy} shows snowy mountains above a seashore at
+The first, \citet{lerrain2025cloudy}, shows snowy mountains above a seashore at
 daytime, sunrise and sunset; the look dreamfly leans towards (low sun,
 snow on the peaks) is this one's. Its code's header says it referenced
 the examples of iq (Quilez's user name).
 % iq is Quilez: the project's citing rule (tex/STYLE-project.md, owner).
-\citet{quilez2016rainforest}, Rainforest, is a terrain with cheap trees made of
+The second, \citet{quilez2016rainforest}, Rainforest, is a terrain with cheap trees made of
 ellipsoids and noise, and analytic normals for terrain and clouds.\footnote{Video: \emph{I
   painted a Landscape with Mathematics}, Inigo Quilez on YouTube, 2022,
   \url{https://www.youtube.com/watch?v=BFld4EBO2RE}. The shader's
@@ -189,7 +194,22 @@ step, which nothing catches. Against a reference march of small steps,
 on every fourth pixel's ray at three poses (57,600 rays each), the march
 passes through the terrain on 4, 2 and 7 rays.
 
-\paragraph{Crossing and hit.} When a sample falls below the terrain, the
+\begin{figure}[t]
+  \figureplaceholder[5cm]{A 2D vertical profile: the terrain as a thick
+    line filled below; a ray from the camera (hollow circle) as an arrow;
+    its sample points as filled dots, each with its dashed distance bound,
+    a circle of radius 0.35 times its height above the terrain; the steps
+    shrinking as the ray nears a slope; the last point above and the
+    first below the terrain, and the secant between them that refines the
+    crossing. Data: the CPU height function along one line, and the
+    march's samples for one ray.}
+  \caption{A ray marching a height field: steps proportional to its
+    height above the terrain, refined where it
+    crosses.}\label{procedural-landscape:short:fig:heightfield-march}
+\end{figure}
+
+\paragraph{Crossing and hit.} When a sample falls below the terrain
+(Figure~\ref{procedural-landscape:short:fig:heightfield-march}), the
 ray has crossed it between the last two samples, and
 \citet{quilez2002raymarching} refines the intersection by interpolating
 the heights linearly between them. We do so twice, keeping each time the
@@ -282,6 +302,8 @@ give
   n = a + (b-a)\,u_x + (c-a)\,u_y + (a-b-c+e)\,u_x u_y,
 \end{equation}
 blended by $u(t)=6t^5-15t^4+10t^3$ of each coordinate of $\mathbf{t}$.
+Our noise is Equation~\eqref{procedural-landscape:short:eq:value-noise}
+with values between $-1$ and $1$.
 \citet{quilez2008value} expands the blend so that the value and its
 derivatives come in one evaluation, far cheaper than central differences:
 $\partial n/\partial x = u'_x\,\bigl((b-a)+(a-b-c+e)\,u_y\bigr)$, and
@@ -306,8 +328,8 @@ gathering the four corners in one read is ours. The texture made the
 scene pass 1.8 times faster: over a 60\,s flight its mean fell from 19.11
 to \SI{10.39}{\milli\second} and its 99th percentile from 26.67 to
 \SI{15.42}{\milli\second}. The lattice now repeats every 256 cells in
-each octave. The octaves are rotated and offset from each
-other, so their sum repeats only over about $3\times10^6$\,km, though fine
+each octave. The octaves are rotated through an angle with rational sine and cosine and
+offset from each other, so their sum repeats only over about $3\times10^6$\,km, though fine
 detail recurs, modulated by the coarse octaves, on scales of 1 to
 \SI{20}{\kilo\meter}.
 
@@ -345,6 +367,20 @@ $k$, each octave's gradient rotated back into the first octave's frame
 \citet{musgrave1989synthesis} also varies a fractal terrain's character
 across the surface for a more eroded look, with altitude; no source we
 read connects the two.
+Figure~\ref{procedural-landscape:short:fig:octaves} shows the terrain as
+the octaves are added.
+
+\begin{figure}[t]
+  \figureplaceholder[5cm]{Four profiles of the terrain's height along one
+    line, a few kilometers long, after 1, 2, 4 and all 11 octaves of fbm;
+    each drawn twice, with the slope damping (solid thick line, filled
+    below) and without it (thin line). Data: the CPU height function
+    sampled along the line, with the octave count and the damping as
+    parameters.}
+  \caption{Terrain profiles by octave: the height along one line after
+    1, 2, 4 and all octaves of fbm, with and without slope
+    damping.}\label{procedural-landscape:short:fig:octaves}
+\end{figure}
 
 \paragraph{Analytic normals.} \citet{quilez2008value} computes analytic
 normals as the weighted sum of the octaves' gradients. With slope damping
@@ -426,6 +462,22 @@ tint and threshold. The tree distance reads the $2\times2$ cells whose
 centers are nearest the point; every other tree is then at least
 \SI{2.7}{\meter} away at the ground and \SI{7.8}{\meter} at the canopy's
 top (our argument), and the tree distance is capped there.
+Figure~\ref{procedural-landscape:short:fig:forest} shows the layout.
+
+\begin{figure}[t]
+  \figureplaceholder[5cm]{A 2D section through the forest: the terrain as
+    a thick filled line; tree cells as thin dotted vertical lines
+    \SI{10}{\meter} apart; in each cell a cone (thick outline) offset from
+    the cell's center by its random jitter, of random height; the canopy
+    band as two thin dotted lines (the terrain, and the terrain raised by
+    the tallest tree); one sample point (filled dot) with its dashed
+    distance bound reaching the nearest cone, and the $2\times2$ cells it
+    reads. Data: the shader's cell hash and cone distance at one line of
+    cells.}
+  \caption{The tree layer: tree distance functions placed by domain
+    repetition with a random offset per cell, inside the canopy
+    band.}\label{procedural-landscape:short:fig:forest}
+\end{figure}
 
 \paragraph{Where trees grow.} A forest density decides where trees stand:
 full where the terrain is below a forest line near \SI{820}{\meter} that
@@ -474,7 +526,9 @@ the neighboring cells, is \citet{quilez2023domain}'s, and the cone's
 distance comes from the same author's list \citep{quilez2026distance}.
 Trees of simple shapes over a terrain of noise are what
 \citet{quilez2016rainforest} shows, with ellipsoids where we use cones.
-The tree hash is the PCG hash of the terrain's lattice, in its 2D form.
+The tree hash is an integer hash, not the terrain's lattice texture,
+which repeats every 256 cells: the PCG hash that fills the terrain's
+lattice, in its 2D form (pcg2d), from the same JCGT article.
 The forest's layout, its density and the bounds that skip the trees are
 ours.
 
@@ -517,8 +571,8 @@ geometrically and the ray reaches \SI{12}{\kilo\meter}, or the terrain's
 highest point; the trees' shadow is a second march of 8 steps against
 the tree distance. The shadows' reach cost the most care. The march as first cut for the frame budget took 16 steps and called a
 ray lit when it ran out of steps: on flat ground with the sun at
-$20^\circ$, from a point
-\SI{1}{\kilo\meter} from the camera reached \SI{268}{\meter}, where a
+$20^\circ$, it reached \SI{268}{\meter} from a point \SI{1}{\kilo\meter}
+from the camera, where a
 peak's shadow reaches about \SI{10}{\kilo\meter}: against a march of 400 steps to
 \SI{20}{\kilo\meter}, 60\% of the pixels at one pose were more than 30 levels (of 255)
 too bright. Shorter marches compared with each other could not show it,
@@ -637,10 +691,11 @@ scale is not a lever.
 the \emph{frame interval}, the time between two frames being presented,
 which vsync rounds to whole refreshes of the display. A benchmark mode
 flies a scripted path at \SI{80}{\meter\per\second} for 60 seconds. In a
-window it records the frame intervals and, where the GPU supports
-timestamp queries, the GPU time of the scene pass from the cone
-pre-pass's start; it passes when it ran its full time and at least 99\%
-of the intervals take no more refreshes than fit in \SI{33.3}{\milli\second}.
+window it records the frame intervals; the run passes when it ran its
+full time and at least 99\% of the intervals take no more refreshes than
+fit in \SI{33.3}{\milli\second}. Where the GPU supports timestamp
+queries, it also records the GPU time of the scene pass, measured from
+the cone pre-pass's start.
 Headless, it advances simulated time by 1/30\,s per frame, so two builds
 render exactly the same frames, and reports the GPU time. The 99th
 percentile ($p_{99}$) is the time that 99\% of frames stay within. The
@@ -658,7 +713,9 @@ measured over the first 10\,s of the flight, the forest valley, in paired
 headless runs with that feature removed: the trees cost 1.44
 times the scene pass without them (\SI{5.0}{\milli\second}), the shadows
 1.29 times (\SI{3.6}{\milli\second}), and the sky and fog nothing
-measurable. Over the whole 60\,s flight, headless, the final build's
+measurable.
+Figure~\ref{procedural-landscape:short:fig:frametime} shows each
+feature's cost beside the whole scene's frame time. Over the whole 60\,s flight, headless, the final build's
 scene pass takes \SI{12.16}{\milli\second} on average, with a $p_{99}$ of
 \SI{23.36}{\milli\second}. In a window, on a \SI{120}{\hertz} display,
 100.0\% of 5,099 frame intervals were within four refreshes: their mean
@@ -688,6 +745,20 @@ was \SI{11.77}{\milli\second} and their $p_{99}$
     \bottomrule
   \end{tabular}
 \end{table}
+
+\begin{figure}[t]
+  \figureplaceholder[5cm]{Left: for each feature (trees, shadows, sky
+    and fog), the scene pass's GPU time in milliseconds with all
+    features and with that one disabled, from paired headless runs.
+    Right: the whole scene in a window, the 50th and 99th percentile of
+    the frame interval, with a horizontal line at the
+    \SI{33.3}{\milli\second} budget. Data: benchmark runs on the M1 Max,
+    headless and paired for the features, windowed for the whole scene.}
+  \caption{Frame time by feature: each feature's cost to the scene pass,
+    from paired headless runs with that feature disabled, beside the
+    whole scene's windowed frame interval against the
+    \SI{33.3}{\milli\second} budget.}\label{procedural-landscape:short:fig:frametime}
+\end{figure}
 
 \paragraph{What was cut.} To meet the budget with the forest, the second
 canopy march gave way to one march, the trees' normals became analytic,

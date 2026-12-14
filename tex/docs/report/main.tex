@@ -8,8 +8,7 @@
 \documentclass[sigconf,nonacm]{acmart}
 \usepackage{dreamfly}
 
-\title{dreamfly: Flying Through a Ray-Marched Procedural Landscape, and
-  Where Its Techniques Come From}
+\title{dreamfly: Flying Through a Ray-Marched Procedural Landscape}
 \author{Russell Bentley}
 
 \begin{document}
@@ -18,7 +17,8 @@
   of mountains, snow and forest, drawn without a triangle mesh: a fragment
   shader ray marches a height-field terrain of slope-damped fractional
   Brownian motion and a forest of cones placed by domain repetition, then
-  lights it with soft shadows, fog and a tone map. It holds
+  lights it with sun, sky and bounce light and soft shadows, adds fog,
+  and tone maps the result. It holds
   \SI{30}{fps} at $1280\times720$ on an Apple M1 Max. Its techniques come
   from shader art, above all Quilez's articles and shaders, and from the
   papers behind them. We describe how each technique is used, what we
@@ -32,6 +32,23 @@
 \ccsdesc[300]{Computing methodologies~Shape modeling}
 \keywords{ray marching, sphere tracing, height fields, procedural terrain,
   fractional Brownian motion, signed distance functions, shader art}
+
+% The teaser illustrates the procedural-landscape topic's short form
+% (tex/shards/procedural-landscape/short.tex), which does not \ref it
+% (tex/AGENTS.md, "Topic files"). Its caption states the topic's figure
+% vocabulary (tex/WORKFLOW-project.md), for the figures that follow.
+\begin{teaserfigure}
+  \figureplaceholder[6cm]{A frame of the fly-through rendered by the
+    application at a fixed pose (its screenshot mode): snow-capped peaks
+    in low sunlight, soft mountain shadows, and dark conifer forest
+    filling the valley in front of the camera.}
+  \caption{A frame of the fly-through: snow-capped peaks above dark
+    conifer forest in the valleys. In the figures that follow, a ray is
+    an arrow from the camera (a hollow circle), its sample points are
+    filled dots, a distance bound is a dashed circle, a surface is a
+    solid thick line (filled below for terrain), and a band or cell
+    boundary is a thin dotted line.}\label{procedural-landscape:short:fig:teaser}
+\end{teaserfigure}
 
 \maketitle
 

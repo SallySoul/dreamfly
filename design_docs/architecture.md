@@ -191,14 +191,15 @@ and a display; it is not part of `ci.py`.
 One topic, `procedural-landscape`
 ([procedural-landscape-writing.md](proposals/procedural-landscape-writing.md)):
 a design write-up of how the fly-through is built and where each
-technique comes from. Today it has its annotated reference list,
-`tex/shards/procedural-landscape/references.tex` (stage 1), whose entries
-are in `tex/bib/dreamfly.bib`, and its long form,
-`tex/shards/procedural-landscape/long.tex` (stage 3, approved by the
-owner 2026-12-14), and its short form,
-`tex/shards/procedural-landscape/short.tex` (stage 4, awaiting the
-owner's review). The short form is the body of the report,
+technique comes from; the topic is complete (Implemented, 2026-12-14).
+It has its annotated reference list,
+`tex/shards/procedural-landscape/references.tex`, whose entries are in
+`tex/bib/dreamfly.bib`; its long form,
+`tex/shards/procedural-landscape/long.tex`; and its short form,
+`tex/shards/procedural-landscape/short.tex`, each approved by the owner.
+The short form is the body of the report,
 `tex/docs/report/main.tex` (`\documentclass[sigconf,nonacm]{acmart}`),
 built by `make -C tex check-doc DOC=report` into
-`build/tex/docs/report/`. Its figures are not in yet: they wait for
-sally_workflow's fix to issue 18 (a short form may have figures).
+`build/tex/docs/report/`. Its figures are placeholders: four in
+`short.tex`, and the teaser in `tex/docs/report/main.tex` (`acmart`
+sets a teaser only before `\maketitle`).

@@ -1,6 +1,6 @@
 # Plan: the road to an MVP of both deliverables
 
-- **Status:** Accepted (2026-12-12, owner)
+- **Status:** Implemented (2026-12-14; accepted by the owner 2026-12-12)
 - **Kind:** Plan (roadmap)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-12
@@ -39,6 +39,7 @@
 | 2026-12-13 | Where item 2.1's proposal lives: "Let's handle those proposals here in dreamfly." (owner). Item 2.1's proposal, and by the owner's words proposals of this kind found here, are written in dreamfly's `design_docs/proposals/`; the code is still made in sally_workflow (item 3.1). Confirmed by the owner, 2026-12-13: "Yes, let's handle changes to sally_workflow here where the context lives." | Item 2.1; Open questions |
 | 2026-12-14 | The long form (item 5.1, PR #18): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). The long form is approved; the recommendations it answers are recorded in [procedural-landscape-writing.md](procedural-landscape-writing.md)'s Decisions. | Item 5.1 |
 | 2026-12-14 | `nonacm` (item 6.1; asked whether to add it, with the recommendation to add it): the owner chose "Add nonacm (Recommended)". The report is `\documentclass[sigconf,nonacm]{acmart}`. Recorded in [procedural-landscape-writing.md](procedural-landscape-writing.md)'s Decisions; closes the item in `tex/WORKFLOW-project.md`. | Item 6.1 |
+| 2026-12-14 | The short form and the report (item 6.1, PRs #19 and #21): "Approve" (owner, 2026-12-14, answering "Do you approve the report?", asked about the report's PDF at `dc1cddc`). Recorded in [procedural-landscape-writing.md](procedural-landscape-writing.md)'s Decisions. | Items 6.1, 6.2 |
 
 ## Summary
 
@@ -197,7 +198,7 @@ worktree (Decisions, 2026-12-13).
   frame-rate goal met. *Owner reads:* the reference list PDF; screenshots
   and the benchmark.
 - [x] **5. Long form** (5.1, PR #18). *Done:* approved. *Owner reads:* its PDF.
-- [ ] **6. Short form, report and close-out** (6.1, 6.2). *Done:* the
+- [x] **6. Short form, report and close-out** (6.1, PRs #19, #21; 6.2, PR #21). *Done:* the
   short form approved; the report builds; Outcome filled in. *Owner
   reads:* the report PDF.
 
@@ -216,7 +217,35 @@ under Changes.
 
 ## Outcome
 
-<!-- Filled in by item 6.2: the Target table with a "Result" column. -->
+Filled in by item 6.2 (2026-12-14, PR #21). Each result points to where
+it was measured or recorded.
+
+| Measure | Target | Result |
+|---|---|---|
+| The application's goals ([app-mvp.md](app-mvp.md), Goals) | All met | Met on the owner's M1 Max ([app-mvp.md](app-mvp.md), Outcome; Implemented, PRs #7, #8, #10, #13, #12, #15). Frame rate: `cargo run --release -- --bench 60`, windowed, vsync, 120 Hz display: 100.0% of 5,099 present intervals within four refreshes (33.3 ms), PASS; intervals mean 11.77 ms, p99 25.18 ms; scene-pass GPU mean 11.34 ms, p99 20.46 ms (app-mvp.md, Outcome and Step notes, step 3b). Scene built; steering, settings and `Source:` lines met (app-mvp.md, Outcome; the lines name `dreamfly.bib` keys since PR #17). |
+| `procedural-landscape`'s reference list, long form and short form | Each approved by the owner | Reference list: reviewed at Step 1's gate, 2026-12-13, PR #14; the owner's answers are the "Step 1 review" rows of [procedural-landscape-writing.md](procedural-landscape-writing.md)'s Decisions, the last "Yes, they stand" (no separate "approve" row was written). Long form: "Approve, accept all", 2026-12-14, PR #18 (that proposal's Decisions). Short form and report: "Approve", 2026-12-14, PRs #19 and #21 (Decisions, here and there). |
+| Sources the topic needs that `bibtool` cannot add | None, or each listed with the owner's decision on it | Two stand. Jarzynski and Olano's JCGT hash paper (no DOI; `sally_workflow-issues.md` issue 30): not cited; the text names it as "a JCGT article not yet in our bibliography", wording the owner approved with both forms; no other decision recorded. Bilodeau's GDC 2014 talk, known only as a recording: a video footnote, no entry (owner, 2026-12-13 and 2026-12-14; writing proposal, Decisions). The Rainforest making-of is a video footnote too, by the owner's rule (Q10). Nothing else waits (writing proposal, Step notes, Step 1, "Waiting on a tool"). |
+| The report document `tex/docs/report/` | Builds as `sigconf`; `make -C tex check arxiv-smoke` passes | Builds as `\documentclass[sigconf,nonacm]{acmart}` (owner, 2026-12-13 and 2026-12-14): PR #19 (text and document), PR #21 (figures, the gate's fixes and title). `make -C tex check selftest arxiv-smoke` and `make -C tex arxiv-smoke/report` pass at PR #21's head (`ci.py`, posted as `local-ci`). About 6.6 pages of text with five figure placeholders, 8 with references (writing proposal, Step notes, Step 4). |
+| sally_workflow problems met on the way | Each logged when met | 49 logged in [sally_workflow-issues.md](../reports/sally_workflow-issues.md). Fixed upstream and synced: 6, 11, 13, 14, 15 (dreamfly #9) and 18 (dreamfly #20). Partly fixed: 12, 16, 19, 20. Resolved here: 49 (PR #21). Open: the other 38 (that file's "Open" section and the issues appended after it). |
+
+**Left undone** (each recorded where it is named):
+
+- The license of the report and of dreamfly's code: still open (Open
+  questions, below); not decided here.
+- The look issues [app-mvp.md](app-mvp.md) defers to after the MVP: the
+  trees' look (crowns without noise, forest edges that are walls of
+  full-height trees, rows visible from some angles), and mountain ranges
+  12–24 km out, which the far fade erases (app-mvp.md, Outcome and
+  Decisions; the long form's §4 and §6).
+- The report's figures are placeholders, and how screenshots are made
+  reproducible is open (`tex/WORKFLOW-project.md`, Known open items);
+  the report has no affiliation, the owner having given none.
+- Issue 30: the JCGT hash paper waits on `bibtool`.
+- Issue 46: `make arxiv-smoke`, and so `ci.py`'s `tex` job, smoke-tests
+  only `example-acm`; the report is checked only by
+  `make -C tex arxiv-smoke/report`, run by hand.
+- The open sally_workflow issues, above, each with its possible fix in
+  [sally_workflow-issues.md](../reports/sally_workflow-issues.md).
 
 ## Step notes
 
@@ -274,6 +303,14 @@ under Changes.
   more than their sources and Bilodeau's lines fixed, and `--bench`
   reports the time it recorded and no longer passes a cut-short run
   (app-mvp.md, Step notes, "After Implemented").
+
+- **Step 6 / items 6.1 and 6.2** (2026-12-14, PRs #19 and #21): the
+  short form and the report document (#19); its figures after the
+  issue-18 sync (#20), the review's fixes, the owner's answers at the
+  gate and the title (#21); the owner approved the report ("Approve";
+  Decisions). Item 6.2 filled in the Outcome above and set this roadmap
+  and [procedural-landscape-writing.md](procedural-landscape-writing.md)
+  to Implemented, in PR #21. Logged: issues 46–49 (49 resolved here).
 
 ## Open questions
 

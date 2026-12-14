@@ -1,6 +1,6 @@
 # Writing up the procedural landscape: how the fly-through was built, and its sources
 
-- **Status:** Accepted (2026-12-13, owner)
+- **Status:** Implemented (2026-12-14; accepted by the owner 2026-12-13)
 - **Kind:** Design write-up
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
@@ -70,6 +70,12 @@ session.
 | 2026-12-14 | The frame-time figure, `…:fig:frametime` (Step 3 review; recommended: draw it from paired headless runs with one feature disabled at a time, with the windowed total beside them as the budget check): "Approve, accept all" (owner, 2026-12-14, answering the recommendations put to them with PR #18). | §4, `…:fig:frametime` |
 | 2026-12-14 | `nonacm` (Step 4; asked whether to add it, with the recommendation to add it): the owner chose "Add nonacm (Recommended)". The report is `\documentclass[sigconf,nonacm]{acmart}`: no ACM journal block, copyright or reference format; nothing claims it was published. Closes Open question 8 and the item in `tex/WORKFLOW-project.md`. | §1; §5; Step 4 |
 | 2026-12-14 | Issue 18 for Step 4 (asked how to handle the managed guides' "a short form has no figures"): the owner chose "Fix in parallel (Recommended)". The fix is made in sally_workflow while Step 4 writes the text without figures; the figures are added after the sync merges into `main`. | §5; Step 4 |
+| 2026-12-14 | Where the report's teaser lives (asked at the review of sally_workflow#10, the issue-18 fix): the owner chose "In main.tex (Recommended)". Under `acmart` the teaser is a `teaserfigure` in the document's `main.tex`, before `\maketitle`, labelled `<topic>:short:fig:teaser`, a `\figureplaceholder` until made; the short form does not refer to it by number (`tex/AGENTS.md`, "Topic files", synced by PR #20). Here `procedural-landscape:short:fig:teaser`, in `tex/docs/report/main.tex`, replaces the planned `…:short:fig:frame`. | §4; §5; Step 4 |
+| 2026-12-14 | The ellipsoid's distance (Step 4 gate; recommended: add "in general" to `long.tex`, matching the short form and `quilez2008ellipsoid`'s annotation): "I approve your recomemdations for the questions." (owner, 2026-12-14, answering the three recommendations put to them at Step 4's gate). `long.tex` now says an ellipsoid has, in general, no closed-form distance. | §4; Step 4 |
+| 2026-12-14 | The example document's teaser (Step 4 gate, `sally_workflow-issues.md` issue 49; recommended: copy the commented teaser block of sally_workflow's seed into dreamfly's own `tex/docs/example-acm/main.tex`, between the abstract and `\maketitle`, and mark issue 49 resolved here): "I approve your recomemdations for the questions." (owner, 2026-12-14, answering the three recommendations put to them at Step 4's gate). | §5; Step 4 |
+| 2026-12-14 | The octaves' rotation (Step 4 gate; recommended: "rotated through an angle with rational sine and cosine" in place of "rotated by a rotation with…", in the short and long forms): "I approve your recomemdations for the questions." (owner, 2026-12-14, answering the three recommendations put to them at Step 4's gate). | §4; §5 |
+| 2026-12-14 | The report's title (owner's own request at Step 4's gate): "Could we remove the "and Where Its Techniques Come From" from the title?" (owner, 2026-12-14). The title is "dreamfly: Flying Through a Ray-Marched Procedural Landscape". | §5; Step 4 |
+| 2026-12-14 | The short form and the report (Step 4's gate, PRs #19 and #21): "Approve" (owner, 2026-12-14, answering "Do you approve the report?", asked about the report's PDF at `dc1cddc`). The short form and the report are approved; Step 7, the hand-over, follows in PR #21. | Step 4; Step 7 |
 
 ## Summary
 
@@ -377,7 +383,7 @@ footnotes.
 
 | Label | Section | Caption (draft) | Needs |
 |---|---|---|---|
-| `procedural-landscape:fig:frame` | 1 | A frame of the fly-through: snow-capped peaks above dark conifer forest in the valleys. | A `--screenshot` pose from the application (reproducibility: `tex/WORKFLOW-project.md`, later) |
+| `procedural-landscape:fig:frame` | 1 | A frame of the fly-through: snow-capped peaks above dark conifer forest in the valleys. In the short form, the report's teaser, `procedural-landscape:short:fig:teaser`, in `tex/docs/report/main.tex` (owner, 2026-12-14, Decisions). | A `--screenshot` pose from the application (reproducibility: `tex/WORKFLOW-project.md`, later) |
 | `procedural-landscape:fig:heightfield-march` | 2 | A ray marching a height field: steps proportional to its height above the terrain, refined where it crosses. | A 2D profile of the terrain, the ray and its sample points; the shared vocabulary (below) |
 | `procedural-landscape:fig:octaves` | 3 | Terrain profiles by octave: the height along one line after 1, 2, 4 and all octaves of fbm, with and without slope damping. | The CPU height function sampled along a line |
 | `procedural-landscape:fig:forest` | 4 | The tree layer: tree distance functions placed by domain repetition with a random offset per cell, inside the canopy band. | A 2D section through cells, trees and the band |
@@ -417,13 +423,13 @@ singled out, are the last thing to cut.
 It cuts whole subjects (camera, the precision note) before cutting
 conditions or citations. It stands alone: no `\shardref` to its own long
 form, and labels `procedural-landscape:short:…`. **Figures:** the
-short form carries the report's figures (owner, Q6): the teaser
-(`procedural-landscape:short:fig:frame`) and those of §4's figures the
-page budget keeps, under `:short:` labels. `tex/AGENTS.md` says today
-that a short form has no figures; the owner wants that changed in
-sally_workflow, not a dreamfly exception (issue 18). Until the change is
-synced, the short form's figures are planned here and Step 4 waits for
-the sync before adding them, or asks. Step 4 states its measured length
+short form carries the report's figures (owner, Q6; sally_workflow's
+issue 18, synced by PR #20): §4's four other figures, in `short.tex`
+under `procedural-landscape:short:fig:…` labels, and the teaser,
+`procedural-landscape:short:fig:teaser`, a `teaserfigure` in
+`tex/docs/report/main.tex` before `\maketitle` whose caption states the
+figure vocabulary and which `short.tex` does not `\ref` (owner,
+2026-12-14, Decisions; `tex/AGENTS.md`, "Topic files"). Step 4 states its measured length
 in pages of `sigconf`.
 
 ### 6. Redundancy pass
@@ -487,10 +493,10 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
 - [x] **Step 3: Long form** (roadmap 5.1; needs Steps 1 and 2; PR #18). §4,
   citing only approved keys; independent read before hand-over. **Owner
   review.**
-- [x] **Step 4: Short form and report** (roadmap 6.1; PR #19). §5, from the
+- [x] **Step 4: Short form and report** (roadmap 6.1; PRs #19, #21). §5, from the
   approved long form; `tex/docs/report/main.tex`; independent read.
   **Owner review.**
-- [ ] **Step 7: Hand-over.** Status Implemented; update the index.
+- [x] **Step 7: Hand-over** (PR #21). Status Implemented; update the index.
 
 ## Step notes
 
@@ -744,11 +750,9 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     explanation, the 3\% shading share, the measurement of each lever
     not kept, and **the precision note, whole** (owner's brief: cut
     first).
-  - **Figures** wait for sally_workflow's fix to issue 18 (owner,
-    Decisions: "Fix in parallel"). Planned: `…:short:fig:frame`, and
-    `…:short:fig:heightfield-march`, `…:short:fig:octaves`,
-    `…:short:fig:forest` and `…:short:fig:frametime` as far as the page
-    budget keeps them.
+  - **Figures** were left out of this PR until sally_workflow's fix to
+    issue 18 was synced (owner, Decisions: "Fix in parallel"); they were
+    added by the next PR (below).
   - **Code:** `scene.wgsl`'s sun-disc comment now says 0.89–1.15° across,
     as Step 3's review found; nothing else in the code changed.
   - **Independent read** (a read-only subagent given both forms, §5,
@@ -767,6 +771,29 @@ Numbers follow the workflow's stages; a design write-up has no stage 6.
     `quilez2008ellipsoid` says "in general"; the short form says "in
     general".
   - Logged: issues 46–48; 43 met again.
+  - **Figures** (2026-12-14, PR #21, after the sync, PR #20). The teaser
+    `…:short:fig:teaser` (6 cm, full width) in `tex/docs/report/main.tex`
+    before `\maketitle`, its caption stating the figure vocabulary, with
+    a comment naming the topic; `…:short:fig:heightfield-march`,
+    `…:short:fig:octaves`, `…:short:fig:forest` and
+    `…:short:fig:frametime` in `short.tex` as `\figureplaceholder`
+    floats, with the long form's descriptions and captions (the
+    vocabulary sentence moved from the height-field caption to the
+    teaser's), each referred to in the text. All four kept: the page
+    budget holds them. **Measured length:** the text and its floats run
+    from page 1 to the bottom of page 7's left column, with Table 2 and
+    the frame-time figure at the top of the right column, about 6.75
+    pages of `sigconf`, inside the owner's 6–7 and under 8 without
+    citations; with the references, 8 pages. Logged: issue 49.
+
+- **Step 7 / hand-over** (2026-12-14, PR #21). The owner approved the
+  short form and the report (Decisions, "Approve"); Status set to
+  Implemented and the index updated. Every Open question here is
+  decided. Left for later work, not this proposal's: the figures are
+  still placeholders (how screenshots are made reproducible is open in
+  `tex/WORKFLOW-project.md`); the JCGT hash is named in the text but not
+  cited (`sally_workflow-issues.md` issue 30); the report's affiliation
+  is empty, the owner having given none.
 
 ## Open questions
 
