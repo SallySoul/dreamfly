@@ -960,6 +960,16 @@ line).
 
 ### 49. The teaser's template is named but not there
 
+**Resolved here** (2026-12-14, PR #21; owner: "I approve your
+recomemdations for the questions."): dreamfly's own
+`tex/docs/example-acm/main.tex` now has the commented teaser block of
+sally_workflow's seed (`seed/tex/docs/example-acm/main.tex` at
+`b6f4ed0`), between the abstract and `\maketitle`. For sally_workflow:
+the seed places it after the abstract, but `tex/AGENTS.md` says only
+"before `\maketitle`"; the guide could say "after the abstract and
+keywords" too, and projects seeded before `b6f4ed0` keep a template
+without the block until they copy it, as dreamfly did.
+
 - **Where:** `tex/AGENTS.md` ("Topic files", the teaser: "`docs/example-acm/main.tex`
   shows where it goes"), at the report's figures (2026-12-14, after the
   sync of issue 18 by dreamfly PR #20).
