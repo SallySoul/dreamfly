@@ -984,3 +984,50 @@ without the block until they copy it, as dreamfly did.
   placeholder teaser (labelled for the `example` topic), and the guide
   says "after the abstract and keywords, before `\maketitle`"; dreamfly's
   copy is then updated to match.
+
+## Met at the report's figures proposal (2026-12-14)
+
+Appended at the end, as the section above is; move them up with it.
+
+### 50. No figure pipeline: where generated figures live, and how they are checked
+
+- **Where:** `tex/AGENTS.md` ("Figure placeholders", "arXiv smoke
+  test"), `preamble/dreamfly.sty` (`\figureplaceholder`, "until a figure
+  pipeline exists"), and the seeded root `AGENTS.md` ("generated output
+  goes to the repo-root `build/`"), at
+  `design_docs/proposals/report-figures.md`.
+- **What:** the guides say how a figure is a placeholder, but nothing
+  about how it stops being one. Two rules meet with nothing between them:
+  generated output goes to `build/`, and a document's graphics must be
+  inside `tex/` for `arxiv-smoke`. A figure generated from the project's
+  code (data, a plot, a rendered frame) is both. Nothing says whether it
+  is committed, where under `tex/` it goes, how its provenance is
+  recorded, whether a non-shard `.tex` file (a drawing `\input` by both
+  forms) may live under `tex/`, or how a check proves a committed figure
+  still matches the code.
+- **Meanwhile:** report-figures.md proposes, for dreamfly only, generated
+  files committed under `tex/figures/<topic>/` with a `manifest.json`,
+  hand-written drawing files beside them, and a project CI job that
+  regenerates the derived ones and compares; it asks the owner (its
+  Open question 2).
+- **Possible fix:** a "Figures" section in `tex/AGENTS.md`: a
+  `tex/figures/<topic>/` directory, generated files committed with a
+  header naming their command, a provenance file, and a project CI job
+  for regeneration; the root `AGENTS.md` seed names the exception.
+
+### 51. `arxiv-smoke` copies only `\includegraphics` files
+
+- **Where:** `tex/Makefile`, `arxiv-smoke` (`latexpand --show-graphics`),
+  at report-figures.md.
+- **What:** the bundle gets the flattened `main.tex`, the preamble's
+  `.sty` files and the graphics latexpand lists. A file read any other
+  way, such as a pgfplots `\addplot table {figures/x.csv}` or
+  `\pgfplotstableread{file}`, is not copied, so the bundle's compile
+  fails on a missing file that `check-doc` found. Nothing in the guide
+  says so.
+- **Meanwhile:** report-figures.md writes pgfplots data inline, as
+  `\pgfplotstableread{…}` inside generated `.tex` files that are
+  `\input` (and so flattened).
+- **Possible fix:** say in `tex/AGENTS.md` that data a figure reads must
+  be `\input` or inline; or have `arxiv-smoke` also copy the files the
+  log's `(./…)` lines show were opened under `tex/`.
