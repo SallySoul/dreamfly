@@ -19,6 +19,10 @@ struct SceneUniforms {
 }
 
 @group(0) @binding(0) var<uniform> u: SceneUniforms;
+// The cone pre-pass's start distances, one texel per CONE_BLOCK x
+// CONE_BLOCK block of pixels (fs_cone; scene.rs, ConePass). Read by
+// fs_main when FEATURE_CONE is on; the cone pass itself does not bind it.
+@group(0) @binding(1) var cone_tex: texture_2d<f32>;
 
 // Feature toggles for `--bench --disable` (scene.rs, Features):
 // pipeline-overridable constants, so a disabled feature is compiled out and
@@ -26,6 +30,11 @@ struct SceneUniforms {
 override FEATURE_TERRAIN: bool = true;
 override FEATURE_SHADING: bool = true;
 override FEATURE_FOG: bool = true;
+// The cone pre-pass (fs_cone): off, every ray is marched from NEAR.
+override FEATURE_CONE: bool = true;
+// The cone pre-pass's block: one cone ray per CONE_BLOCK x CONE_BLOCK
+// pixels (scene.rs, CONE_BLOCK, the same).
+const CONE_BLOCK: i32 = 4;
 
 // ---- Marching -------------------------------------------------------------
 
@@ -77,6 +86,9 @@ fn lod_octaves(t: f32) -> f32 {
 // compiler drops the stores).
 var<private> march_steps: i32;
 var<private> march_octaves: f32;
+// 1 when the last march began below the terrain and started again from
+// NEAR (a start distance that failed), for the march test.
+var<private> march_restarts: i32;
 
 // The distance along the ray (ro, rd) to the terrain, or -1 for none
 // within FAR. Steps proportional to the height above the terrain; at a
@@ -96,8 +108,14 @@ var<private> march_octaves: f32;
 // Source: https://doi.org/10.2312/stag.20141233
 // (Keinert et al., "Enhanced Sphere Tracing", STAG 2014: over-relaxed
 // sphere tracing with the overlap check.)
-fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
-    var t = NEAR;
+//
+// It starts at t_start (the cone pre-pass's distance; NEAR without it).
+// If its first point is below the terrain, the start distance failed (it
+// rests on the same slope bound as the march, which the steepest 1% of the
+// terrain exceeds), and the ray is marched again from NEAR.
+fn march(ro: vec3<f32>, rd: vec3<f32>, t_start: f32) -> f32 {
+    var t = max(NEAR, t_start);
+    let begun_late = t > NEAR;
     // From above the highest terrain, skip to where the ray comes down to it.
     if (ro.y > TERRAIN_TOP) {
         if (rd.y >= 0.0) {
@@ -111,6 +129,8 @@ fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
     var step = 0.0;
     march_steps = 0;
     march_octaves = 0.0;
+    march_restarts = 0;
+    var first = true;
     for (var i = 0; i < MAX_STEPS; i++) {
         if (t > FAR) {
             return -1.0;
@@ -123,6 +143,13 @@ fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
         march_steps += 1;
         march_octaves += ceil(oct);
         let dy = p.y - terrain_height(p.xz, oct);
+        if (first && begun_late && dy < 0.0) {
+            first = false;
+            march_restarts = 1;
+            t = NEAR;
+            continue;
+        }
+        first = false;
         // The last step was relaxed: if the safe balls around its two ends
         // do not overlap, it may have jumped over terrain; go back to the
         // safe step from the last point.
@@ -171,6 +198,83 @@ fn march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
     // Out of steps: call it a hit if the ray ended near the ground (fog
     // covers it), so grazing rays do not show sky through hills.
     return select(-1.0, t, dy_prev < 0.02 * t);
+}
+
+// ---- The cone pre-pass -----------------------------------------------------
+
+// The distance at which the pixel at `frag` may start its march: its
+// block's cone distance (no terrain lies on the ray before it, on the
+// march's slope bound), or NEAR without the pre-pass. FAR or more: the
+// ray meets no terrain.
+fn start_distance(frag: vec2<f32>) -> f32 {
+    if (FEATURE_CONE) {
+        return textureLoad(cone_tex, vec2<i32>(frag) / CONE_BLOCK, 0).r;
+    }
+    return NEAR;
+}
+
+// One ray through the center of a CONE_BLOCK-square block of pixels,
+// marched with balls that hold the whole block's rays
+// (march-start-bounds.md, Design, "Soundness"). Every pixel ray of the
+// block is within `delta * t` of the central ray's point at distance t
+// (|rd_i - rd_c| <= delta; cone_delta); the ball of radius
+// STEP_FACTOR * dy around that point holds no terrain (the march's slope
+// bound); so a step of (STEP_FACTOR * dy - delta * t) / (1 + delta) keeps
+// every block ray's segment inside it. The march stops where the ball no
+// longer comfortably holds the cone (its slack below a quarter of its
+// radius), and the block's rays start there.
+// Source: https://doi.org/10.1145/964965.808589
+// (Amanatides, "Ray Tracing with Cones", SIGGRAPH 1984: a cone per pixel
+// set, intersected as a whole.)
+// Source: https://www.fulcrum-demo.org/wp-content/uploads/2012/04/Cone_Marching_Mandelbox_by_Seven_Fulcrum_LongVersion.pdf
+// (Seven/Fulcrum, "Cone Marching Mandelbox", 2012: a coarse cone-marched
+// pass giving the finer passes their start distance; link answers, its
+// content not read.)
+fn cone_start(ro: vec3<f32>, rd: vec3<f32>, delta: f32) -> f32 {
+    var t = NEAR;
+    march_steps = 0;
+    march_octaves = 0.0;
+    for (var i = 0; i < 160; i++) {
+        if (t > FAR) {
+            return t;
+        }
+        let p = ro + rd * t;
+        // Every block ray is above the terrain's top and rising.
+        if (p.y - delta * t > TERRAIN_TOP && rd.y - delta >= 0.0) {
+            return 2.0 * FAR;
+        }
+        let oct = lod_octaves(t);
+        march_steps += 1;
+        march_octaves += ceil(oct);
+        let dy = p.y - terrain_height(p.xz, oct);
+        let rho = STEP_FACTOR * dy;
+        let slack = rho - delta * t;
+        if (slack < 0.25 * rho) {
+            return t;
+        }
+        t += slack / (1.0 + delta);
+    }
+    return t;
+}
+
+// The most a block ray's direction differs from the central ray's: the
+// farthest pixel centers are 1.5 pixels off in x and in y, and on the
+// image plane at distance 1 a pixel is 2 tan(fov/2) / rows; two directions
+// at least 1 long differ, normalized, by at most their difference. 1%
+// over, for rounding.
+fn cone_delta() -> f32 {
+    let half = 0.5 * f32(CONE_BLOCK - 1);
+    return 1.01 * half * sqrt(2.0) * 2.0 * tan(0.5 * u.fov_y) / u.resolution.y;
+}
+
+// The cone pre-pass's fragment shader: one texel per block, its start
+// distance (scene.rs, ConePass).
+@fragment
+fn fs_cone(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+    let block = floor(frag.xy);
+    let center = block * f32(CONE_BLOCK) + vec2<f32>(0.5 * f32(CONE_BLOCK));
+    let t = cone_start(u.cam_pos, camera_ray(center), cone_delta());
+    return vec4<f32>(t, 0.0, 0.0, 1.0);
 }
 
 // ---- Materials ------------------------------------------------------------
@@ -305,7 +409,10 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let rd = camera_ray(frag.xy);
     var t = -1.0;
     if (FEATURE_TERRAIN) {
-        t = march(ro, rd);
+        let t0 = start_distance(frag.xy);
+        if (t0 < FAR) {
+            t = march(ro, rd, t0);
+        }
     }
     var col: vec3<f32>;
     if (t < 0.0) {

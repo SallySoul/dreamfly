@@ -40,7 +40,7 @@ usage: dreamfly [--screenshot [PATH] [--pose X,Z,HEADING]]
     --no-vsync          present without vsync (windowed)
     --disable LIST      compile features out of the scene shader, to
                         measure their cost: comma-separated, from
-                        terrain, shading, fog
+                        terrain, shading, fog, cone (the pre-pass)
     --csv PATH          where to write the CSV
   --screenshot [PATH]   render a pose offscreen at 1280x720, without the
                         panel, and write it as a PNG

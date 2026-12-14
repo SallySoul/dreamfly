@@ -34,6 +34,9 @@ pub struct Features {
     pub shading: bool,
     /// Height fog (and the fade to the background at `FAR`).
     pub fog: bool,
+    /// The cone pre-pass (`ConePass`); off, every ray is marched from the
+    /// camera, as before march-start-bounds.md.
+    pub cone: bool,
 }
 
 impl Default for Features {
@@ -47,10 +50,11 @@ impl Features {
         terrain: true,
         shading: true,
         fog: true,
+        cone: true,
     };
 
     /// The names `--disable` takes, in order.
-    pub const NAMES: [&'static str; 3] = ["terrain", "shading", "fog"];
+    pub const NAMES: [&'static str; 4] = ["terrain", "shading", "fog", "cone"];
 
     /// Turns off the named feature; `Err` for an unknown name.
     pub fn disable(&mut self, name: &str) -> Result<(), String> {
@@ -58,6 +62,7 @@ impl Features {
             "terrain" => self.terrain = false,
             "shading" => self.shading = false,
             "fog" => self.fog = false,
+            "cone" => self.cone = false,
             _ => {
                 return Err(format!(
                     "unknown feature {name:?} (features: {})",
@@ -70,7 +75,7 @@ impl Features {
 
     /// The disabled features' names, comma-separated, or "none".
     pub fn disabled_list(&self) -> String {
-        let off: Vec<&str> = [self.terrain, self.shading, self.fog]
+        let off: Vec<&str> = [self.terrain, self.shading, self.fog, self.cone]
             .iter()
             .zip(Self::NAMES)
             .filter(|(on, _)| !**on)
@@ -84,19 +89,37 @@ impl Features {
     }
 
     /// The pipeline-overridable constants of scene.wgsl.
-    fn constants(&self) -> [(&'static str, f64); 3] {
+    fn constants(&self) -> [(&'static str, f64); 4] {
         let b = |on: bool| if on { 1.0 } else { 0.0 };
         [
             ("FEATURE_TERRAIN", b(self.terrain)),
             ("FEATURE_SHADING", b(self.shading)),
             ("FEATURE_FOG", b(self.fog)),
+            ("FEATURE_CONE", b(self.cone_pass())),
         ]
+    }
+
+    /// Whether the cone pre-pass runs: it serves the terrain march only.
+    fn cone_pass(&self) -> bool {
+        self.cone && self.terrain
     }
 }
 
+/// The cone pre-pass's block: one cone ray per `CONE_BLOCK`² pixels
+/// (`CONE_BLOCK` in scene.wgsl, the same). 4: the cone's radius, 1.5√2
+/// pixels per unit distance, stays small against the march's balls until
+/// the last few pixels of height (march-start-bounds.md, Design).
+pub const CONE_BLOCK: u32 = 4;
+
+/// The cone texture's format: one distance per texel, read with
+/// `textureLoad` (not filtered).
+const CONE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
+
 /// GPU timestamps of a frame's passes, where the adapter supports
 /// `TIMESTAMP_QUERY`: the scene pass writes queries 0 (start) and 1 (end),
-/// the blit pass 2 and 3 (`bench.rs` says which spans it reports).
+/// the blit pass 2 and 3 (`bench.rs` says which spans it reports). With
+/// the cone pre-pass, query 0 is written at the cone pass's start instead,
+/// so the "scene pass" span is both passes, the terrain's whole cost.
 pub const TIMESTAMP_QUERIES: u32 = 4;
 
 /// The offscreen color format. The scene shader writes linear color and
@@ -169,8 +192,13 @@ pub fn offscreen_size(size: (u32, u32), render_scale: f32) -> (u32, u32) {
 pub struct ScenePasses {
     scene_pipeline: wgpu::RenderPipeline,
     uniforms: wgpu::Buffer,
+    scene_layout: wgpu::BindGroupLayout,
     scene_bind_group: wgpu::BindGroup,
     lattice_bind_group: wgpu::BindGroup,
+    cone: Option<ConePass>,
+    /// The cone texture the scene pass binds: the cone pass's target, or
+    /// a 1×1 texture it never reads when the pass is off.
+    cone_view: wgpu::TextureView,
     blit_pipeline: wgpu::RenderPipeline,
     blit_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -206,34 +234,35 @@ impl ScenePasses {
         });
         let scene_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("scene bind group layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let scene_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("scene bind group"),
-            layout: &scene_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
+            entries: &[uniform_entry(), cone_texture_entry()],
         });
         let lattice_layout = crate::terrain::lattice_layout(device);
         let lattice_bind_group = crate::terrain::lattice_bind_group(device, queue, &lattice_layout);
+        let size = offscreen_size(output_size, render_scale);
+        let constants = features.constants();
+        let cone = features.cone_pass().then(|| {
+            ConePass::new(
+                device,
+                &scene_shader,
+                &uniforms,
+                &lattice_layout,
+                &constants,
+                size,
+            )
+        });
+        let cone_view = match &cone {
+            Some(c) => c.view.clone(),
+            None => create_cone_texture(device, (1, 1)),
+        };
+        let scene_bind_group = scene_bind_group(device, &scene_layout, &uniforms, &cone_view);
         let scene_pipeline = fullscreen_pipeline(
             device,
             "scene",
             &scene_shader,
             &[&scene_layout, &lattice_layout],
             OFFSCREEN_FORMAT,
-            &features.constants(),
+            "fs_main",
+            &constants,
         );
 
         let blit_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -263,6 +292,7 @@ impl ScenePasses {
             &blit_shader,
             &[&blit_layout],
             output_format,
+            "fs_main",
             &[],
         );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -274,14 +304,16 @@ impl ScenePasses {
             ..Default::default()
         });
 
-        let size = offscreen_size(output_size, render_scale);
         let offscreen = create_offscreen(device, size);
         let blit_bind_group = blit_bind_group(device, &blit_layout, &offscreen, &sampler);
         Self {
             scene_pipeline,
             uniforms,
+            scene_layout,
             scene_bind_group,
             lattice_bind_group,
+            cone,
+            cone_view,
             blit_pipeline,
             blit_layout,
             sampler,
@@ -309,6 +341,31 @@ impl ScenePasses {
         self.offscreen_size = size;
         self.blit_bind_group =
             blit_bind_group(device, &self.blit_layout, &self.offscreen, &self.sampler);
+        if let Some(cone) = &mut self.cone {
+            cone.resize(device, size);
+            self.cone_view = cone.view.clone();
+            self.scene_bind_group =
+                scene_bind_group(device, &self.scene_layout, &self.uniforms, &self.cone_view);
+        }
+    }
+
+    /// The cone pre-pass's start distances, one texel per block (the
+    /// 1×1 placeholder when the pass is off).
+    #[cfg(test)]
+    pub fn cone_view(&self) -> &wgpu::TextureView {
+        &self.cone_view
+    }
+
+    /// Records the cone pre-pass alone (nothing when it is off), writing
+    /// timestamp `query` at its start when given.
+    pub fn encode_cone(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        timestamp: Option<(&wgpu::QuerySet, u32)>,
+    ) {
+        if let Some(cone) = &self.cone {
+            cone.encode(encoder, &self.lattice_bind_group, timestamp);
+        }
     }
 
     pub fn write_uniforms(&self, queue: &wgpu::Queue, uniforms: &SceneUniforms) {
@@ -324,6 +381,10 @@ impl ScenePasses {
         output: &wgpu::TextureView,
         timestamps: Option<&wgpu::QuerySet>,
     ) {
+        // With the cone pre-pass, query 0 is written at its start, so the
+        // "scene pass" span covers both passes (TIMESTAMP_QUERIES).
+        let has_cone = self.cone.is_some();
+        self.encode_cone(encoder, timestamps.map(|q| (q, 0)));
         for (index, (label, target, pipeline, bind_group)) in [
             (
                 "scene pass",
@@ -343,7 +404,7 @@ impl ScenePasses {
         {
             let timestamp_writes = timestamps.map(|query_set| wgpu::RenderPassTimestampWrites {
                 query_set,
-                beginning_of_pass_write_index: Some(2 * index as u32),
+                beginning_of_pass_write_index: (index > 0 || !has_cone).then_some(2 * index as u32),
                 end_of_pass_write_index: Some(2 * index as u32 + 1),
             });
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -371,16 +432,179 @@ impl ScenePasses {
     }
 }
 
+/// The cone pre-pass (march-start-bounds.md): one cone-marched ray per
+/// `CONE_BLOCK`² block of the offscreen target, into an `R32Float`
+/// texture the scene pass reads its rays' start distances from (`fs_cone`
+/// in scene.wgsl). Its bind group 0 holds the uniforms only, not the
+/// texture it renders to; group 1 is the lattice.
+struct ConePass {
+    pipeline: wgpu::RenderPipeline,
+    bind_group: wgpu::BindGroup,
+    view: wgpu::TextureView,
+}
+
+impl ConePass {
+    fn new(
+        device: &wgpu::Device,
+        shader: &wgpu::ShaderModule,
+        uniforms: &wgpu::Buffer,
+        lattice_layout: &wgpu::BindGroupLayout,
+        constants: &[(&str, f64)],
+        render_size: (u32, u32),
+    ) -> Self {
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("cone bind group layout"),
+            entries: &[uniform_entry()],
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("cone bind group"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniforms.as_entire_binding(),
+            }],
+        });
+        let pipeline = fullscreen_pipeline(
+            device,
+            "cone",
+            shader,
+            &[&layout, lattice_layout],
+            CONE_FORMAT,
+            "fs_cone",
+            constants,
+        );
+        Self {
+            pipeline,
+            bind_group,
+            view: create_cone_texture(device, cone_size(render_size)),
+        }
+    }
+
+    fn resize(&mut self, device: &wgpu::Device, render_size: (u32, u32)) {
+        self.view = create_cone_texture(device, cone_size(render_size));
+    }
+
+    fn encode(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        lattice: &wgpu::BindGroup,
+        timestamp: Option<(&wgpu::QuerySet, u32)>,
+    ) {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("cone pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &self.view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            timestamp_writes: timestamp.map(|(query_set, index)| wgpu::RenderPassTimestampWrites {
+                query_set,
+                beginning_of_pass_write_index: Some(index),
+                end_of_pass_write_index: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.bind_group, &[]);
+        pass.set_bind_group(1, lattice, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+/// The cone texture's size for a render of `render_size`: a texel per
+/// block, partial blocks at the edges included.
+pub fn cone_size(render_size: (u32, u32)) -> (u32, u32) {
+    (
+        render_size.0.div_ceil(CONE_BLOCK).max(1),
+        render_size.1.div_ceil(CONE_BLOCK).max(1),
+    )
+}
+
+fn create_cone_texture(device: &wgpu::Device, size: (u32, u32)) -> wgpu::TextureView {
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("cone start distances"),
+            size: wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: CONE_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&wgpu::TextureViewDescriptor::default())
+}
+
+/// Binding 0 of the scene's (and the cone pass's) group 0: the uniforms.
+fn uniform_entry() -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding: 0,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    }
+}
+
+/// Binding 1 of the scene's group 0: the cone texture (`R32Float` is not
+/// filterable; it is read with `textureLoad`).
+fn cone_texture_entry() -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding: 1,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
+fn scene_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    uniforms: &wgpu::Buffer,
+    cone: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("scene bind group"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniforms.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(cone),
+            },
+        ],
+    })
+}
+
 /// A pipeline that draws one full-screen triangle (no vertex buffers; the
 /// vertex shader makes the corners from the vertex index) with one color
-/// target and no blending; `constants` are the fragment shader's
-/// pipeline-overridable constants.
+/// target and no blending; `fragment` is its entry point and `constants`
+/// the fragment shader's pipeline-overridable constants.
 fn fullscreen_pipeline(
     device: &wgpu::Device,
     name: &str,
     shader: &wgpu::ShaderModule,
     layouts: &[&wgpu::BindGroupLayout],
     format: wgpu::TextureFormat,
+    fragment: &str,
     constants: &[(&str, f64)],
 ) -> wgpu::RenderPipeline {
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -402,7 +626,7 @@ fn fullscreen_pipeline(
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: shader,
-            entry_point: Some("fs_main"),
+            entry_point: Some(fragment),
             compilation_options: wgpu::PipelineCompilationOptions {
                 constants,
                 ..Default::default()
@@ -504,6 +728,14 @@ mod tests {
     }
 
     #[test]
+    fn cone_block_matches_the_shader() {
+        assert!(SCENE_WGSL.contains(&format!("const CONE_BLOCK: i32 = {CONE_BLOCK};")));
+        // A texel per block, partial blocks included.
+        assert_eq!(cone_size((1280, 720)), (320, 180));
+        assert_eq!(cone_size((1281, 1)), (321, 1));
+    }
+
+    #[test]
     fn shaders_parse_and_validate() {
         // naga is wgpu's shader translator; this catches WGSL errors
         // without a GPU.
@@ -524,12 +756,13 @@ mod tests {
     /// with a reference march whose steps are `0.05 ×` the height above
     /// the terrain (safe for slopes up to 20; the terrain's steepest is
     /// about 6), on the same geometry (`terrain_height` at `lod_octaves`).
-    /// Per ray: `(march t, march steps, march octaves, reference t)`.
+    /// Per ray: `(march t, march steps, march octaves, reference t)` and
+    /// `(start t, restarted, cone pass octaves per pixel, 0)`.
     fn march_test_shader() -> String {
         format!(
             "{SCENE_WGSL}\n{}",
             r#"
-@group(0) @binding(1) var<storage, read_write> out: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read_write> out: array<vec4<f32>>;
 const STRIDE: u32 = 4u;
 
 fn reference_march(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
@@ -567,18 +800,38 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let frag = vec2<f32>(id.xy * STRIDE) + vec2<f32>(0.5);
     let ro = u.cam_pos;
     let rd = camera_ray(frag);
-    let t = march(ro, rd);
+    // The cone pre-pass's cost for this pixel's block: its octaves over
+    // the block's pixel count (the distance itself is read from the cone
+    // pass's texture, start_distance).
+    var cone_octaves = 0.0;
+    if (FEATURE_CONE) {
+        let center = floor(frag / f32(CONE_BLOCK)) * f32(CONE_BLOCK) + vec2<f32>(0.5 * f32(CONE_BLOCK));
+        let _c = cone_start(ro, camera_ray(center), cone_delta());
+        cone_octaves = march_octaves / f32(CONE_BLOCK * CONE_BLOCK);
+    }
+    let t0 = start_distance(frag);
+    var t = -1.0;
+    march_steps = 0;
+    march_octaves = 0.0;
+    march_restarts = 0;
+    if (t0 < FAR) {
+        t = march(ro, rd, t0);
+    }
     let steps = f32(march_steps);
     let octaves = march_octaves;
-    out[id.y * cols + id.x] = vec4<f32>(t, steps, octaves, reference_march(ro, rd));
+    let i = 2u * (id.y * cols + id.x);
+    out[i] = vec4<f32>(t, steps, octaves, reference_march(ro, rd));
+    out[i + 1u] = vec4<f32>(t0, f32(march_restarts), cone_octaves, 0.0);
 }
 "#
         )
     }
 
-    /// Runs `march_test_shader` for `camera` at 1280×720: one `[march t,
-    /// steps, octaves, reference t]` per ray, every fourth pixel each way.
-    fn march_rays(gpu: &crate::gpu::Gpu, camera: &Camera) -> Vec<[f32; 4]> {
+    /// Runs `march_test_shader` for `camera` at 1280×720, with the cone
+    /// pre-pass (rendered first, by `ScenePasses`) when `cone`: per ray,
+    /// every fourth pixel each way, `[march t, steps, octaves, reference
+    /// t]` and `[start t, restarted, cone octaves per pixel, 0]`.
+    fn march_rays(gpu: &crate::gpu::Gpu, camera: &Camera, cone: bool) -> Vec<[[f32; 4]; 2]> {
         use wgpu::util::DeviceExt;
         let device = &gpu.device;
         let (w, h) = (1280u32, 720u32);
@@ -587,12 +840,19 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             label: Some("march test"),
             source: wgpu::ShaderSource::Wgsl(march_test_shader().into()),
         });
+        let features = Features {
+            cone,
+            ..Features::ALL
+        };
+        let passes = ScenePasses::new(device, &gpu.queue, OFFSCREEN_FORMAT, (w, h), 1.0, features);
+        let uniforms_data = SceneUniforms::new(camera, (w, h), 0.0);
+        passes.write_uniforms(&gpu.queue, &uniforms_data);
         let uniforms = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("march test uniforms"),
-            contents: bytemuck::bytes_of(&SceneUniforms::new(camera, (w, h), 0.0)),
+            contents: bytemuck::bytes_of(&uniforms_data),
             usage: wgpu::BufferUsages::UNIFORM,
         });
-        let size = u64::from(cols * rows) * 16;
+        let size = u64::from(cols * rows) * 32;
         let output = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("march test output"),
             size,
@@ -610,9 +870,17 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             &module,
             "march_main",
             &[
-                wgpu::BufferBindingType::Uniform,
-                wgpu::BufferBindingType::Storage { read_only: false },
+                crate::terrain::buffer_binding(wgpu::BufferBindingType::Uniform),
+                wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                crate::terrain::buffer_binding(wgpu::BufferBindingType::Storage {
+                    read_only: false,
+                }),
             ],
+            &features.constants(),
         );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("march test"),
@@ -624,11 +892,16 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
+                    resource: wgpu::BindingResource::TextureView(passes.cone_view()),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
                     resource: output.as_entire_binding(),
                 },
             ],
         });
         let mut encoder = device.create_command_encoder(&Default::default());
+        passes.encode_cone(&mut encoder, None);
         {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&pipeline);
@@ -666,51 +939,70 @@ fn march_main(@builtin(global_invocation_id) id: vec3<u32>) {
             ("ridge", 0.0, -2000.0, 136.0),
             ("peaks", 3500.0, -5750.0, 131.0),
         ];
-        for (name, x, z, heading) in poses {
-            let rays = march_rays(&gpu, &Camera::at(x, z, heading.to_radians()));
-            let n = rays.len() as f64;
-            let tol = |r: f32| 1.0 + 0.01 * r;
-            let (mut tunnel, mut short, mut undecided) = (0usize, 0usize, 0usize);
-            let mut steps: Vec<f64> = Vec::new();
-            let mut octaves = 0.0f64;
-            for &[t, s, o, r] in &rays {
-                steps.push(f64::from(s));
-                octaves += f64::from(o);
-                if r == -2.0 {
-                    undecided += 1;
-                } else if r > 0.0 && (t < 0.0 || t > r + tol(r)) {
-                    tunnel += 1;
-                } else if t > 0.0 && (r < 0.0 || t < r - tol(r)) {
-                    short += 1;
+        for cone in [false, true] {
+            for (name, x, z, heading) in poses {
+                let rays = march_rays(&gpu, &Camera::at(x, z, heading.to_radians()), cone);
+                let n = rays.len() as f64;
+                let tol = |r: f32| 1.0 + 0.01 * r;
+                let (mut tunnel, mut short, mut undecided) = (0usize, 0usize, 0usize);
+                let (mut late, mut restarts) = (0usize, 0usize);
+                let mut steps: Vec<f64> = Vec::new();
+                let (mut octaves, mut cone_octaves) = (0.0f64, 0.0f64);
+                for &[[t, s, o, r], [t0, restarted, co, _]] in &rays {
+                    steps.push(f64::from(s));
+                    octaves += f64::from(o);
+                    cone_octaves += f64::from(co);
+                    restarts += usize::from(restarted > 0.0);
+                    // The start distance's own soundness: no ray starts
+                    // past the reference's hit (beyond its tolerance).
+                    if r > 0.0 && t0 > r + tol(r) {
+                        late += 1;
+                    }
+                    if r == -2.0 {
+                        undecided += 1;
+                    } else if r > 0.0 && (t < 0.0 || t > r + tol(r)) {
+                        tunnel += 1;
+                    } else if t > 0.0 && (r < 0.0 || t < r - tol(r)) {
+                        short += 1;
+                    }
                 }
+                let pct = |k: usize| 100.0 * k as f64 / n;
+                let mode = if cone { "cone" } else { "no cone" };
+                println!(
+                    "march ({mode}) at {name}: {} rays; steps mean {:.1}, p50 {}, p99 {}, \
+                     max {}; octaves per ray mean {:.0} march + {:.0} cone pass = {:.0}; \
+                     tunnelled {} ({:.3}%), short {} ({:.3}%), started past the hit {}, \
+                     restarted {}, reference undecided {}",
+                    rays.len(),
+                    steps.iter().sum::<f64>() / n,
+                    crate::bench::percentile(&steps, 0.5),
+                    crate::bench::percentile(&steps, 0.99),
+                    crate::bench::percentile(&steps, 1.0),
+                    octaves / n,
+                    cone_octaves / n,
+                    (octaves + cone_octaves) / n,
+                    tunnel,
+                    pct(tunnel),
+                    short,
+                    pct(short),
+                    late,
+                    restarts,
+                    undecided,
+                );
+                // Step 2's march tunnelled 3, 11 and 5 of these 57,600 rays
+                // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10 (the old
+                // lattice and poses); with the texture lattice at the new
+                // poses, 2, 11 and 9. More than 0.03% would be noticeably
+                // worse.
+                assert!(
+                    pct(tunnel) < 0.03,
+                    "{mode} at {name}: {:.3}% of rays tunnelled",
+                    pct(tunnel)
+                );
+                // The cone pre-pass never starts a ray past its surface
+                // (march-start-bounds.md, Design, "Soundness").
+                assert_eq!(late, 0, "{mode} at {name}: rays started past the hit");
             }
-            let pct = |k: usize| 100.0 * k as f64 / n;
-            println!(
-                "march at {name}: {} rays; steps mean {:.1}, p50 {}, p99 {}, max {}; \
-                 octaves per ray mean {:.0}; tunnelled {} ({:.3}%), short {} ({:.3}%), \
-                 reference undecided {}",
-                rays.len(),
-                steps.iter().sum::<f64>() / n,
-                crate::bench::percentile(&steps, 0.5),
-                crate::bench::percentile(&steps, 0.99),
-                crate::bench::percentile(&steps, 1.0),
-                octaves / n,
-                tunnel,
-                pct(tunnel),
-                short,
-                pct(short),
-                undecided,
-            );
-            // Step 2's march tunnelled 3, 11 and 5 of these 57,600 rays
-            // (0.005%, 0.019%, 0.009%); step 3a's 3, 5 and 10 (the old
-            // lattice and poses); with the texture lattice at the new
-            // poses, 2, 11 and 9. More than 0.03% would be noticeably
-            // worse.
-            assert!(
-                pct(tunnel) < 0.03,
-                "{name}: {:.3}% of rays tunnelled",
-                pct(tunnel)
-            );
         }
     }
 }

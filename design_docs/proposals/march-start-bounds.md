@@ -1,12 +1,14 @@
 # Start distances for the terrain march: a cone pre-pass or a bounding mesh
 
-- **Status:** Proposed (2026-12-13)
+- **Status:** Implemented (2026-12-13, PR #12; the cone pre-pass chosen by the owner the same day)
 - **Author(s):** Russell Bentley (owner); first draft by Claude
 - **Created:** 2026-12-13
 - **Last updated:** 2026-12-13
 - **Related:** [app-mvp.md](app-mvp.md) (step 3a's Step notes, "Where the
-  time goes now" and "The levers left", lever 1; its invariant "No mesh
-  geometry"); [architecture.md](../architecture.md); the owner's
+  time goes now" and "The levers left", lever 1; its invariant
+  "Shadertoy-style rendering"); [cheaper-lattice.md](cheaper-lattice.md)
+  (step 3a's first lever, before this one);
+  [architecture.md](../architecture.md); the owner's
   question in chat, 2026-12-13: "Is there some way that sending a CPU
   generated coarse mesh could help?"
 
@@ -14,6 +16,8 @@
 
 | Date | Decision | Where it applies |
 |---|---|---|
+| 2026-12-13 | "Otherwise your suggestions make sense to me!" (owner, at app-mvp step 3a's review, asked: the cheaper lattice, then the cone pre-pass, with reprojection parked; the cone resting on the march's slope assumption; app-mvp.md, Decisions): the approach is **the cone pre-pass**, its soundness resting on the march's slope bound, with the restart fallback kept. It is app-mvp step 3a's second lever, after the texture lattice (PR #13). | Design; Invariants; step 1 |
+| 2026-12-13 | "I'm okay breaking the no mesh rule at this point, I think we can have a course CPU mesh and stay in the spirit of using shadertoy style rendering." (owner, at app-mvp step 3a's review): the no-mesh invariant is relaxed in app-mvp.md, so this proposal's own rewording of it is dropped. Asked then whether the bounding mesh, its rebuild on a worker thread, is worth adopting, the coordinator answered no: the cone still removes more (0.66× against 0.72× of the scene pass, in the prototype's interleaved runs), the mesh's CPU system and second terrain bound are not needed, and both together gain a few percent. The mesh's numbers stay here as the answer to the owner's question; its code is not merged (the prototype branch keeps it). The owner may revisit it (app-mvp.md, Step notes, step 3a). | Design, "The owner's question"; Invariants; Alternatives |
 
 ## Summary
 
@@ -24,11 +28,11 @@ is provably no terrain, so the march skips most of that approach. Two
 ways were built and measured: a **cone pre-pass** at a quarter of the
 resolution (one cone per 4×4 pixels), and the owner's suggestion, a
 **coarse mesh made on the CPU** that lies above the terrain and is
-rasterized. Both work. The cone pre-pass removes more of the cost (52–62% of the
-octave evaluations per ray and 34% of the scene pass's GPU time, against
-32–44% and 29% for the mesh), keeps "No mesh geometry", and needs no CPU
-work. This proposes the cone
-pre-pass, and records the mesh's numbers as the answer to the owner's
+rasterized. Both work. On the old lattice the cone pre-pass removed more of the
+cost (52–62% of the octave evaluations per ray and 34% of the scene pass's
+GPU time, against 32–44% and 28% for the mesh) and needs no CPU work. The
+owner chose the cone (Decisions); it is built (step 1, on the texture
+lattice), and the mesh's numbers stay as the answer to the owner's
 question.
 
 ## Context and motivation
@@ -37,7 +41,8 @@ After step 3a (app-mvp.md, PR #10) the terrain alone takes a scene-pass
 GPU p99 of 26.7 ms in `--bench 60 --headless` at 1280×720 on the owner's
 M1 Max: under the 33.3 ms budget, not under the proposed headroom target
 of 16.7 ms that leaves room for step 3b's trees, soft shadows and sky
-(app-mvp.md, Open questions, "Headroom for step 3b"). The march is about
+(app-mvp.md, Open questions, "Headroom for step 3b"; the owner has since
+set it at 14 ms). The march is about
 96% of the frame. Its rays take a mean of 31–44 steps (p99 118–134) and
 330–475 octave evaluations at the three screenshot poses, and about half
 of the steps are more than 12 pixels' height above the terrain: the
@@ -47,8 +52,11 @@ is nearly as steep as the full one); only work shared between
 neighbouring rays, or between frames, does.
 
 Two sibling investigations take the other levers: a cheaper noise
-lattice (cost per evaluation) and temporal reprojection (sharing across
-frames). This one shares work across **pixels**, within a frame.
+lattice (cost per evaluation; built first, PR #13: p99 15.4 ms, the
+owner's target since being 14 ms; cheaper-lattice.md) and temporal
+reprojection (sharing across frames; parked). This one shares work
+across **pixels**, within a frame. The prototype below was measured on
+the old lattice and poses; step 1 on the texture lattice and its new poses.
 
 Constraints: native Rust + wgpu 30 on Metal (the M1 Max); the march's
 geometry depends on the distance along the ray (its level of detail,
@@ -65,10 +73,10 @@ ridges (0.005–0.017% of rays, against a test limit of 0.03%).
   at each of the three poses, counting the start pass's own evaluations
   (march test).
 - **Measurably faster:** the scene pass's GPU time, start pass included,
-  at least 20% lower than step 3a's by paired alternating headless runs;
-  and `--bench 60 --headless` scene-pass p99 at or under 16.7 ms on the
-  M1 Max, together with whatever the sibling levers give (this proposal
-  alone may not reach it; see Performance).
+  at least 20% lower than without it by paired alternating headless runs;
+  and `--bench 60 --headless` scene-pass p99 at or under 14 ms on the
+  M1 Max with the texture lattice (app-mvp's headroom target, owner,
+  2026-12-13; it replaced the 16.7 ms first proposed here).
 - **No new artefacts:** no ray starts past its surface (the march test's
   count "started past the hit" is 0 at every pose), tunnelling no worse
   than 0.03%, and screenshots at the three poses that differ from step
@@ -100,17 +108,23 @@ a_k = 0.5^k · n_k(p_k) / (1 + |d_k|²),   f_k(o) = clamp(o − k, 0, 1)
 the level of detail only scales each term by `f_k ∈ [0, 1]`. A start
 distance `t₀` for a pixel is **sound** when the pixel's ray is above that
 surface for every `t < t₀`: then starting at `t₀` gives the same hit as
-starting at `NEAR`. The prototype's march also keeps a fallback: if its
+starting at `NEAR`. The march also keeps a fallback: if its
 first sample is already below the terrain, the start was wrong, and it
 marches that ray again from `NEAR` (counted as "restarted" by the test).
 
-### The proposed design: a cone pre-pass
+### The design: a cone pre-pass
 
 A fragment pass at a quarter of the resolution in each axis (320×180 for
 the benchmark's 1280×720) writes one start distance per 4×4 block of
 pixels into an `R32Float` texture; the scene pass reads its block's value
-with `textureLoad` and starts its march there (`fs_cone`, `cone_start`
-in `shaders/scene.wgsl`; the pass in `src/start.rs`).
+with `textureLoad` and starts its march there (`fs_cone`, `cone_start`,
+`start_distance` in `shaders/scene.wgsl`; `ConePass` in `src/scene.rs`).
+The cone pass's bind group 0 holds the uniforms only (it renders to the
+texture); the scene pass's group 0 adds the texture at binding 1; both
+bind the lattice as group 1. `FEATURE_CONE` (`--disable cone`) compiles
+the read out and skips the pass, so one binary measures both. With the
+pass, the benchmark's "scene pass" timestamp starts at the cone pass's
+start, so the span is the terrain's whole cost.
 
 Each block marches one ray, through the block's center. Every pixel ray
 of the block differs from it in direction by at most
@@ -154,14 +168,18 @@ of the surface `H(·; o(t))`, while a pixel ray at `s ≠ t` meets
 approximation between its steps). Where the slope bound fails, a block's
 start can land past a thin ridge or below the terrain; the second case is
 caught by the restart, the first is tunnelling, which the march test
-counts. Measured (Validation): no start past the reference's hit at any
-pose, 21 restarts at `ridge` (0.04% of rays), tunnelling 3 / 2 / 6 rays
-against step 3a's 3 / 5 / 10.
+counts. Measured on the old lattice (Step notes, "Prototype"): no start
+past the reference's hit at any pose, 21 restarts at `ridge` (0.04% of
+rays), tunnelling 3 / 2 / 6 rays against step 3a's 3 / 5 / 10; on the
+texture lattice (step 1), no start past the hit and no restart, tunnelling
+3 / 9 / 7 against 2 / 11 / 9.
 
 ### The owner's question: a CPU-generated bounding mesh
 
 The owner asked whether a coarse mesh made on the CPU could help. It
-can, and it was built and measured. A mesh whose every point is above the
+can, and it was built and measured on the prototype branch
+(`claude/march-start-bounds-prototype`, old lattice); it is not merged
+(Decisions). A mesh whose every point is above the
 terrain gives, rasterized from the camera, each pixel the distance to the
 mesh along its ray, a sound start distance: until the ray first crosses
 the mesh from above, it is above the mesh and so above the terrain.
@@ -235,28 +253,22 @@ costs less to own.
 
 - **The march's result does not depend on the start pass**, except where
   the start is unsound: a sound start gives the same hit as `NEAR`. The
-  march test counts starts past the reference's hit (must be 0) and
-  restarts.
+  march test counts starts past the reference's hit (must be 0, asserted)
+  and restarts; the crate's `AGENTS.md` adds this invariant.
 - The scene shader, cone pass and march test read the same `cone_start`
-  and `cone_delta`; `START_BLOCK` and the Rust `CONE_BLOCK` agree (a
-  test).
-- With the mesh (if chosen): the mesh is above the terrain at every
-  level of detail (`upper_bound_holds`), and it covers every point within
-  `FAR` of the camera (`MESH_HALF ≥ FAR + REBUILD_DIST`).
-- **Changes to app-mvp's invariants.** The cone pre-pass keeps them all:
-  it is another full-screen fragment pass. The mesh **breaks "No mesh
-  geometry"** ("the scene is drawn by fragment shaders over full-screen
-  triangles"): the mesh draws no pixel of the scene, but it is
-  triangle geometry made on the CPU. Choosing it needs the owner to
-  change that invariant (Open questions), for instance to "the scene is
-  drawn by fragment shaders over full-screen triangles; coarse geometry
-  may be rasterized to bound the march, never to draw the scene".
+  and `cone_delta`; the WGSL and Rust `CONE_BLOCK` agree
+  (`cone_block_matches_the_shader`).
+- **app-mvp's invariants** are kept: the cone pre-pass is another
+  full-screen fragment pass. (The mesh would have needed "No mesh
+  geometry" relaxed; the owner has since relaxed it in app-mvp.md, to
+  "Shadertoy-style rendering", which allows a coarse CPU-generated mesh,
+  so the rewording proposed here is dropped; Decisions.)
 
 ## Alternatives considered
 
 | Option | Pros | Cons | Why not chosen |
 |---|---|---|---|
-| **Bounding mesh from the CPU** (the owner's question; built) | Sound without the slope bound; no march in the pre-pass; the CPU already has `terrain::h` | 32–44% fewer octaves, against the cone's 52–62%; a 31 ms CPU rebuild every 3 s (a worker thread, a GPU upload); a second terrain function (`upper_bound`) that must track every change to the height; breaks "No mesh geometry" | Less gain for more to own; kept as the answer, measured |
+| **Bounding mesh from the CPU** (the owner's question; built) | Sound without the slope bound; no march in the pre-pass; the CPU already has `terrain::h` | 32–44% fewer octaves, against the cone's 52–62%; a 31 ms CPU rebuild every 3 s (a worker thread, a GPU upload); a second terrain function (`upper_bound`) that must track every change to the height | Less gain for more to own, even on a worker thread (Decisions); kept as the answer, measured |
 | **Cone pre-pass at ¼ resolution** (built) | Largest gain; one small shader function and a pass; no CPU work; keeps the invariants | Rests on the march's slope bound (as the march does) | **Chosen** |
 | Both: the cone starting from the mesh's distance | The cone's own approach (about a sixth of the remaining cost) shrinks | All of the mesh's costs, for a few percent | Not worth the mesh |
 | A hierarchy of cone passes (1/16, then 1/4) | The ¼ pass's approach shrinks | Another pass; the ¼ pass is already 15–20% of the octaves | Later, if measured worth it |
@@ -280,7 +292,7 @@ built for real it would run on a worker thread and swap the vertex
 buffer when ready, which is safe because any mesh that covers the view is
 valid.
 
-**Measured** (Step notes, "Prototype"): the scene pass's GPU time, start
+**Measured on the old lattice** (Step notes, "Prototype"): the scene pass's GPU time, start
 pass included, is 0.66–0.71 of step 3a's with the cone and 0.71–0.76 with
 the mesh (paired per frame, four runs; 0.660 and 0.717 in the quiet one),
 and `--bench 60 --headless` gave the cone a p99 of 19.4 ms (mean 12.8):
@@ -292,6 +304,11 @@ proportion to its share of the octaves (16–19%). The mesh pass costs about
 0.12 ms. Levers left on the cone pass: over-relaxing its march (Keinert et
 al. 2014, as the main march does), or a coarser level under it.
 
+**On the texture lattice** (step 1): 0.68× the scene pass of the build
+without it (six paired rounds, 0.668–0.705), and `--bench 60 --headless`
+scene-pass p99 **9.89 ms** (mean 6.87) against 14.95 ms (mean 10.24)
+without it in the same session: under app-mvp's 14 ms target.
+
 ## Validation
 
 - `python3 tools/workflow/ci.py` (the `rust` job: fmt, clippy, tests,
@@ -302,31 +319,41 @@ al. 2014, as the main march does), or a coarser level under it.
   march, starts past the reference's hit (must be 0), restarts.
   Tunnelling under 0.03% at every pose.
 - **The bound** (mesh only): `upper_bound_holds`.
-- **Frame time:** `DREAMFLY_START=cone cargo run --release -- --bench 60
-  --headless` (the scene-pass span then starts at the start pass's
-  beginning), and alternating 10 s headless runs of the modes, compared
-  by the paired ratio of their mean scene-pass time (app-mvp.md, Step
-  notes, step 3a, "How the optimisations were measured").
-- **The look:** `DREAMFLY_START=cone cargo run --release -- --screenshot
-  build/shots/cone/<pose>.png --pose X,Z,H` at the three poses, against
-  the same without it.
+- **Frame time:** `cargo run --release -- --bench 60 --headless` (the
+  scene-pass span starts at the cone pass's beginning), and alternating
+  short headless runs against the build without it (main before this step,
+  or `--disable cone`), compared by the paired ratio of their mean
+  scene-pass time (the crate's `AGENTS.md`, "Measuring performance").
+- **The look:** `cargo run --release -- --screenshot
+  build/shots/cone/<pose>.png --pose X,Z,H` at the three poses (start
+  `0,0,0`, ridge `" 0,-2000,136"`, peaks `3500,-5750,131`), against the
+  same from the build before it.
 
 ## Implementation steps
 
-- [ ] **1. The cone pre-pass.** From the prototype branch
-  (`claude/march-start-bounds-prototype`): the cone pass
-  only (the mesh, `upper_bound` and its test dropped, or kept behind the
-  prototype switch if the owner wants the comparison kept); the mode
-  chosen by a `--start` option instead of an environment variable, and
-  `--disable start` as a feature toggle for the report's figure;
-  `architecture.md` and app-mvp's Performance updated; the cone's numbers
-  recorded in app-mvp's Step notes. *Check:* `ci.py`; the march test's
-  numbers; `--bench 60 --headless` before and after on the owner's Mac.
-  *Owner reads:* the percentiles and the screenshots.
+- [x] **1. The cone pre-pass** (PR #12). From the prototype branch
+  (`claude/march-start-bounds-prototype`), rebased onto the texture
+  lattice: the cone pass only (the mesh, `upper_bound` and its test
+  dropped); `--disable cone` as the feature toggle (for A/B runs and the
+  report's figure) instead of a `--start` option; the march test run with
+  and without it, asserting no start past the hit; `architecture.md`,
+  the crate's `AGENTS.md` and app-mvp's Design ("Frame", its pass list)
+  and step 3a's Step notes updated. *Check:* `ci.py`; the march test's
+  numbers; `--bench 60 --headless` before and after. *Owner reads:* the
+  percentiles and the screenshots.
 
 ## Outcome
 
-<!-- Filled in by the last step. -->
+- **Fewer octave evaluations per ray** (at least 30%): met, −51% / −53%
+  / −67% at start / ridge / peaks on the texture lattice, the pre-pass's
+  own included (413 / 388 / 360 → 203 / 182 / 118).
+- **Measurably faster** (at least 20%; p99 ≤ 14 ms): met, 0.68× the
+  scene pass paired; `--bench 60 --headless` p99 9.89 ms (load average
+  29 at the start, 23 at the end), against 14.95 ms without it.
+- **No new artefacts:** met. No ray started past its surface at any
+  pose, none restarted, tunnelling 3 / 9 / 7 rays of 57,600 (0.016% at
+  worst) against 2 / 11 / 9 without it; the screenshots differ from
+  main's only in scattered single pixels (Step notes, step 1).
 
 ## Step notes
 
@@ -397,19 +424,53 @@ al. 2014, as the main march does), or a coarser level under it.
     thread; a `--start` option (an environment variable instead); the
     window was not opened with either mode (headless only).
 
+- **Step 1 / the cone pre-pass** (2026-12-13, PR #12; the prototype's
+  cone, rebased onto the texture lattice of PR #13, `a8abfaf`).
+  - **Code.** `ConePass` in `scene.rs` (pipeline `fs_cone`, its
+    `R32Float` texture at `cone_size`, recreated on resize, its group 0
+    the uniforms only); the scene pass's group 0 gains the texture at
+    binding 1 (a 1×1 placeholder when the pass is off);
+    `FEATURE_CONE`/`Features::cone`; `march` takes `t_start` and keeps the
+    restart; `terrain_compute_pipeline` takes any binding types and the
+    override constants, so the march test binds the real cone texture.
+    The prototype's `start.rs`, the mesh shader and `upper_bound` are not
+    brought over.
+  - **March test** (57,600 rays per pose; start / ridge / peaks; octaves
+    per ray, march + cone pass):
+
+    | | Steps (mean) | Octaves per ray | Tunnelled | Short | Started past hit | Restarted |
+    |---|---|---|---|---|---|---|
+    | without (main) | 38.3 / 36.4 / 35.4 | 413 / 388 / 360 | 2 / 11 / 9 | 10 / 10 / 0 | 0 | 0 |
+    | cone | 15.9 / 14.3 / 8.9 | 171+32 / 152+30 / 89+29 = 203 / 182 / 118 | 3 / 9 / 7 | 2 / 2 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+  - **Paired A/B** against main (`a8abfaf`, built separately), six
+    alternating rounds of `--bench 6 --headless` under the shared GPU lock
+    (load average 44 falling to 36: CPU load from sibling sessions; the
+    GPU numbers were steady), mean scene pass: main 13.25–13.60 ms, cone
+    9.07–9.39 ms; per-round ratio median **0.682** (0.668–0.705).
+  - **60 s headless**, scene pass mean / p50 / p90 / p99 / max (ms):
+    main 10.24 / 10.39 / 13.36 / 14.95 / 16.53 (load average 36, then 29);
+    **cone 6.87 / 6.51 / 8.93 / 9.89 / 10.82** (load average 29, then 23).
+    CSVs in `build/bench/60-{old,new}.csv` (local).
+  - **Screenshots** (`build/shots/{main,cone}/`, local; diff images
+    `build/shots/cone/*-diff.png`): mean difference 0.26 / 0.47 / 0.45
+    levels of 255; 0.13–0.28% of pixels differ by more than 32 levels,
+    97–98% of them with at most one differing neighbour, no 16-pixel tile
+    over 7%: single-pixel speckle on far, fine detail, where a march from
+    another start lands on a neighbouring sub-pixel hit. No structure
+    moved.
+  - Not done: the windowed `--bench 60` (it needs the owner's display).
+
 ## Open questions
 
-- [ ] **The approach: cone pre-pass (recommended) or the bounding mesh?**
-  The cone gives more and keeps the invariants; the mesh is sound without
-  the slope bound but gives less and costs a CPU system and a second
-  terrain function to keep in step.
-- [ ] **If the mesh: may "No mesh geometry" change?** (app-mvp.md,
-  Design, "Invariants"; `crates/dreamfly/AGENTS.md`.) A wording that
-  allows bounding geometry only is proposed under Invariants.
-- [ ] **The cone's soundness rests on the march's slope bound**, so its
-  starts are as safe as the march's steps and no safer (21 restarts at
-  `ridge`, no start past a hit). Acceptable, with the restart fallback
-  kept?
+- [x] **The approach: cone pre-pass or the bounding mesh?** Answered:
+  the cone pre-pass (owner, 2026-12-13; Decisions).
+- [x] **If the mesh: may "No mesh geometry" change?** Answered: the owner
+  relaxed it in app-mvp.md (2026-12-13); the mesh is still not adopted,
+  and this proposal's rewording is dropped (Decisions).
+- [x] **The cone's soundness rests on the march's slope bound.**
+  Answered: accepted, with the restart fallback kept (owner, 2026-12-13;
+  Decisions).
 - [ ] **Later:** the same start texture could start step 3b's canopy and
   shadow rays; a second, coarser cone level. Worth a step when 3b is
   measured?
